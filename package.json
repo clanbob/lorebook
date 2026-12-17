@@ -1,0 +1,84 @@
+{
+  "name": "lorebook",
+  "productName": "Lorebook",
+  "version": "1.0.0",
+  "description": "Notes about a game's lore: notes, graph and maps.",
+  "author": "clanbob",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "html": "node src/build.js lorebook.html",
+    "start": "npm run html && electron .",
+    "icon": "electron electron/make-icon.js",
+    "dist": "npm run html && electron-builder --publish never",
+    "dist:win": "npm run html && electron-builder --win --publish never",
+    "dist:mac": "npm run html && electron-builder --mac --publish never",
+    "dist:linux": "npm run html && electron-builder --linux --publish never"
+  },
+  "build": {
+    "appId": "io.github.clanbob.lorebook",
+    "productName": "Lorebook",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/main.js",
+      "lorebook.html",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Lorebook-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Lorebook-Portable-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png",
+      "artifactName": "Lorebook-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Office",
+      "icon": "build/icon.png",
+      "artifactName": "Lorebook-${version}.${ext}"
+    },
+    "publish": null
+  },
+  "devDependencies": {
+    "electron": "^45.8.0",
+    "electron-builder": "^26.18.0"
+  }
+}
