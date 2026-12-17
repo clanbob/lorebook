@@ -9,6 +9,23 @@ Open `lorebook.html` in a browser. There is no server and no account, and the pa
 - **Map** holds maps of the world: a picture or blank paper, with notes pinned on it, stamps and drawing.
 - **Export** saves one file to send to someone. **Import** merges their file into yours and only asks about the places where you both changed the same thing.
 
+## Writing notes
+
+A note's text is edited the way a word processor shows it, with a toolbar for headings, bold, italic, underline, strikethrough, text color, highlight, links, bulleted, numbered and check lists, quotes and dividers. Ctrl+B, I and U work, as do Ctrl+Shift+7, 8 and 9 for lists, Ctrl+Alt+1 to 3 for headings, Ctrl+K for a link and Tab to nest a list. Typing `- `, `1. `, `[] `, `# ` or `> ` at the start of a line does the same. Boxes in a checklist tick with a click, also when the note is not being edited.
+
+Underneath, the text is kept as plain markup, so it merges line by line and reads fine in an exported file:
+
+| Markup | Shows as |
+| --- | --- |
+| `**bold**` `*italic*` `++underline++` `~~struck~~` `==highlight==` | the same |
+| `{red\|some text}` | text in one of the note colors: orange, yellow, green, teal, blue, violet, pink, grey |
+| `# `, `## `, `### ` | headings |
+| `- `, `1. `, `- [ ] `, `- [x] ` | lists and checklists; indent a line to nest it |
+| `[[Name]]`, `[[Name\|text]]`, `[text](https://…)` | links to a note or a web page |
+| `> `, `---`, a line of three backticks | a quote, a divider, code |
+
+A backslash keeps a character as it is: `\*` is a star.
+
 ## Desktop app
 
 Lorebook also comes as an app for Windows, Mac and Linux. It is the same page in its own window, with the same network block. Notes are kept by the app rather than a browser, so they stay put when the browser's data is cleared. Notes already in a browser move over with Export there and Import in the app.
@@ -49,8 +66,8 @@ node src/build.js lorebook.html
 
 | Part | What it holds |
 | --- | --- |
-| `1-core.js` | What is kept and how it is saved, the tree of notes, the text markup |
-| `2-ui.js` | The sidebar, the notes view, games, export, settings |
+| `1-core.js` | What is kept and how it is saved, the tree of notes, the text markup and turning it to and from the editor |
+| `2-ui.js` | The sidebar, the notes view and its editor, games, export, settings |
 | `3-merge.js` | Comparing and merging two copies, and the review screen |
 | `4-graph.js` | The graph |
 | `5-map.js` | Maps: pictures, stamps, pins, drawing, and how maps merge |
