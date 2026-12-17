@@ -1,0 +1,3530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Blocks every network request: this page cannot send or load anything. Pictures come only from this page itself (data:) or from what is kept in this browser (blob:). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark">
+<title>Lorebook</title>
+<style>
+/* Flat and quiet: one dark grey, one accent, no glows or gradients. Color comes from the notes and the maps. */
+:root {
+  color-scheme: dark;
+  --bg: #17181c; --side: #111215; --card: #1f2126; --raised: #2b2e35;
+  --ink: #ececf0; --ink2: #b4b7c1; --muted: #7f838e;
+  --line: rgb(255 255 255 / 9%); --line2: rgb(255 255 255 / 17%);
+  --hover: rgb(255 255 255 / 6%); --press: rgb(255 255 255 / 11%);
+  --accent: #6ea8fe; --on-accent: #08172f;
+  --neg: #f27272; --pos: #62cc93; --warn: #e6b656;
+  --c: var(--accent);                  /* the color of whichever note is on show */
+  --paper: #e9dfc8;                    /* a blank map */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+:root[data-theme=moss]  { --bg: #151a17; --side: #101411; --card: #1c231f; --raised: #28322b; --accent: #7fd695; --on-accent: #08240f; }
+:root[data-theme=plum]  { --bg: #19171e; --side: #131118; --card: #211e28; --raised: #2e2a38; --accent: #b9a0ff; --on-accent: #1a0f3a; }
+:root[data-theme=ember] { --bg: #1b1816; --side: #141210; --card: #25211e; --raised: #332d28; --accent: #ff9b63; --on-accent: #2f1203; }
+
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--ink); font: 14px/20px var(--sans);
+  display: grid; grid-template-columns: 264px minmax(0, 1fr); overflow: hidden;
+}
+::selection { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+button, input, textarea, select { font: inherit; color: inherit; }
+button {
+  height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--hover); cursor: pointer; white-space: nowrap;
+  transition: background-color 120ms var(--ease), color 120ms var(--ease), opacity 120ms var(--ease);
+}
+button:hover { background: var(--press); }
+button:disabled { opacity: .35; cursor: default; }
+button.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.primary:hover { background: color-mix(in srgb, var(--accent) 84%, #fff); }
+button.danger { background: var(--neg); color: #2a0808; font-weight: 600; }
+button.danger:hover { background: color-mix(in srgb, var(--neg) 84%, #fff); }
+button.icon { width: 32px; padding: 0; display: inline-grid; place-items: center; flex: none; background: none; color: var(--ink2); }
+button.icon:hover { background: var(--press); color: var(--ink); }
+button.icon:disabled:hover { background: none; color: var(--ink2); }
+button.icon[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+button.link { height: auto; padding: 0; background: none; color: var(--ink2); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+button.link:hover { background: none; color: var(--ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input[type=text], input[type=search], textarea, select {
+  width: 100%; height: 34px; padding: 0 10px; background: var(--hover); border: 1px solid transparent; border-radius: 8px;
+  transition: border-color 120ms var(--ease), background-color 120ms var(--ease);
+}
+input[type=text]:focus, input[type=search]:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+input::placeholder, textarea::placeholder { color: var(--muted); }
+select option { background: var(--card); color: var(--ink); }
+.muted { color: var(--muted); }
+.lbl { font-size: 13px; line-height: 18px; color: var(--muted); }
+.cap { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--muted); }
+.ic { display: block; flex: none; }
+[hidden] { display: none !important; }
+kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background: var(--raised); border-radius: 5px; }
+
+/* Sidebar */
+#side { background: var(--side); display: flex; flex-direction: column; min-height: 0; height: 100vh; }
+#side header { padding: 12px 12px 8px; display: grid; gap: 8px; }
+.gamebox { position: relative; }
+#gameBtn, #mapBtn { width: 100%; height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 10px; text-align: left; font-weight: 700; font-size: 15px; }
+#gameBtn { background: none; }
+#gameBtn:hover { background: var(--hover); }
+#gameName, #mapName { overflow: hidden; text-overflow: ellipsis; }
+#gameBtn .ic, #mapBtn .ic { color: var(--muted); }
+.menu {
+  position: absolute; left: 0; right: 0; top: 42px; z-index: 20; display: grid; gap: 1px; padding: 4px; min-width: 200px;
+  background: var(--raised); border: 1px solid var(--line2); border-radius: 10px;
+}
+.menu button { width: 100%; height: 32px; border-radius: 6px; padding: 0 8px; background: none; display: flex; align-items: center; gap: 8px; text-align: left; }
+.menu button:hover { background: var(--press); }
+.menu .t { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.menu .ic { color: var(--accent); }
+.menu hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border-radius: 9px; background: var(--hover); }
+.seg button { height: 28px; padding: 0; border-radius: 7px; background: none; font-size: 13px; color: var(--muted); }
+.seg button:hover { background: none; color: var(--ink); }
+.seg button[aria-selected=true] { background: var(--raised); color: var(--ink); font-weight: 600; }
+#newNote { width: 100%; height: 34px; display: flex; align-items: center; justify-content: center; gap: 5px; overflow: hidden; }
+#newWhere { min-width: 0; font-weight: 400; opacity: .75; overflow: hidden; text-overflow: ellipsis; }
+
+#tree { flex: 1; overflow-y: auto; list-style: none; margin: 0; padding: 4px 8px 12px; display: flex; flex-direction: column; gap: 1px; }
+#tree.droproot { box-shadow: inset 0 0 0 1px var(--accent); border-radius: 8px; }
+#tree .row { display: flex; align-items: center; height: 30px; border-radius: 7px; padding: 0 4px 0 calc(2px + var(--d, 0) * 14px); }
+#tree .row:hover { background: var(--hover); }
+#tree .row[aria-current=true] { background: var(--press); }
+#tree .row.drop { box-shadow: inset 0 0 0 1px var(--accent); }
+#tree .caret { width: 20px; height: 20px; flex: none; display: grid; place-items: center; background: none; padding: 0; border-radius: 5px; color: var(--muted); }
+#tree .caret:hover { color: var(--ink); background: none; }
+#tree .caret svg { transition: transform 120ms var(--ease); }
+#tree .caret[aria-expanded=true] svg { transform: rotate(90deg); }
+#tree .open { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; padding: 0 4px; color: var(--ink2); cursor: pointer; user-select: none; border-radius: 6px; }
+#tree .row.top .open { color: var(--ink); font-weight: 600; }
+#tree .row[aria-current=true] .open { color: var(--ink); }
+#tree .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tree .add { width: 24px; height: 24px; flex: none; display: grid; place-items: center; background: none; padding: 0; border-radius: 6px; color: var(--muted); opacity: 0; }
+#tree .row:hover .add, #tree .row[aria-current=true] .add, #tree .add:focus-visible { opacity: 1; }
+#tree .add:hover { background: var(--press); color: var(--ink); }
+#tree .row.two { height: auto; padding: 0 4px; }
+#tree .row.two .open { flex-direction: column; align-items: flex-start; padding: 6px 8px; }
+#tree .row.two .t { max-width: 100%; color: var(--ink); }
+#tree .c { font-size: 12px; line-height: 16px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#side footer { padding: 8px 12px 12px; display: grid; gap: 8px; }
+.trio { display: grid; grid-template-columns: 1fr 1fr 32px; gap: 6px; }
+#warn { font-size: 12px; line-height: 16px; color: var(--neg); }
+
+/* Notes */
+#main { position: relative; height: 100vh; min-width: 0; }
+#pageView { height: 100%; overflow-y: auto; }
+#home, #note { max-width: 800px; margin: 0 auto; padding: 48px 40px 96px; }
+#home.in, #note.in { animation: page 220ms var(--ease); }
+@keyframes page { from { opacity: 0; transform: translateY(6px); } }
+#homeTitle, #title {
+  height: auto; padding: 4px 8px; margin-left: -8px; background: none; min-width: 0;
+  font: 700 32px/1.2 var(--sans); letter-spacing: -0.015em;
+}
+#homeTitle { font-size: 36px; margin-bottom: 24px; width: calc(100% + 8px); }
+#homeTitle:hover, #title:hover, #homeTitle:focus, #title:focus { background: var(--hover); border-color: transparent; }
+
+/* A note as a card: a flat tint of its color, with a spine down the left side like a book */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.card {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 4px; min-height: 84px; padding: 14px 14px 12px 20px;
+  border-radius: 10px; cursor: pointer; text-align: left; background: color-mix(in srgb, var(--c) 13%, var(--card));
+  transition: background-color 120ms var(--ease);
+}
+.card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--c); }
+.card:hover { background: color-mix(in srgb, var(--c) 23%, var(--card)); }
+.card .ct { font-weight: 600; font-size: 15px; line-height: 20px; overflow-wrap: anywhere; }
+.card .cs { font-size: 13px; line-height: 18px; color: var(--ink2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card .cn { margin-top: auto; padding-top: 6px; display: flex; align-items: center; gap: 5px; font-size: 12px; line-height: 16px; color: color-mix(in srgb, var(--c) 55%, var(--ink)); }
+.cards.big { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.cards.big .card { min-height: 108px; padding: 16px 16px 14px 22px; }
+.cards.big .ct { font-size: 18px; line-height: 24px; font-weight: 700; }
+.card.add {
+  height: auto; align-items: center; justify-content: center; flex-direction: row; gap: 6px; white-space: normal; padding: 14px;
+  background: none; border: 1px dashed var(--line2); color: var(--muted); font-weight: 500;
+}
+.card.add::before { display: none; }
+.card.add:hover { background: var(--hover); border-color: var(--muted); color: var(--ink); }
+
+#runhead { min-height: 20px; font-size: 13px; line-height: 20px; color: var(--muted); margin-bottom: 8px; }
+.crumb { cursor: pointer; transition: color 120ms var(--ease); }
+.crumb:hover { color: var(--ink); }
+.sep { margin: 0 6px; opacity: .5; }
+.head { display: flex; gap: 8px; align-items: center; border-left: 5px solid var(--c); padding-left: 16px; }
+.head .actions { display: flex; gap: 2px; flex-shrink: 0; align-items: center; }
+.head .actions #toggle { margin-left: 6px; min-width: 60px; }
+#tagrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+#tagrow:empty { display: none; }
+.tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; color: color-mix(in srgb, var(--c) 60%, var(--ink)); background: color-mix(in srgb, var(--c) 17%, transparent); }
+#fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+#fields label, #fields .field, .fld { font-size: 12px; line-height: 16px; color: var(--muted); display: grid; gap: 4px; }
+#fields input, #fields select, .fld input { font-size: 14px; color: var(--ink); }
+#fields .wide { grid-column: 1 / -1; }
+#swatches { display: flex; gap: 8px; align-items: center; height: 30px; }
+#swatches button { width: 24px; height: 24px; padding: 0; border-radius: 6px; background: var(--c); }
+#swatches button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--c); }
+#swatches button.auto { width: auto; padding: 0 10px; background: var(--hover); color: var(--ink2); font-size: 12px; }
+#swatches button.auto[aria-pressed=true] { background: var(--raised); color: var(--ink); box-shadow: 0 0 0 1px var(--line2); }
+#editWrap { margin-top: 16px; }
+#body { height: auto; min-height: 46vh; padding: 14px; resize: vertical; font: 14px/22px var(--mono); display: block; }
+
+.prose { font: 16px/1.7 var(--sans); overflow-wrap: anywhere; }
+#view { margin-top: 24px; }
+#view:empty { display: none; }
+.prose h2, .prose h3, .prose h4, .prose h5 { font-weight: 700; line-height: 1.25; margin: 32px 0 8px; letter-spacing: -0.01em; }
+.prose > :first-child { margin-top: 0; }
+.prose > :last-child { margin-bottom: 0; }
+.prose h2 { font-size: 24px; } .prose h3 { font-size: 19px; } .prose h4, .prose h5 { font-size: 16px; }
+.prose p, .prose ul, .prose ol, .prose blockquote, .prose pre { margin: 0 0 14px; }
+.prose ul, .prose ol { padding-left: 22px; }
+.prose li::marker { color: var(--muted); }
+.prose blockquote { padding: 2px 0 2px 16px; border-left: 3px solid var(--c); color: var(--ink2); }
+.prose blockquote > :last-child { margin-bottom: 0; }
+.prose code { font: 13px var(--mono); background: var(--hover); padding: 2px 5px; border-radius: 5px; }
+.prose pre { background: var(--card); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
+.prose pre code { padding: 0; background: none; }
+.prose hr { border: 0; border-top: 1px solid var(--line2); margin: 28px 0; }
+.prose.small { font-size: 14px; line-height: 22px; }
+.prose.small h2 { font-size: 17px; } .prose.small h3 { font-size: 15px; } .prose.small h4, .prose.small h5 { font-size: 14px; }
+.prose.small h2, .prose.small h3, .prose.small h4, .prose.small h5 { margin: 14px 0 4px; }
+.prose.small p, .prose.small ul, .prose.small ol, .prose.small blockquote, .prose.small pre { margin-bottom: 10px; }
+.prose a, a.wiki { color: var(--accent); text-underline-offset: 3px; }
+/* links between notes are dotted, on the page and as dotted lines in the graph */
+a.wiki { text-decoration: underline dotted; cursor: pointer; }
+a.wiki:hover { text-decoration-style: solid; }
+a.wiki.missing { color: var(--muted); }
+
+#insideList { margin-top: 40px; }
+.refs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#links { margin-top: 28px; }
+.refs .lead { display: grid; color: var(--muted); margin-right: 2px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 7px;
+  background: var(--hover); font-size: 13px; color: var(--ink); cursor: pointer; transition: background-color 120ms var(--ease);
+}
+.chip:hover { background: var(--press); }
+.chip a { cursor: pointer; }
+.chip .x { width: 18px; height: 18px; margin-right: -5px; padding: 0; background: none; border-radius: 5px; display: grid; place-items: center; color: var(--muted); }
+.chip .x:hover { background: color-mix(in srgb, var(--neg) 22%, transparent); color: var(--neg); }
+.refs select { width: auto; max-width: 220px; height: 26px; padding: 0 6px; font-size: 13px; }
+
+/* Things that float over the graph and the map */
+.tools { position: absolute; left: 12px; top: 12px; z-index: 2; display: flex; gap: 2px; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.tools.col { flex-direction: column; top: 62px; }
+.tools hr { border: 0; border-top: 1px solid var(--line); margin: 3px 4px; }
+.pop { position: absolute; z-index: 5; padding: 8px; background: var(--card); border: 1px solid var(--line2); border-radius: 10px; }
+.bar { position: absolute; z-index: 4; display: flex; align-items: center; gap: 2px; padding: 4px; background: var(--card); border: 1px solid var(--line2); border-radius: 10px; }
+
+/* Graph */
+#graphView, #mapView { position: absolute; inset: 0; overflow: hidden; }
+#graph, #world { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+#graph { cursor: grab; }
+#graph:focus, #world:focus { outline: none; }
+#graph.panning, #world.panning { cursor: grabbing; }
+#graph .edge { fill: none; stroke: var(--c, var(--muted)); transition: opacity 120ms var(--ease); }
+#graph .edge.tree { stroke-width: 1.5; opacity: .45; }
+#graph .edge.ref { stroke: var(--ink2); stroke-width: 2; stroke-dasharray: 0.01 6; stroke-linecap: round; opacity: .55; }
+#graph .edge.hot { opacity: 1; }
+#graph .edge.tree.hot { stroke-width: 2.25; }
+#graph.dim .edge:not(.hot) { opacity: .08; }
+#graph .node { cursor: pointer; transition: opacity 120ms var(--ease); }
+#graph.dim .node:not(.hot) { opacity: .22; }
+#graph .pill { fill: color-mix(in srgb, var(--c) 16%, var(--card)); stroke: color-mix(in srgb, var(--c) 55%, transparent); stroke-width: 1.25; transition: fill 120ms var(--ease); }
+#graph .d0 .pill { fill: color-mix(in srgb, var(--c) 30%, var(--card)); stroke: var(--c); stroke-width: 1.5; }
+#graph .hub .pill { fill: var(--raised); stroke: var(--line2); stroke-width: 1.5; }
+#graph .node:hover .pill { fill: color-mix(in srgb, var(--c) 38%, var(--card)); }
+#graph .hub:hover .pill { fill: var(--raised); stroke: var(--muted); }
+#graph .node.sel .pill { stroke: var(--ink); stroke-width: 2; }
+#graph .node.target .pill { stroke: var(--accent); stroke-width: 2.5; }
+#graph text { font: 12px var(--sans); fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+#graph .d0 text { font: 600 14px var(--sans); }
+#graph .d1 text { font-size: 13px; }
+#graph .hub text { font: 700 16px var(--sans); }
+#graph .handle { display: none; cursor: crosshair; }
+#graph .node.sel .handle { display: block; }
+#graph .handle circle { fill: var(--accent); }
+#graph .handle:hover circle { fill: color-mix(in srgb, var(--accent) 80%, #fff); }
+#graph .handle path { fill: none; stroke: var(--on-accent); stroke-width: 2; stroke-linecap: round; }
+#rubber { display: none; pointer-events: none; }
+#graphKeys { left: 12px; top: 62px; display: grid; gap: 6px; font-size: 13px; color: var(--ink2); padding: 10px 12px; }
+#graphKeys kbd { display: inline-block; min-width: 34px; margin-right: 8px; text-align: center; }
+#pickBar { left: 50%; top: 12px; transform: translateX(-50%); padding-left: 14px; gap: 6px; max-width: calc(100% - 380px); }
+#pickText { margin-right: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#rename { position: absolute; z-index: 3; width: 200px; height: 32px; transform: translate(-50%, -50%); text-align: center; font-size: 13px; background: var(--raised); border-color: var(--accent); }
+#insp {
+  position: absolute; right: 12px; top: 12px; width: 300px; max-height: calc(100% - 24px);
+  display: flex; flex-direction: column; gap: 10px; padding: 16px 16px 14px 18px; overflow: hidden;
+  background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 10px;
+}
+#insp h2 { font: 700 19px/24px var(--sans); margin: 0; overflow-wrap: anywhere; }
+#inspBody { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; color: var(--ink2); }
+#inspBody:empty { display: none; }
+#insp .acts { display: flex; align-items: center; gap: 2px; }
+#insp .acts .primary { margin-right: 6px; }
+
+/* Map */
+#mapView { background: var(--side); }
+#world { cursor: default; }
+#world[data-tool=pin], #world[data-tool=stamp], #world[data-tool=pen] { cursor: crosshair; }
+#world[data-tool=erase] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='11' cy='11' r='8' fill='%23fff8' stroke='%23222' stroke-width='1.5'/%3E%3C/svg%3E") 11 11, cell; }
+#world.grab { cursor: grab; }
+#wpaper { fill: var(--paper); }
+.stk, #wlive { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+#wghost { opacity: .55; pointer-events: none; }
+#world .mark { cursor: grab; }
+#world:not([data-tool=select]) .mark { pointer-events: none; }
+#world .hit { fill: transparent; stroke: none; }
+#world .ring { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 7 6; display: none; }
+#world .mark.sel .ring { display: block; }
+#world .lab { font: 700 15px var(--sans); fill: #2f2a25; stroke: #f6efdc; stroke-width: 5; stroke-linejoin: round; paint-order: stroke; text-anchor: middle; pointer-events: none; }
+/* Stamps: dark outlines, a few flat fills. The rim underneath is the same drawing, fat and paper-colored. */
+.pf * { fill: none; stroke: var(--pi, #2f2a25); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.pf .f { fill: var(--pc, #f6efdc); } .pf .r { fill: var(--pr, #c9573f); } .pf .g { fill: var(--pg, #6d9d59); } .pf .b { fill: var(--pb, #6298c6); }
+.pf .s { fill: var(--ps, #cbc4b4); } .pf .w { fill: var(--pw, #a97a49); } .pf .y { fill: var(--py, #e3b54e); } .pf .d { fill: var(--pi, #2f2a25); }
+.pf .n { fill: var(--pn, #c9573f); } .pf .l { stroke: var(--pc, #f6efdc); } .pf .v { stroke: var(--pb, #6298c6); }
+.pf.halo { --pi: #f6efdc; --pc: #f6efdc; --pr: #f6efdc; --pg: #f6efdc; --pb: #f6efdc; --ps: #f6efdc; --pw: #f6efdc; --py: #f6efdc; --pn: #f6efdc; }
+.pf.halo * { stroke-width: 8.5; }
+#mapEmpty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
+#mapEmpty button { height: 38px; padding: 0 16px; }
+#mapTop { position: absolute; left: 12px; top: 12px; z-index: 6; width: 220px; }
+#mapBtn { background: var(--card); border: 1px solid var(--line); }
+#mapBtn:hover { background: var(--raised); }
+#toolOpts { left: 62px; top: 62px; }
+.stamps { display: grid; grid-template-columns: repeat(6, 38px); gap: 4px; }
+.stamps button { width: 38px; height: 38px; padding: 2px; border-radius: 7px; background: var(--paper); }
+.stamps button:hover { background: #f6efdc; }
+.stamps button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
+.stamps svg { display: block; width: 100%; height: 100%; }
+#stampSize { display: block; width: 100%; margin: 10px 0 2px; accent-color: var(--accent); }
+.inks { display: flex; gap: 6px; }
+.inks button { width: 26px; height: 26px; padding: 0; border-radius: 7px; background: var(--c); border: 1px solid var(--line2); }
+.inks button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
+.widths { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 8px; }
+.widths button { height: 28px; padding: 0; display: grid; place-items: center; }
+.widths i { display: block; width: 24px; border-radius: 4px; background: var(--ink); }
+.widths button[aria-pressed=true] { background: var(--accent); }
+.widths button[aria-pressed=true] i { background: var(--on-accent); }
+#markBar { transform: translate(-50%, -100%); }
+#markBar .name { max-width: 190px; overflow: hidden; text-overflow: ellipsis; background: none; font-weight: 600; padding: 0 8px; }
+#markBar .name:hover { background: var(--press); }
+#pinPick { width: 248px; padding: 6px; display: grid; gap: 4px; }
+#pinList { display: grid; gap: 1px; max-height: 240px; overflow-y: auto; }
+#pinList button { width: 100%; height: 30px; padding: 0 8px; border-radius: 6px; background: none; display: flex; align-items: center; gap: 6px; text-align: left; color: var(--ink2); }
+#pinList button:hover, #pinList button[aria-current=true] { background: var(--press); color: var(--ink); }
+#pinList .t { overflow: hidden; text-overflow: ellipsis; }
+
+/* Dialogs */
+dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line2); border-radius: 14px; padding: 20px; width: min(420px, 92vw); max-height: 88vh; overflow-y: auto; }
+dialog[open] { animation: pop 160ms var(--ease); }
+@keyframes pop { from { opacity: 0; transform: translateY(6px); } }
+dialog::backdrop { background: rgb(0 0 0 / 55%); }
+dialog h2 { font: 700 18px/24px var(--sans); margin: 0; overflow-wrap: anywhere; }
+dialog p { margin: 6px 0 0; color: var(--ink2); }
+dialog menu { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 0; margin: 20px 0 0; }
+dialog label.opt { display: flex; gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }
+dialog label.opt.gap { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+dialog .opts { margin-top: 12px; accent-color: var(--accent); }
+dialog .fld { margin-top: 16px; }
+#askInput { margin-top: 14px; }
+.picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.picks button { white-space: normal; height: auto; min-height: 32px; padding: 4px 12px; text-align: left; display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; }
+.picks button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.picks i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.picks button[aria-pressed=true] i { display: none; }
+#logList { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 200px; overflow-y: auto; font-size: 13px; color: var(--ink2); }
+#logList li { display: grid; }
+#logList .when { font-size: 12px; line-height: 16px; color: var(--muted); }
+#toast {
+  position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30;
+  display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 14px; max-width: calc(100% - 48px);
+  background: var(--raised); border: 1px solid var(--line2); border-radius: 10px;
+}
+#toastText { padding: 6px 8px 6px 0; }
+#drop {
+  position: fixed; inset: 12px; z-index: 40; border: 2px dashed var(--accent); border-radius: 14px;
+  display: none; place-items: center; font: 700 20px var(--sans); color: var(--ink);
+  background: color-mix(in srgb, var(--side) 92%, transparent); pointer-events: none;
+}
+body.dragging #drop { display: grid; }
+
+/* Merge review */
+#mergeDlg { width: min(1040px, 96vw); height: min(760px, 92vh); max-height: none; padding: 0; overflow: hidden; }
+#mergeDlg[open] { display: flex; flex-direction: column; }
+#mergeDlg > header { padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
+.mgBody { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); }
+#mgList { overflow-y: auto; padding: 4px 8px 12px; border-right: 1px solid var(--line); background: var(--bg); display: flex; flex-direction: column; gap: 1px; }
+#mgList .grp { display: flex; justify-content: space-between; padding: 14px 8px 4px; }
+#mgList button { width: 100%; flex: none; height: 30px; padding: 0 8px; border-radius: 7px; background: none; display: flex; align-items: center; gap: 8px; text-align: left; color: var(--ink2); }
+#mgList button:hover { background: var(--hover); }
+#mgList button[aria-current=true] { background: var(--press); color: var(--ink); }
+#mgList .t { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+#mgList .mk { display: grid; color: var(--muted); }
+#mgList .mk.add, #mgList .mk.ok, #mgList .mk.mapadd { color: var(--pos); }
+#mgList .mk.delete, #mgList .mk.mapdel { color: var(--neg); }
+#mgList .mk.todo { color: var(--warn); }
+#mgDetail { overflow-y: auto; padding: 20px 28px 36px; }
+#mgDetail h3 { font: 700 22px/28px var(--sans); margin: 0 0 4px; overflow-wrap: anywhere; }
+#mgDetail > .lbl { margin: 0 0 14px; color: var(--ink2); }
+#mgDetail .pv { margin-top: 14px; padding: 14px 16px; border-radius: 10px; background: var(--bg); }
+#mgDetail .pv.dim { opacity: .55; }
+#mgDetail ul.chg { margin: 0 0 14px; padding-left: 20px; color: var(--ink2); }
+#mgDetail .sub { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 20px 0 8px; }
+#mgDetail .hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+#mgManual { height: 320px; padding: 12px; font: 13px/20px var(--mono); resize: vertical; display: block; }
+#mergeDlg > footer { display: flex; align-items: center; gap: 8px; padding: 12px 16px 12px 20px; border-top: 1px solid var(--line); }
+#mgStatus { flex: 1; color: var(--warn); }
+.fclash { display: grid; gap: 6px; margin-bottom: 14px; }
+.diff { border-radius: 10px; overflow: hidden; background: var(--bg); }
+.dl { display: grid; grid-template-columns: 28px minmax(0, 1fr); padding: 2px 12px 2px 0; min-height: 24px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dl .g { text-align: center; color: var(--muted); font-family: var(--mono); user-select: none; }
+.dl.del { background: color-mix(in srgb, var(--neg) 13%, transparent); }
+.dl.del .g { color: var(--neg); }
+.dl.add { background: color-mix(in srgb, var(--pos) 12%, transparent); }
+.dl.add .g { color: var(--pos); }
+.dl del { background: color-mix(in srgb, var(--neg) 34%, transparent); text-decoration: none; border-radius: 3px; }
+.dl ins { background: color-mix(in srgb, var(--pos) 30%, transparent); text-decoration: none; border-radius: 3px; }
+.dl.fold { color: var(--muted); font-size: 12px; }
+.ctx { color: var(--ink2); white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 12px; }
+.ctx.fold { color: var(--muted); font-size: 12px; padding-top: 4px; padding-bottom: 4px; }
+.clash { border: 1px solid var(--line2); border-radius: 10px; overflow: hidden; margin: 12px 0; background: var(--bg); }
+.clash .side { padding: 8px 14px 12px; white-space: pre-wrap; overflow-wrap: anywhere; transition: opacity 120ms var(--ease); }
+.clash .side + .side { border-top: 1px solid var(--line); }
+.clash .who { display: block; margin-bottom: 4px; }
+.clash.picked .side:not(.on) { opacity: .3; }
+.clash del, .clash ins { background: color-mix(in srgb, var(--warn) 28%, transparent); text-decoration: none; border-radius: 3px; }
+.clash .picks { padding: 8px; border-top: 1px solid var(--line); background: var(--card); }
+.clash .picks button { min-height: 28px; padding: 2px 12px; font-size: 13px; }
+
+@media (max-width: 1100px) {
+  #insp { width: 260px; }
+  #pickBar { max-width: calc(100% - 24px); top: 62px; }
+  #home, #note { padding-left: 28px; padding-right: 28px; }
+  #title { font-size: 28px; }
+  #homeTitle { font-size: 30px; }
+}
+@media (max-width: 720px) {
+  body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  #side { height: auto; max-height: 44vh; }
+  #main { height: auto; min-height: 0; }
+  #home, #note { padding: 28px 18px 56px; }
+  .head { flex-wrap: wrap; }
+  #insp { width: auto; left: 12px; top: auto; bottom: 12px; max-height: 46%; }
+  .mgBody { grid-template-columns: 1fr; grid-template-rows: 150px minmax(0, 1fr); }
+  #mgList { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<aside id="side">
+  <header>
+    <div class="gamebox">
+      <button id="gameBtn" aria-haspopup="menu" aria-expanded="false" title="Games"><span id="gameName"></span></button>
+      <div id="gameMenu" class="menu" role="menu" hidden></div>
+    </div>
+    <div class="seg" role="tablist" aria-label="View">
+      <button id="viewPages" role="tab" aria-selected="true">Notes</button>
+      <button id="viewGraph" role="tab" aria-selected="false">Graph</button>
+      <button id="viewMap" role="tab" aria-selected="false">Map</button>
+    </div>
+    <input type="search" id="search" placeholder="Search" aria-label="Search">
+    <button class="primary" id="newNote"><span>New note</span><span id="newWhere"></span></button>
+  </header>
+  <ul id="tree"></ul>
+  <footer>
+    <div id="warn" hidden>Not saving. Export to keep your work.</div>
+    <div class="trio">
+      <button id="import">Import</button>
+      <button id="export">Export</button>
+      <button id="settings" class="icon" aria-label="Settings" title="Settings"></button>
+    </div>
+    <input type="file" id="file" accept=".json,application/json" multiple hidden>
+    <input type="file" id="imgFile" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif" hidden>
+  </footer>
+</aside>
+
+<main id="main">
+  <section id="pageView">
+    <div id="home">
+      <input type="text" id="homeTitle" maxlength="80" placeholder="Untitled game" aria-label="Name of the game">
+      <div class="cards big" id="tocRoots"></div>
+    </div>
+
+    <article id="note" hidden>
+      <div id="runhead"></div>
+      <div class="head">
+        <input type="text" id="title" placeholder="Untitled" aria-label="Title" maxlength="300">
+        <div class="actions">
+          <button id="showOnMap" class="icon" aria-label="Show on the map" title="Show on the map" hidden></button>
+          <button id="showInGraph" class="icon" aria-label="Show in the graph" title="Show in the graph"></button>
+          <button id="del" class="icon" aria-label="Delete" title="Delete"></button>
+          <button id="toggle">Edit</button>
+        </div>
+      </div>
+      <div id="tagrow"></div>
+      <div id="fields" hidden>
+        <label>Inside <select id="parent"></select></label>
+        <label>Tags <input type="text" id="tags" placeholder="comma separated"></label>
+        <div class="field wide"><span>Color</span><div id="swatches"></div></div>
+      </div>
+      <div id="editWrap" hidden>
+        <textarea id="body" aria-label="Note text" spellcheck="true" placeholder="Write here. [[Note name]] links to another note."></textarea>
+      </div>
+      <div id="view" class="prose"></div>
+      <div class="cards" id="insideList"></div>
+      <div id="links" class="refs" hidden></div>
+    </article>
+  </section>
+
+  <section id="graphView" hidden>
+    <svg id="graph" tabindex="0" role="application" aria-label="Graph of the notes">
+      <g id="vp"><g id="edges"></g><line id="rubber" class="edge ref hot"/><g id="nodes"></g></g>
+    </svg>
+    <div id="graphTools" class="tools">
+      <button id="zoomOut" class="icon" aria-label="Zoom out" title="Zoom out"></button>
+      <button id="zoomIn" class="icon" aria-label="Zoom in" title="Zoom in"></button>
+      <button id="zoomFit" class="icon" aria-label="Fit" title="Fit"></button>
+      <button id="tidy" class="icon" aria-label="Tidy up" title="Tidy up"></button>
+      <button id="keysBtn" class="icon" aria-label="Keys" title="Keys" aria-expanded="false"></button>
+    </div>
+    <div id="graphKeys" class="pop" hidden>
+      <div><kbd>Tab</kbd>Note inside</div>
+      <div><kbd>Enter</kbd>Note beside</div>
+      <div><kbd>F2</kbd>Rename</div>
+      <div><kbd>Del</kbd>Delete</div>
+      <div><kbd>Double-click</kbd>Open</div>
+      <div><kbd>Drag +</kbd>New note, or link</div>
+    </div>
+    <div id="pickBar" class="bar" hidden>
+      <span id="pickText"></span>
+      <button id="pickTop">Top</button>
+      <button id="pickCancel">Cancel</button>
+    </div>
+    <input type="text" id="rename" hidden maxlength="300" aria-label="Name" placeholder="Name">
+    <aside id="insp" hidden>
+      <h2 id="inspTitle"></h2>
+      <div id="inspBody" class="prose small"></div>
+      <div id="inspLinks" class="refs" hidden></div>
+      <div class="acts">
+        <button class="primary" data-act="open">Open</button>
+        <button class="icon" data-act="branch" aria-label="Add a note inside" title="Add a note inside"></button>
+        <button class="icon" data-act="link" aria-label="Link to another note" title="Link to another note"></button>
+        <button class="icon" data-act="move" aria-label="Move inside another note" title="Move inside another note"></button>
+        <button class="icon" data-act="unpin" id="inspUnpin" aria-label="Let it float again" title="Let it float again"></button>
+        <button class="icon" data-act="delete" aria-label="Delete" title="Delete"></button>
+      </div>
+    </aside>
+  </section>
+
+  <section id="mapView" hidden>
+    <svg id="world" tabindex="0" role="application" aria-label="Map">
+      <g id="wvp">
+        <rect id="wpaper" x="0" y="0"/>
+        <image id="wimg" x="0" y="0" preserveAspectRatio="none"/>
+        <g id="wstrokes"></g>
+        <path id="wlive"/>
+        <g id="wmarks"></g>
+        <g id="wghost"></g>
+      </g>
+    </svg>
+    <div id="mapEmpty" hidden>
+      <button class="primary" id="mapFromImage">Add a map image</button>
+      <button id="mapBlank">Blank map</button>
+    </div>
+    <div id="mapTop" class="gamebox" hidden>
+      <button id="mapBtn" aria-haspopup="menu" aria-expanded="false" title="Maps"><span id="mapName"></span></button>
+      <div id="mapMenu" class="menu" role="menu" hidden></div>
+    </div>
+    <div id="mapTools" class="tools col" hidden>
+      <button class="icon" data-tool="select" aria-label="Select and move" title="Select and move (V)"></button>
+      <button class="icon" data-tool="pin" aria-label="Place a note" title="Place a note (N)"></button>
+      <button class="icon" data-tool="stamp" aria-label="Stamps" title="Stamps (S)"></button>
+      <button class="icon" data-tool="pen" aria-label="Draw" title="Draw (D)"></button>
+      <button class="icon" data-tool="erase" aria-label="Erase drawing" title="Erase drawing (E)"></button>
+      <hr>
+      <button class="icon" id="mapUndo" aria-label="Undo" title="Undo (Ctrl+Z)"></button>
+      <button class="icon" id="mapRedo" aria-label="Redo" title="Redo (Ctrl+Y)"></button>
+      <hr>
+      <button class="icon" id="mapFit" aria-label="Fit" title="Fit (F)"></button>
+    </div>
+    <div id="toolOpts" class="pop" hidden></div>
+    <div id="markBar" class="bar" hidden></div>
+    <div id="pinPick" class="pop" hidden>
+      <input type="text" id="pinInput" maxlength="300" placeholder="Note" aria-label="Note">
+      <div id="pinList"></div>
+    </div>
+  </section>
+
+  <div id="toast" hidden role="status">
+    <span id="toastText"></span>
+    <button id="toastUndo">Undo</button>
+    <button id="toastClose" class="icon" aria-label="Dismiss"></button>
+  </div>
+</main>
+
+<dialog id="askDlg">
+  <form method="dialog">
+    <h2 id="askTitle"></h2>
+    <p id="askText"></p>
+    <input type="text" id="askInput" maxlength="80" hidden>
+    <menu>
+      <button type="button" id="askCancel">Cancel</button>
+      <button type="button" id="askAlt" hidden></button>
+      <button value="ok" id="askOk" class="primary">OK</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="exportDlg">
+  <form method="dialog">
+    <h2>Export</h2>
+    <div class="opts">
+      <label class="opt"><input type="radio" name="scope" value="all" checked> <span>Everything</span></label>
+      <label class="opt" id="exSubRow"><input type="radio" name="scope" value="sub"> <span id="exSub"></span></label>
+      <label class="opt" id="exNoteRow"><input type="radio" name="scope" value="note"> <span id="exNote"></span></label>
+      <label class="opt gap" id="exMapsRow"><input type="checkbox" id="exMaps" checked> <span>Maps</span></label>
+    </div>
+    <menu>
+      <button type="button" id="exCancel">Cancel</button>
+      <button value="ok" class="primary">Download</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="setDlg">
+  <form method="dialog">
+    <h2>Settings</h2>
+    <label class="fld">Your name <input type="text" id="name" maxlength="60"></label>
+    <div class="fld">Colors <div id="themes" class="picks"></div></div>
+    <div class="fld" id="logBox">History <ul id="logList"></ul></div>
+    <menu><button value="ok" class="primary">Done</button></menu>
+  </form>
+</dialog>
+
+<dialog id="mergeDlg">
+  <header>
+    <h2 id="mgTitle"></h2>
+    <div id="mgSub" class="lbl"></div>
+  </header>
+  <div class="mgBody">
+    <nav id="mgList" aria-label="Changes"></nav>
+    <section id="mgDetail"></section>
+  </div>
+  <footer>
+    <span id="mgStatus"></span>
+    <button id="mgMine">All mine</button>
+    <button id="mgTheirs">All theirs</button>
+    <button id="mgCancel">Cancel</button>
+    <button id="mgApply" class="primary">Merge</button>
+  </footer>
+</dialog>
+
+<div id="drop">Drop to import</div>
+
+<script>
+'use strict';
+/* Lorebook. Notes that hold more notes, a graph of how they connect, maps of the world with notes
+   placed on them, several games side by side, and Git-style merging between people's copies.
+   One file, kept in this browser, no network. */
+
+const META_KEY = 'lorebook.meta', GAME_KEY = 'lorebook.game.', OLD_KEY = 'lorebook.v1';
+const ID_RE = /^[a-z0-9-]{8,64}$/i, REV_RE = /^[0-9a-f]{6,40}$/;
+/* Ids are used as keys of plain objects, so a name every object already has (like "constructor") is not a usable id. */
+const isId = v => typeof v === 'string' && ID_RE.test(v) && !(v in Object.prototype);
+const PALETTE = ['#ff8f5a', '#ffc857', '#8ee07f', '#4fd8c4', '#62b6ff', '#a895ff', '#ff86b8', '#c8d0e8'];
+const PALETTE_NAMES = ['Orange', 'Yellow', 'Green', 'Teal', 'Blue', 'Violet', 'Pink', 'Grey'];
+const THEMES = [['slate', 'Slate', '#6ea8fe'], ['moss', 'Moss', '#7fd695'], ['plum', 'Plum', '#b9a0ff'], ['ember', 'Ember', '#ff9b63']];
+const NO_NAME = 'Untitled game';
+const NS = 'http://www.w3.org/2000/svg';
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = id => document.getElementById(id);
+const svg = $('graph'), world = $('world');
+
+const ICON = {
+  chevron: '<path d="m9 18 6-6-6-6"/>',
+  updown: '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  minus: '<path d="M5 12h14"/>',
+  fit: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  pen: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  merge: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>',
+  alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+  graph: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="m8.4 6.4 7.2 1.2"/><path d="m6.8 8.4 2.4 7.2"/><path d="m16.4 9.9-4.8 6.2"/>',
+  map: '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
+  pin: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  cursor: '<path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/>',
+  castle: '<path d="M4 21V9l2-1V4h3v3h2V4h2v3h2V4h3v4l2 1v12z"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/>',
+  eraser: '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H11"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.500a5.500 5.500 0 0 0 0 11H13"/>',
+  gear: '<path d="M12.220 2h-.440a2 2 0 0 0-2 2v.180a2 2 0 0 1-1 1.730l-.430.250a2 2 0 0 1-2 0l-.150-.080a2 2 0 0 0-2.730.730l-.220.380a2 2 0 0 0 .730 2.730l.150.100a2 2 0 0 1 1 1.720v.510a2 2 0 0 1-1 1.740l-.150.090a2 2 0 0 0-.730 2.730l.220.380a2 2 0 0 0 2.730.730l.150-.080a2 2 0 0 1 2 0l.430.250a2 2 0 0 1 1 1.730V20a2 2 0 0 0 2 2h.440a2 2 0 0 0 2-2v-.180a2 2 0 0 1 1-1.730l.430-.250a2 2 0 0 1 2 0l.150.080a2 2 0 0 0 2.730-.730l.220-.390a2 2 0 0 0-.730-2.730l-.150-.080a2 2 0 0 1-1-1.740v-.500a2 2 0 0 1 1-1.740l.150-.090a2 2 0 0 0 .730-2.730l-.220-.380a2 2 0 0 0-2.730-.730l-.150.080a2 2 0 0 1-2 0l-.430-.250a2 2 0 0 1-1-1.730V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.540.540l3-3a5 5 0 0 0-7.070-7.070l-1.720 1.710"/><path d="M14 11a5 5 0 0 0-7.540-.540l-3 3a5 5 0 0 0 7.070 7.070l1.710-1.710"/>',
+  unlink: '<path d="m18.840 12.250 1.720-1.710a5 5 0 0 0-7.070-7.070l-1.720 1.710"/><path d="m5.170 11.750-1.710 1.710a5 5 0 0 0 7.070 7.070l1.710-1.710"/><path d="M8 2v3"/><path d="M2 8h3"/><path d="M16 19v3"/><path d="M19 16h3"/>',
+  layers: '<path d="M12.830 2.180a2 2 0 0 0-1.660 0L2.600 6.080a1 1 0 0 0 0 1.830l8.580 3.910a2 2 0 0 0 1.660 0l8.580-3.900a1 1 0 0 0 0-1.830z"/><path d="M2 12a1 1 0 0 0 .580.910l8.600 3.910a2 2 0 0 0 1.650 0l8.580-3.900A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .580.910l8.600 3.910a2 2 0 0 0 1.650 0l8.580-3.900A1 1 0 0 0 22 17"/>',
+  tidy: '<path d="M3 12a9 9 0 0 1 9-9 9.750 9.750 0 0 1 6.740 2.740L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.750 9.750 0 0 1-6.740-2.740L3 16"/><path d="M8 16H3v5"/>',
+  keys: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01"/><path d="M10 9h.01"/><path d="M14 9h.01"/><path d="M18 9h.01"/><path d="M7 15h10"/><path d="M6 12h.01"/><path d="M10 12h.01"/><path d="M14 12h.01"/><path d="M18 12h.01"/>',
+  tack: '<path d="M12 17v5"/><path d="M9 10.760a2 2 0 0 1-1.110 1.790l-1.780.900A2 2 0 0 0 5 15.240V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.760a2 2 0 0 0-1.110-1.790l-1.780-.900A2 2 0 0 1 15 10.760V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+  move: '<path d="M12 2v20"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/>'
+};
+const icon = (name, size) => `<svg class="ic" viewBox="0 0 24 24" width="${size || 16}" height="${size || 16}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
+
+/* What is kept:
+   meta  - your name, the colors you chose, the list of games, which one is open
+   state - the open game: notes, tombstones of deleted notes, graph positions, folded tree rows,
+           maps (and tombstones of deleted maps), the log of exports and merges
+   There is only one kind of thing in the list: a note. A note with no parent sits at the top.
+   A note: id, title, parent (the note it sits inside), tags, links (see also), color, body,
+           history (the versions of it that have been shared, newest last),
+           syncedHash (its content when last shared), base (that content, kept while you have unshared edits).
+   A map:  id, name, img (the picture it is drawn on, kept apart in the browser's database), w and h,
+           items (stamps, note pins and pen strokes, each with the time it last changed), gone (when items were removed). */
+let meta = { name: '', view: 'pages', theme: 'slate', current: null, games: [] };
+let state = blankGame();
+let currentId = null, query = '', editing = false, storageOk = true, saveTimer = 0, undoSnap = null;
+let T = { parent: {}, kids: {}, roots: [], byTitle: new Map() };
+const G = { nodes: [], byId: new Map(), edges: [], k: 1, tx: 0, ty: 0, alpha: 0, raf: 0, camRaf: 0, glideRaf: 0, glideT: 0,
+  sel: null, hover: null, pick: null, drag: null, renaming: null, dirty: true, fitted: false };
+const W = { k: 1, tx: 0, ty: 0, fitK: 1, tool: 'select', stamp: 'castle', size: 1, ink: 0, pen: 1,
+  sel: null, arm: null, ptr: null, pick: null, space: false, undo: [], redo: [], fitted: false };
+
+function blankGame() { return { notes: {}, deleted: {}, layout: {}, collapsed: {}, maps: {}, mapsGone: {}, curMap: null, log: [] }; }
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const allNotes = () => Object.values(state.notes);
+const titleOf = id => (state.notes[id] && state.notes[id].title) || 'Untitled';
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
+const last = a => a[a.length - 1];
+const clip = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
+const byName = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+const currentGame = () => meta.games.find(g => g.id === meta.current);
+function fmtDate(t) { return new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); }
+function uid() {
+  const b = crypto.getRandomValues(new Uint8Array(12));
+  return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+}
+const newRev = () => uid().slice(0, 12);
+function H(parts) {
+  const s = parts.join('\u0001');
+  let h1 = 0x811c9dc5, h2 = 0x1b873593;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619);
+    h2 = (Math.imul(h2 ^ c, 0x85ebca6b) + (h2 >>> 13)) | 0;
+  }
+  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0') + s.length.toString(16);
+}
+/* The parts of a note that count as its content. Two copies with the same hash say the same thing. */
+function content(n) {
+  return { title: n.title, parent: n.parent || null, tags: n.tags.slice(), links: n.links.slice(), color: n.color == null ? null : n.color, body: n.body };
+}
+function hashOf(c) {
+  return H([c.title, c.parent || '', c.tags.slice().sort().join(','), c.links.slice().sort().join(','), c.color == null ? '' : c.color, c.body]);
+}
+/* A short code for the whole game. Two copies that show the same code hold the same notes and maps. */
+function versionCode() {
+  const ids = Object.keys(state.notes).sort(), maps = Object.keys(state.maps).sort();
+  if (!ids.length && !maps.length) return '';
+  return H([...ids.map(id => id + ':' + hashOf(state.notes[id])), ...maps.map(id => mapSig(state.maps[id]))]).slice(0, 8);
+}
+const sectionId = name => 'sec-' + H([name.trim().toLowerCase()]);
+
+/* ---------- storage ---------- */
+function upgradeNote(n, g) {
+  n.title = typeof n.title === 'string' ? n.title : '';
+  n.body = typeof n.body === 'string' ? n.body : '';
+  n.tags = Array.isArray(n.tags) ? n.tags : [];
+  n.links = Array.isArray(n.links) ? n.links : [];
+  n.history = Array.isArray(n.history) ? n.history : [];
+  if (n.color === undefined) n.color = null;
+  if (n.syncedHash === undefined) n.syncedHash = null;
+  if (typeof n.category === 'string') {            // a note from before notes could hold notes
+    const cat = n.category.trim();
+    delete n.category; delete n.conflictOf;
+    n.syncedHash = null;
+    n.parent = null;
+    if (cat) {
+      n.parent = sectionId(cat);
+      if (!g.notes[n.parent]) g.notes[n.parent] = { id: n.parent, title: cat, parent: null, tags: [], links: [], color: null, body: '', createdAt: 0, updatedAt: 0, editedBy: '', syncedHash: null, history: [] };
+      delete g.deleted[n.parent];
+    }
+  } else if (n.parent === undefined) n.parent = null;
+}
+function upgradeGame(g) {
+  for (const n of Object.values(g.notes)) upgradeNote(n, g);
+  for (const [id, t] of Object.entries(g.deleted)) {
+    if (typeof t === 'number') g.deleted[id] = { t, h: null, hist: [] };
+    else if (!t || typeof t !== 'object') delete g.deleted[id];
+    else { if (!Array.isArray(t.hist)) t.hist = []; if (t.h === undefined) t.h = null; }
+  }
+  g.maps = cleanMaps(g.maps);
+  g.mapsGone = cleanTimes(g.mapsGone);
+  if (!g.maps[g.curMap]) g.curMap = null;
+}
+function readGame(id) {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(GAME_KEY + id) || 'null'); } catch (e) { storageOk = false; }
+  const g = blankGame();
+  if (s && typeof s === 'object') {
+    for (const k of ['notes', 'deleted', 'layout', 'collapsed', 'maps', 'mapsGone']) if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) g[k] = s[k];
+    if (Array.isArray(s.log)) g.log = s.log;
+    if (typeof s.curMap === 'string') g.curMap = s.curMap;
+  }
+  upgradeGame(g);
+  return g;
+}
+function loadAll() {
+  let m = null, old = null;
+  try {
+    m = JSON.parse(localStorage.getItem(META_KEY) || 'null');
+    if (!m) old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null');
+  } catch (e) { storageOk = false; }
+  if (m && Array.isArray(m.games)) {
+    meta.name = typeof m.name === 'string' ? m.name : '';
+    // before world maps existed, the graph was called the map
+    meta.view = m.v === 2 ? (['graph', 'map'].includes(m.view) ? m.view : 'pages') : (m.view === 'map' ? 'graph' : 'pages');
+    meta.theme = THEMES.some(t => t[0] === m.theme) ? m.theme : 'slate';
+    meta.games = m.games.filter(g => g && isId(g.id)).map(g => ({ id: g.id, title: String(g.title || NO_NAME).slice(0, 80) }));
+    meta.current = meta.games.some(g => g.id === m.current) ? m.current : (meta.games[0] ? meta.games[0].id : null);
+  }
+  meta.v = 2;
+  if (meta.games.length) { state = readGame(meta.current); return; }
+  const g = { id: uid(), title: NO_NAME };
+  meta.games = [g]; meta.current = g.id;
+  state = blankGame();
+  if (old && old.notes && typeof old.notes === 'object') {     // a copy from before games existed
+    meta.name = typeof old.name === 'string' ? old.name : '';
+    state.notes = old.notes;
+    if (old.deleted && typeof old.deleted === 'object') state.deleted = old.deleted;
+    upgradeGame(state);
+  }
+}
+function save() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
+function saveNow() {
+  clearTimeout(saveTimer);
+  try {
+    localStorage.setItem(GAME_KEY + meta.current, JSON.stringify(state));
+    localStorage.setItem(META_KEY, JSON.stringify(meta));
+    storageOk = true;
+  } catch (e) { storageOk = false; }
+  renderWarn();
+}
+function logEvent(text) { state.log.unshift({ t: Date.now(), text }); if (state.log.length > 40) state.log.length = 40; }
+
+/* ---------- the tree ---------- */
+function index() {
+  const N = state.notes, ids = Object.keys(N).sort(), parent = {}, kids = {}, roots = [], byTitle = new Map();
+  for (const id of ids) { const p = N[id].parent; parent[id] = p && p !== id && N[p] ? p : null; kids[id] = []; }
+  for (const id of ids) {            // a merge can leave two notes inside each other; cut the loop at one of them
+    let cur = parent[id], steps = 0;
+    while (cur && steps++ <= ids.length) { if (cur === id) { parent[id] = null; break; } cur = parent[cur]; }
+  }
+  const cmp = (a, b) => byName(N[a].title || 'Untitled', N[b].title || 'Untitled') || (a < b ? -1 : 1);
+  for (const id of ids) {
+    (parent[id] ? kids[parent[id]] : roots).push(id);
+    const key = N[id].title.trim().toLowerCase();
+    if (key && !byTitle.has(key)) byTitle.set(key, id);
+  }
+  roots.sort(cmp);
+  for (const id of ids) if (kids[id].length > 1) kids[id].sort(cmp);
+  T = { parent, kids, roots, byTitle };
+}
+function pathOf(id) { const out = []; let cur = T.parent[id]; while (cur) { out.unshift(cur); cur = T.parent[cur]; } return out; }
+function descendants(id) {
+  const out = [], stack = (T.kids[id] || []).slice();
+  while (stack.length) { const k = stack.pop(); out.push(k); stack.push(...T.kids[k]); }
+  return out;
+}
+/* A note takes the color set on it, or that of the nearest note it sits inside, or one worked out from the top note's id. */
+function colorIndex(id) {
+  let cur = id, guard = 0;
+  while (guard++ < 2000) {
+    const n = state.notes[cur];
+    if (n && n.color != null) return n.color;
+    if (!T.parent[cur]) break;
+    cur = T.parent[cur];
+  }
+  let h = 0;
+  for (let i = 0; i < cur.length; i++) h = (h * 31 + cur.charCodeAt(i)) >>> 0;
+  return h % 7;
+}
+function nextRootColor() {
+  const use = [0, 0, 0, 0, 0, 0, 0];
+  for (const id of T.roots) { const c = colorIndex(id); if (c < 7) use[c]++; }
+  return use.indexOf(Math.min(...use));
+}
+const findByTitle = t => state.notes[T.byTitle.get(String(t).trim().toLowerCase())];
+function wikiTargets(body) {
+  const out = new Set();
+  if (body.indexOf('[[') < 0) return out;
+  for (const m of body.matchAll(/\[\[([^\[\]\n|]+)(?:\|[^\[\]\n]*)?\]\]/g)) { const id = T.byTitle.get(m[1].trim().toLowerCase()); if (id) out.add(id); }
+  return out;
+}
+/* Every note this one points at: [[links]] in its text plus its linked notes. */
+function outLinks(n) {
+  const s = wikiTargets(n.body);
+  for (const l of n.links) if (state.notes[l]) s.add(l);
+  s.delete(n.id);
+  return s;
+}
+
+/* ---------- markdown ---------- */
+function inline(s) {
+  s = esc(s);
+  const codes = [];
+  s = s.replace(/`([^`]+)`/g, (m, c) => { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
+  s = s.replace(/\[\[([^\[\]\n|]+)(?:\|([^\[\]\n]+))?\]\]/g, (m, t, label) => {
+    const raw = t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+    return '<a class="wiki' + (findByTitle(raw) ? '' : ' missing') + '" data-wiki="' + t.trim() + '" tabindex="0" role="link">' + (label || t).trim() + '</a>';
+  });
+  s = s.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (m, text, url) =>
+    /^(https?:\/\/|mailto:)/i.test(url) ? '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + text + '</a>' : m);
+  s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+  return s.replace(/\u0000(\d+)\u0000/g, (m, i) => '<code>' + codes[+i] + '</code>');
+}
+const RE_UL = /^\s*[-*+]\s+/, RE_OL = /^\s*\d+[.)]\s+/, RE_H = /^(#{1,4})\s+(.*)$/, RE_HR = /^(-{3,}|\*{3,})\s*$/, RE_Q = /^>\s?/, RE_F = /^```/;
+function md(src) {
+  const lines = String(src).replace(/\r\n?/g, '\n').split('\n'), out = [];
+  const blockStart = l => RE_F.test(l) || RE_H.test(l) || RE_HR.test(l) || RE_Q.test(l) || RE_UL.test(l) || RE_OL.test(l);
+  let i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    let m;
+    if (RE_F.test(l)) {
+      const buf = []; i++;
+      while (i < lines.length && !RE_F.test(lines[i])) buf.push(lines[i++]);
+      i++;
+      out.push('<pre><code>' + esc(buf.join('\n')) + '</code></pre>');
+    } else if (!l.trim()) {
+      i++;
+    } else if ((m = RE_H.exec(l))) {
+      const lv = m[1].length + 1;
+      out.push('<h' + lv + '>' + inline(m[2]) + '</h' + lv + '>'); i++;
+    } else if (RE_HR.test(l)) {
+      out.push('<hr>'); i++;
+    } else if (RE_Q.test(l)) {
+      const buf = [];
+      while (i < lines.length && RE_Q.test(lines[i])) buf.push(lines[i++].replace(RE_Q, ''));
+      out.push('<blockquote>' + md(buf.join('\n')) + '</blockquote>');
+    } else if (RE_UL.test(l) || RE_OL.test(l)) {
+      const re = RE_UL.test(l) ? RE_UL : RE_OL, tag = re === RE_UL ? 'ul' : 'ol', items = [];
+      while (i < lines.length && re.test(lines[i])) items.push('<li>' + inline(lines[i++].replace(re, '')) + '</li>');
+      out.push('<' + tag + '>' + items.join('') + '</' + tag + '>');
+    } else {
+      const buf = [];
+      while (i < lines.length && lines[i].trim() && !(buf.length && blockStart(lines[i]))) buf.push(inline(lines[i++]));
+      out.push('<p>' + buf.join('<br>') + '</p>');
+    }
+  }
+  return out.join('\n');
+}
+
+/* ---------- changing notes ---------- */
+/* Every change to a note's content goes through here, so the last shared version is kept for merging. */
+function edit(n, change) {
+  if (n.syncedHash && !n.base && hashOf(n) === n.syncedHash) n.base = content(n);
+  change(n);
+  n.updatedAt = Date.now(); n.editedBy = meta.name;
+  if (n.base && hashOf(n) === n.syncedHash) delete n.base;
+  forgetMerge();
+}
+/* A merge can be undone until something else changes. */
+function forgetMerge() { if (undoSnap) { undoSnap = null; hideToast(); } }
+/* Call after any change to notes: saves, rebuilds the tree, redraws the list and whichever view is showing. */
+function changed() {
+  save(); index(); renderSide();
+  if (meta.view === 'graph') syncGraph(); else G.dirty = true;
+  if (meta.view === 'map') drawMarks();
+}
+function createNote(props) {
+  const now = Date.now();
+  const n = Object.assign({ id: uid(), title: '', parent: null, tags: [], links: [], color: null, body: '',
+    createdAt: now, updatedAt: now, editedBy: meta.name, syncedHash: null, history: [] }, props);
+  if (!n.parent && n.color == null) n.color = nextRootColor();
+  state.notes[n.id] = n;
+  if (n.parent) delete state.collapsed[n.parent];
+  forgetMerge();
+  return n;
+}
+/* Where "New note" puts things: inside the note you are on, or at the top when you are on the front page.
+   A note that is still blank is not somewhere to put things, so its own place is used instead. */
+function newNoteTarget() {
+  const cur = activeId();
+  if (!cur || !state.notes[cur]) return null;
+  return isBlank(cur) ? T.parent[cur] || null : cur;
+}
+/* A note left completely blank is dropped when you move on, so stray clicks do not pile up as "Untitled". */
+function isBlank(id) {
+  const n = state.notes[id];
+  return !!n && !n.title.trim() && !n.body.trim() && !n.tags.length && !n.links.length && !n.history.length &&
+    !(T.kids[id] && T.kids[id].length) && !noteMarks(id).length;
+}
+function dropIfEmpty(id) {
+  if (!isBlank(id)) return false;
+  delete state.notes[id]; delete state.layout[id];
+  if (G.sel === id) G.sel = null;
+  return true;
+}
+function canMove(id, to) { return !!state.notes[id] && id !== to && (!to || (!!state.notes[to] && !descendants(id).includes(to))); }
+function moveNote(id, to) {
+  to = to || null;
+  if (!canMove(id, to) || (T.parent[id] || null) === to) return false;
+  edit(state.notes[id], n => { n.parent = to; });
+  if (to) delete state.collapsed[to];
+  changed();
+  if (meta.view === 'pages') renderNote();
+  return true;
+}
+/* Removes a note and leaves a tombstone saying which shared version was deleted. A note nobody else has needs none. */
+function removeNote(id, tomb) {
+  const n = state.notes[id];
+  if (!n) return;
+  if (tomb) state.deleted[id] = tomb;
+  else if (n.history.length) state.deleted[id] = { t: Date.now(), h: hashOf(n), hist: n.history.slice(-60) };
+  delete state.notes[id]; delete state.layout[id]; delete state.collapsed[id];
+}
+async function deleteNote(id) {
+  const n = state.notes[id];
+  if (!n) return false;
+  const sub = descendants(id), name = n.title || 'Untitled';
+  const ok = await ask({ title: `Delete “${name}”?`, text: sub.length ? `The ${plural(sub.length, 'note')} inside it ${sub.length === 1 ? 'goes' : 'go'} too.` : '', ok: 'Delete', danger: true });
+  if (!ok || !state.notes[id]) return false;
+  const parent = T.parent[id];
+  for (const d of [id, ...sub]) removeNote(d);
+  forgetMerge();
+  const fallback = parent && state.notes[parent] ? parent : null;
+  if (currentId && !state.notes[currentId]) { currentId = fallback; editing = false; }
+  if (G.sel && !state.notes[G.sel]) G.sel = fallback;
+  if (W.arm && !state.notes[W.arm]) W.arm = null;
+  changed(); fillEditor(); renderNote();
+  return true;
+}
+function addLink(a, b) {
+  const n = state.notes[a];
+  if (!n || a === b || !state.notes[b] || n.links.includes(b)) return;
+  edit(n, () => n.links.push(b));
+  changed();
+  if (meta.view === 'pages') renderNote();
+}
+function removeLink(a, b) {
+  const n = state.notes[a];
+  if (!n || !n.links.includes(b)) return;
+  edit(n, () => { n.links = n.links.filter(l => l !== b); });
+  changed();
+  if (meta.view === 'pages') renderNote();
+}
+/* After a note is renamed, [[links]] to its old title in other notes follow it. */
+function renameLinks(oldT, newT) {
+  oldT = (oldT || '').trim(); newT = (newT || '').trim();
+  if (!oldT || !newT || oldT.toLowerCase() === newT.toLowerCase() || /[\[\]|\n]/.test(newT)) return false;
+  if (allNotes().some(o => o.title.trim().toLowerCase() === oldT.toLowerCase())) return false;
+  const re = new RegExp('\\[\\[\\s*' + oldT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*(\\|[^\\[\\]\\n]*)?\\]\\]', 'gi');
+  let any = false;
+  for (const o of allNotes()) {
+    const b = o.body.replace(re, (m, label) => '[[' + newT + (label || '') + ']]');
+    if (b !== o.body) { edit(o, () => { o.body = b; }); any = true; }
+  }
+  return any;
+}
+
+
+/* ---------- small dialogs ---------- */
+/* One dialog for confirming, naming things and plain messages. Resolves true (or the typed text), 'alt', or null.
+   The answer is taken when a button is pressed, not when the browser reports the dialog closed, which can come late. */
+let askDone = null;
+function ask(o) {
+  return new Promise(res => {
+    const d = $('askDlg'), inp = $('askInput'), typed = o.input !== undefined;
+    if (askDone) askDone(null);
+    $('askTitle').textContent = o.title || '';
+    $('askText').textContent = o.text || ''; $('askText').hidden = !o.text;
+    inp.hidden = !typed; inp.value = o.input || ''; inp.placeholder = o.placeholder || '';
+    $('askOk').textContent = o.ok || 'OK'; $('askOk').className = o.danger ? 'danger' : 'primary';
+    $('askAlt').hidden = !o.alt; $('askAlt').textContent = o.alt || '';
+    $('askCancel').hidden = !!o.only;
+    askDone = v => { askDone = null; if (d.open) d.close(); res(v === 'ok' ? (typed ? inp.value.trim() : true) : v === 'alt' ? 'alt' : null); };
+    d.showModal();
+    if (typed) { inp.focus(); inp.select(); }
+  });
+}
+let toastTimer = 0;
+function toast(text, undo) {
+  $('toastText').textContent = text;
+  $('toastUndo').hidden = !undo;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  if (!undo) toastTimer = setTimeout(hideToast, 6000);
+}
+function hideToast() { clearTimeout(toastTimer); $('toast').hidden = true; }
+function renderWarn() { $('warn').hidden = storageOk && AS.ok; }
+function applyTheme() { document.documentElement.dataset.theme = meta.theme; }
+/* A menu that drops from a button: the list of games, the list of maps. */
+function toggleMenu(btn, menu, html) {
+  const open = menu.hidden;
+  closeMenus();
+  if (!open) return;
+  menu.innerHTML = html();
+  menu.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+}
+function closeMenus() {
+  for (const [b, m] of [['gameBtn', 'gameMenu'], ['mapBtn', 'mapMenu']]) { $(m).hidden = true; $(b).setAttribute('aria-expanded', 'false'); }
+  $('graphKeys').hidden = true; $('keysBtn').setAttribute('aria-expanded', 'false');
+}
+
+/* ---------- games ---------- */
+function renderGame() {
+  const g = currentGame();
+  $('gameName').textContent = g.title;
+  document.title = g.title + ' · Lorebook';
+  if (document.activeElement !== $('homeTitle')) $('homeTitle').value = g.title === NO_NAME ? '' : g.title;
+}
+const gameMenuHtml = () => meta.games.map(g =>
+  `<button role="menuitemradio" aria-checked="${g.id === meta.current}" data-game="${g.id}"><span class="t">${esc(g.title)}</span>${g.id === meta.current ? icon('check') : ''}</button>`).join('') +
+  '<hr><button role="menuitem" data-do="new">New game</button><button role="menuitem" data-do="rename">Rename</button><button role="menuitem" data-do="delete">Delete</button>';
+function switchGame(id, dropOld) {
+  if (!dropOld) saveNow();
+  meta.current = id;
+  state = readGame(id);
+  currentId = null; editing = false; query = ''; $('search').value = '';
+  undoSnap = null; hideToast();
+  resetGraph(); resetWorld();
+  index(); renderGame();
+  setView(meta.view, true);
+  renderNote(); saveNow();
+}
+async function newGame() {
+  const t = await ask({ title: 'New game', input: '', placeholder: 'Name', ok: 'Create' });
+  if (!t) return;
+  const g = { id: uid(), title: t.slice(0, 80) };
+  meta.games.push(g);
+  switchGame(g.id);
+}
+function setGameTitle(t) {
+  currentGame().title = t.trim().slice(0, 80) || NO_NAME;
+  renderGame(); save();
+  if (meta.view === 'pages') renderNote();
+  if (meta.view === 'graph') syncGraph(); else G.dirty = true;
+}
+async function renameGame() {
+  const g = currentGame();
+  const t = await ask({ title: 'Rename', input: g.title === NO_NAME ? '' : g.title, placeholder: 'Name', ok: 'Rename' });
+  if (t) setGameTitle(t);
+}
+async function deleteGame() {
+  const g = currentGame(), n = Object.keys(state.notes).length, m = Object.keys(state.maps).length;
+  const what = [n ? plural(n, 'note') : '', m ? plural(m, 'map') : ''].filter(Boolean).join(' and ');
+  const ok = await ask({ title: `Delete “${g.title}”?`, text: what ? `Its ${what} will be removed from this computer.` : '', ok: 'Delete', danger: true });
+  if (!ok) return;
+  meta.games = meta.games.filter(x => x.id !== g.id);
+  if (!meta.games.length) meta.games.push({ id: uid(), title: NO_NAME });
+  switchGame(meta.games[0].id, true);
+  try { localStorage.removeItem(GAME_KEY + g.id); } catch (e) {}
+}
+
+/* ---------- sidebar ---------- */
+/* The note the list should mark: the one open, the one selected in the graph, or the one picked on the map. */
+const activeId = () => meta.view === 'graph' ? G.sel : meta.view === 'map' ? worldNote() : currentId;
+const matches = (n, q) => (n.title + '\n' + n.tags.join(' ') + '\n' + n.body).toLowerCase().includes(q);
+function renderSide() {
+  const q = query.trim().toLowerCase(), act = activeId();
+  let html = '';
+  if (q) {
+    const hits = allNotes().filter(n => matches(n, q)).sort((a, b) => byName(a.title || 'Untitled', b.title || 'Untitled'));
+    for (const n of hits) {
+      const path = pathOf(n.id).map(titleOf).join(' / ');
+      html += `<li><div class="row two" data-id="${n.id}" draggable="true" aria-current="${n.id === act}"><div class="open" data-act="open" role="button" tabindex="0">` +
+        `<span class="t">${esc(n.title || 'Untitled')}</span>${path ? `<span class="c">${esc(path)}</span>` : ''}</div></div></li>`;
+    }
+  } else {
+    const walk = (id, d) => {
+      const n = state.notes[id], kids = T.kids[id], open = !state.collapsed[id];
+      html += `<li><div class="row${d ? '' : ' top'}" data-id="${id}" draggable="true" style="--d:${d}" aria-current="${id === act}">` +
+        (kids.length ? `<button class="caret" data-act="toggle" aria-expanded="${open}" aria-label="${open ? 'Fold' : 'Unfold'}">${icon('chevron')}</button>` : '<span class="caret"></span>') +
+        `<div class="open" data-act="open" role="button" tabindex="0"><span class="t">${esc(n.title || 'Untitled')}</span></div>` +
+        `<button class="add" data-act="add" aria-label="New note inside ${esc(n.title || 'Untitled')}" title="New note inside">${icon('plus')}</button></div></li>`;
+      if (open) for (const k of kids) walk(k, d + 1);
+    };
+    for (const id of T.roots) walk(id, 0);
+  }
+  $('tree').innerHTML = html;
+  const into = newNoteTarget();         // the main button says where its note will go
+  $('newWhere').textContent = into ? 'in ' + titleOf(into) : '';
+}
+/* A click in the list goes to the note in whichever view is showing. */
+function goTo(id) {
+  if (meta.view === 'graph') { selectNode(id); centerOn(id); }
+  else if (meta.view === 'map') worldGoTo(id);
+  else openNote(id);
+}
+function goHome() {
+  const dropped = currentId && dropIfEmpty(currentId);
+  currentId = null; editing = false;
+  if (dropped) { save(); index(); G.dirty = true; }
+  if (meta.view !== 'pages') setView('pages', true);
+  renderSide(); renderNote(); replay($('home'));
+  $('pageView').scrollTop = 0;
+}
+/* Makes a note inside parentId (or at the top) and starts naming it, on the page or in the graph. */
+function addNote(parentId) {
+  parentId = parentId && state.notes[parentId] ? parentId : null;
+  if (parentId && isBlank(parentId)) parentId = T.parent[parentId] || null;     // not inside a note that is still blank
+  if (meta.view === 'graph') return addBranch(parentId);
+  const n = createNote({ parent: parentId });
+  changed();
+  openNote(n.id, true);
+}
+
+/* ---------- notes view ---------- */
+/* Plays an element's entrance again. */
+function replay(el) { el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); }
+function setView(v, keep) {
+  const from = meta.view;
+  if (v !== 'pages' && currentId && dropIfEmpty(currentId)) { currentId = null; editing = false; index(); G.dirty = true; renderNote(); }
+  meta.view = v;
+  closeMenus();
+  $('pageView').hidden = v !== 'pages'; $('graphView').hidden = v !== 'graph'; $('mapView').hidden = v !== 'map';
+  $('viewPages').setAttribute('aria-selected', v === 'pages'); $('viewGraph').setAttribute('aria-selected', v === 'graph'); $('viewMap').setAttribute('aria-selected', v === 'map');
+  if (v === 'graph') showGraph();
+  else if (v === 'map') showWorld();
+  else if (!keep && from === 'graph' && G.sel && G.sel !== currentId && state.notes[G.sel]) return openNote(G.sel);
+  renderSide(); save();
+}
+function fillEditor() {
+  const n = state.notes[currentId];
+  if (!n) return;
+  $('title').value = n.title; $('tags').value = n.tags.join(', '); $('body').value = n.body;
+}
+function openNote(id, startEditing) {
+  const prev = currentId;
+  if (prev && prev !== id && dropIfEmpty(prev)) { save(); index(); G.dirty = true; }
+  const n = state.notes[id];
+  currentId = n ? id : null;
+  editing = !!n && (startEditing === undefined ? (!n.body && !T.kids[id].length) : startEditing);
+  if (n) for (const a of pathOf(id)) delete state.collapsed[a];
+  if (meta.view !== 'pages') setView('pages', true);
+  fillEditor(); renderSide(); renderNote();
+  if (prev !== currentId) replay($(n ? 'note' : 'home'));
+  if (editing) (n.title ? $('body') : $('title')).focus();
+  $('pageView').scrollTop = 0;
+}
+const linkTo = (id, cls) => `<a class="${cls}" data-id="${id}" tabindex="0" role="link">${esc(titleOf(id))}</a>`;
+function treeOptions(first, skip, selected) {
+  let o = `<option value="">${first}</option>`;
+  const walk = (id, d) => {
+    if (skip(id) === 'branch') return;
+    if (!skip(id)) o += `<option value="${id}"${id === selected ? ' selected' : ''}>${'   '.repeat(d)}${esc(titleOf(id))}</option>`;
+    for (const k of T.kids[id]) walk(k, d + 1);
+  };
+  for (const id of T.roots) walk(id, 0);
+  return o;
+}
+/* The first line or two of a note's text, without the markup. */
+function snippet(body) {
+  return body.replace(/\[\[([^\[\]\n|]+)(?:\|([^\[\]\n]*))?\]\]/g, (m, t, l) => l || t).replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, '$1')
+    .replace(/^\s*(#{1,4}|>|[-*+]|\d+[.)])\s+/gm, '').replace(/[*`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 160);
+}
+/* A note shown as a card: its name, a line of its text (or the names of what is inside), and how many notes it holds. */
+function cardHtml(id) {
+  const n = state.notes[id], kids = T.kids[id], inside = descendants(id).length;
+  const line = snippet(n.body) || kids.slice(0, 4).map(titleOf).join(' · ');
+  return `<a class="card" data-id="${id}" tabindex="0" role="link" style="--c:${PALETTE[colorIndex(id)]}"><span class="ct">${esc(n.title || 'Untitled')}</span>` +
+    (line ? `<span class="cs">${esc(line)}</span>` : '') + (inside ? `<span class="cn" title="${plural(inside, 'note')} inside">${icon('layers', 13)}${inside}</span>` : '') + '</a>';
+}
+/* The dashed card that adds a note right where it sits. */
+const addCard = parentId => `<button class="card add" data-add="${parentId || ''}">${icon('plus')}New note</button>`;
+function renderHome() {
+  $('pageView').style.removeProperty('--c');
+  $('tocRoots').innerHTML = T.roots.map(id => cardHtml(id)).join('') + addCard(null);
+}
+function renderNote() {
+  const n = state.notes[currentId];
+  $('home').hidden = !!n; $('note').hidden = !n;
+  if (!n) return renderHome();
+  $('pageView').style.setProperty('--c', PALETTE[colorIndex(n.id)]);
+  $('runhead').innerHTML = `<a class="crumb" data-home="1" tabindex="0" role="link">${esc(currentGame().title)}</a>` +
+    pathOf(n.id).map(id => '<span class="sep">/</span>' + linkTo(id, 'crumb')).join('');
+  $('tagrow').innerHTML = editing ? '' : n.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('');
+  $('editWrap').hidden = !editing; $('view').hidden = editing; $('fields').hidden = !editing;
+  $('toggle').textContent = editing ? 'Done' : 'Edit';
+  $('toggle').className = editing ? 'primary' : '';
+  $('showOnMap').hidden = !noteMarks(n.id).length;
+  if (editing) {
+    const inside = new Set(descendants(n.id));
+    $('parent').innerHTML = treeOptions('Nothing', id => id === n.id || inside.has(id) ? 'branch' : false, T.parent[n.id]);
+    $('swatches').innerHTML = `<button class="auto" data-c="" aria-pressed="${n.color == null}">Auto</button>` +
+      PALETTE.map((c, i) => `<button data-c="${i}" aria-pressed="${n.color === i}" aria-label="${PALETTE_NAMES[i]}" title="${PALETTE_NAMES[i]}" style="--c:${c}"></button>`).join('');
+  } else {
+    $('view').innerHTML = md(n.body);
+  }
+  $('insideList').innerHTML = T.kids[n.id].map(id => cardHtml(id)).join('') + addCard(n.id);
+  // one row of linked notes: the ones this note points at, then the ones that point at it
+  const out = n.links.filter(l => state.notes[l]);
+  const back = allNotes().filter(o => o.id !== n.id && !out.includes(o.id) && outLinks(o).has(n.id)).map(o => o.id);
+  let row = '';
+  if (editing) {
+    row = out.map(l => `<span class="chip">${linkTo(l, '')}<button class="x" data-unlink="${l}" aria-label="Remove the link to ${esc(titleOf(l))}">${icon('x', 12)}</button></span>`).join('') +
+      back.map(l => linkTo(l, 'chip')).join('') +
+      `<select id="linkPick" aria-label="Link a note">${treeOptions('Link a note…', id => id === n.id || out.includes(id))}</select>`;
+  } else row = out.concat(back).map(l => linkTo(l, 'chip')).join('');
+  $('links').hidden = !row;
+  $('links').innerHTML = row ? `<span class="lead" title="Linked notes">${icon('link', 15)}</span>` + row : '';
+}
+function onEdit() {
+  const n = state.notes[currentId];
+  if (!n) return;
+  edit(n, () => {
+    n.title = $('title').value; n.body = $('body').value;
+    n.tags = [...new Set($('tags').value.split(',').map(s => s.trim().slice(0, 60)).filter(Boolean))].slice(0, 50);
+  });
+  changed();
+}
+/* Clicks inside the notes view: cards, crumbs, [[links]], the dashed "New note" card. A link to a note that does not exist creates it. */
+function pageClick(e) {
+  if (e.type === 'keydown' && e.key !== 'Enter') return;
+  if (e.type === 'click') {
+    const add = e.target.closest('[data-add]'), un = e.target.closest('[data-unlink]');
+    if (add) return addNote(add.dataset.add || null);
+    if (un) return removeLink(currentId, un.dataset.unlink);
+  }
+  const a = e.target.closest('a[data-id], a[data-wiki], a[data-home]');
+  if (!a) return;
+  e.preventDefault();
+  if (a.dataset.home) return goHome();
+  if (a.dataset.id) return openNote(a.dataset.id, false);
+  const hit = findByTitle(a.dataset.wiki);
+  if (hit) return openNote(hit.id, false);
+  const made = createNote({ title: a.dataset.wiki.slice(0, 300), parent: T.parent[currentId] || null });
+  changed();
+  openNote(made.id, true);
+}
+
+/* ---------- export ---------- */
+let exportTarget = null;
+/* Exporting is publishing: each note that changed gets a new version id, and is then counted as shared. */
+function buildExport(notes, scope, withMaps) {
+  const layout = {};
+  for (const n of notes) {
+    const h = hashOf(n);
+    if (n.syncedHash !== h || !n.history.length) { n.history.push(newRev()); if (n.history.length > 60) n.history = n.history.slice(-60); }
+    n.syncedHash = h; delete n.base;
+    if (state.layout[n.id]) layout[n.id] = state.layout[n.id];
+  }
+  const g = currentGame();
+  const data = {
+    format: 'lorebook', version: 4, game: { id: g.id, title: g.title }, exportedAt: Date.now(), exportedBy: meta.name,
+    code: versionCode(), scope,
+    notes: notes.map(n => ({ id: n.id, title: n.title, parent: n.parent, tags: n.tags, links: n.links, color: n.color, body: n.body,
+      createdAt: n.createdAt, updatedAt: n.updatedAt, editedBy: n.editedBy, history: n.history })),
+    deleted: state.deleted, layout
+  };
+  if (withMaps) { data.maps = state.maps; data.mapsGone = state.mapsGone; }
+  return data;
+}
+const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32);
+function download(data, label) {
+  const d = new Date(), date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  a.download = ['lorebook', slug(data.game.title) || 'game', slug(label) || 'notes', date].join('-') + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function openExport() {
+  const total = allNotes().length, maps = mapList().length, cur = state.notes[activeId()];
+  if (!total && !maps) { ask({ title: 'Nothing to export yet', only: true }); return; }
+  const sub = cur ? descendants(cur.id).length : 0, name = cur ? cur.title || 'Untitled' : '';
+  exportTarget = cur ? cur.id : null;
+  $('exSubRow').hidden = !sub; $('exSub').textContent = `“${name}” and what is inside`;
+  $('exNoteRow').hidden = !cur; $('exNote').textContent = `Only “${name}”`;
+  $('exMapsRow').hidden = !maps; $('exMaps').checked = true; $('exMaps').disabled = false;
+  document.querySelector('input[name=scope][value=all]').checked = true;
+  $('exportDlg').showModal();
+}
+async function doExport() {
+  const scope = document.querySelector('input[name=scope]:checked').value, n = state.notes[exportTarget];
+  let notes = allNotes(), label = 'all', what = 'everything';
+  if (scope === 'note' && n) { notes = [n]; label = n.title || 'note'; what = `“${n.title || 'Untitled'}”`; }
+  else if (scope === 'sub' && n) { notes = [n, ...descendants(n.id).map(id => state.notes[id])]; label = n.title || 'notes'; what = `“${n.title || 'Untitled'}” and what is inside`; }
+  const withMaps = label === 'all' && $('exMaps').checked && mapList().length > 0;
+  const data = buildExport(notes, notes.length === allNotes().length ? 'all' : 'part', withMaps);
+  if (withMaps) data.assets = await packAssets(mapList().map(m => m.img).filter(Boolean));
+  download(data, label);
+  logEvent(`Exported ${what}${withMaps ? ', with maps' : ''}`);
+  save();
+}
+function openSettings() {
+  $('name').value = meta.name;
+  renderThemes();
+  $('logBox').hidden = !state.log.length;
+  $('logList').innerHTML = state.log.map(e => `<li><span class="when">${esc(fmtDate(e.t))}</span><span>${esc(e.text)}</span></li>`).join('');
+  $('setDlg').showModal();
+}
+function renderThemes() {
+  $('themes').innerHTML = THEMES.map(([k, name, c]) => `<button type="button" data-theme="${k}" aria-pressed="${k === meta.theme}"><i style="background:${c}"></i>${name}</button>`).join('');
+}
+
+
+/* ---------- comparing text ---------- */
+/* Longest common subsequence of two lists, as [i, j] pairs in order. Shared starts and ends are skipped first. */
+function lcs(a, b) {
+  const n = a.length, m = b.length, pairs = [];
+  let s = 0, e = 0;
+  while (s < n && s < m && a[s] === b[s]) { pairs.push([s, s]); s++; }
+  while (e < n - s && e < m - s && a[n - 1 - e] === b[m - 1 - e]) e++;
+  const N = n - s - e, M = m - s - e;
+  if (N && M && N * M <= 4e6) {
+    const w = M + 1, t = new Uint16Array((N + 1) * w);
+    for (let i = N - 1; i >= 0; i--) for (let j = M - 1; j >= 0; j--)
+      t[i * w + j] = a[s + i] === b[s + j] ? t[(i + 1) * w + j + 1] + 1 : Math.max(t[(i + 1) * w + j], t[i * w + j + 1]);
+    let i = 0, j = 0;
+    while (i < N && j < M) {
+      if (a[s + i] === b[s + j]) { pairs.push([s + i, s + j]); i++; j++; }
+      else if (t[(i + 1) * w + j] >= t[i * w + j + 1]) i++;
+      else j++;
+    }
+  }            // a middle too large to compare counts as one change
+  for (let k = e; k > 0; k--) pairs.push([n - k, m - k]);
+  return pairs;
+}
+const sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+function pushOk(out, items) {
+  if (!items.length) return;
+  const p = last(out);
+  if (p && p.ok) p.ok.push(...items); else out.push({ ok: items.slice() });
+}
+/* What one side did to the base, as a list of { s, e, rep }: base lines s..e were replaced by rep. */
+function hunks(base, side) {
+  const out = [];
+  let b = 0, s = 0;
+  for (const [i, j] of [...lcs(base, side), [base.length, side.length]]) {
+    if (i > b || j > s) out.push({ s: b, e: i, rep: side.slice(s, j) });
+    b = i + 1; s = j + 1;
+  }
+  return out;
+}
+/* Two changes clash when they touch the same base lines, or both add something at the same point. */
+const collide = (a, b) => a.s === a.e
+  ? (b.s === b.e ? a.s === b.s : a.s > b.s && a.s < b.e)
+  : (b.s === b.e ? b.s > a.s && b.s < a.e : a.s < b.e && b.s < a.e);
+/* Three-way merge. Returns chunks: { ok: [...] } where the answer is clear, { mine, theirs, base } where both sides changed the same spot. */
+function diff3(base, mine, theirs) {
+  const A = hunks(base, mine), B = hunks(base, theirs), out = [];
+  const applyTo = (hs, s, e) => {
+    const o = [];
+    let p = s;
+    for (const h of hs) { o.push(...base.slice(p, h.s), ...h.rep); p = h.e; }
+    o.push(...base.slice(p, e));
+    return o;
+  };
+  let i = 0, j = 0, pos = 0;
+  while (i < A.length || j < B.length) {
+    const a = A[i], b = B[j], ga = [], gb = [];
+    if (!b || (a && (a.s < b.s || (a.s === b.s && a.s === a.e && b.s !== b.e)))) ga.push(A[i++]); else gb.push(B[j++]);
+    for (let grew = true; grew;) {             // gather every change that clashes with one already gathered
+      grew = false;
+      while (i < A.length && gb.some(h => collide(A[i], h))) { ga.push(A[i++]); grew = true; }
+      while (j < B.length && ga.some(h => collide(B[j], h))) { gb.push(B[j++]); grew = true; }
+    }
+    const all = ga.concat(gb), s = Math.min(...all.map(h => h.s)), e = Math.max(...all.map(h => h.e));
+    pushOk(out, base.slice(pos, s));
+    const ls = applyTo(ga, s, e), rs = applyTo(gb, s, e);
+    if (!gb.length || sameList(ls, rs)) pushOk(out, ls);
+    else if (!ga.length) pushOk(out, rs);
+    else out.push({ mine: ls, theirs: rs, base: base.slice(s, e), pick: null });
+    pos = e;
+  }
+  pushOk(out, base.slice(pos));
+  return out;
+}
+/* With no shared earlier version, every difference is a spot to choose. */
+function diff2(mine, theirs) {
+  const out = [];
+  let l = 0, r = 0;
+  for (const [i, j] of [...lcs(mine, theirs), [mine.length, theirs.length]]) {
+    if (i > l || j > r) out.push({ mine: mine.slice(l, i), theirs: theirs.slice(r, j), base: null, pick: null });
+    if (i < mine.length) pushOk(out, [mine[i]]);
+    l = i + 1; r = j + 1;
+  }
+  return out;
+}
+const sentences = s => s.match(/[^.!?…\n]*[.!?…]+["'”’)\]]*[ \t]*|[^.!?…\n]+|\n/g) || [];
+function mergeText(base, mine, theirs) {
+  const L = mine.split('\n'), R = theirs.split('\n');
+  if (base == null) return diff2(L, R);
+  const out = [];
+  for (const c of diff3(base.split('\n'), L, R)) {
+    if (c.ok) { pushOk(out, c.ok); continue; }
+    // both sides edited the same paragraph: it still merges cleanly if they touched different sentences
+    const w = c.mine.length + c.theirs.length <= 80
+      ? diff3(sentences(c.base.join('\n')), sentences(c.mine.join('\n')), sentences(c.theirs.join('\n'))) : null;
+    if (w && !w.some(x => x.mine)) pushOk(out, w.map(x => x.ok.join('')).join('').split('\n'));
+    else out.push(c);
+  }
+  return out;
+}
+function mergeSet(b, l, r) {
+  const B = b ? new Set(b) : null, Ls = new Set(l), Rs = new Set(r), seen = new Set(), out = [];
+  for (const x of [...l, ...r]) {
+    if (seen.has(x)) continue;
+    seen.add(x);
+    if (B && B.has(x) && !(Ls.has(x) && Rs.has(x))) continue;      // one side took it out
+    out.push(x);
+  }
+  return out;
+}
+/* Merge two versions of a note, field by field. B is the version both started from, or null if that is unknown. */
+function merge3(B, L, R) {
+  const out = { clean: true, merged: {}, fields: {}, body: null };
+  for (const f of ['title', 'parent', 'color']) {
+    if (L[f] === R[f] || (B && R[f] === B[f])) out.merged[f] = L[f];
+    else if (B && L[f] === B[f]) out.merged[f] = R[f];
+    else { out.merged[f] = L[f]; out.fields[f] = { mine: L[f], theirs: R[f], pick: null }; out.clean = false; }
+  }
+  out.merged.tags = mergeSet(B && B.tags, L.tags, R.tags);
+  out.merged.links = mergeSet(B && B.links, L.links, R.links);
+  if (L.body === R.body || (B && R.body === B.body)) out.merged.body = L.body;
+  else if (B && L.body === B.body) out.merged.body = R.body;
+  else {
+    const chunks = mergeText(B ? B.body : null, L.body, R.body);
+    if (chunks.some(c => c.mine)) { out.body = { chunks, manual: null }; out.merged.body = L.body; out.clean = false; }
+    else out.merged.body = assemble(chunks);
+  }
+  return out;
+}
+function assemble(chunks, markers) {
+  const out = [];
+  for (const c of chunks) {
+    if (c.ok) out.push(...c.ok);
+    else if (c.pick === 'theirs') out.push(...c.theirs);
+    else if (c.pick === 'both') out.push(...c.mine, ...c.theirs);
+    else if (c.pick === 'mine' || !markers) out.push(...c.mine);
+    else out.push('<<<<<<< yours', ...c.mine, '=======', ...c.theirs, '>>>>>>> theirs');
+  }
+  return out.join('\n');
+}
+function finalContent(it) {
+  const M = Object.assign({}, it.merged);
+  for (const [f, c] of Object.entries(it.fields)) M[f] = c.pick === 'theirs' ? c.theirs : c.mine;
+  if (it.body) M.body = it.body.manual != null ? it.body.manual : assemble(it.body.chunks);
+  return M;
+}
+const mergeHist = (a, b) => { const out = a.slice(); for (const h of b) if (!out.includes(h)) out.push(h); return out.slice(-60); };
+
+/* ---------- reading a file ---------- */
+function cleanNote(raw) {
+  if (!raw || typeof raw !== 'object' || !isId(raw.id)) return null;
+  const str = (v, max) => (typeof v === 'string' ? v : '').slice(0, max);
+  const num = v => (typeof v === 'number' && isFinite(v) ? v : 0);
+  const n = {
+    id: raw.id, title: str(raw.title, 300).replace(/[\r\n]+/g, ' '), parent: null,
+    tags: Array.isArray(raw.tags) ? [...new Set(raw.tags.filter(t => typeof t === 'string').map(t => t.replace(/[,\r\n]+/g, ' ').trim().slice(0, 60)).filter(Boolean))].slice(0, 50) : [],
+    links: Array.isArray(raw.links) ? [...new Set(raw.links.filter(l => isId(l) && l !== raw.id))].slice(0, 500) : [],
+    color: Number.isInteger(raw.color) && raw.color >= 0 && raw.color < PALETTE.length ? raw.color : null,
+    body: str(raw.body, 2000000).replace(/\r\n?/g, '\n'),
+    createdAt: num(raw.createdAt), updatedAt: num(raw.updatedAt), editedBy: str(raw.editedBy, 60),
+    history: Array.isArray(raw.history) ? raw.history.filter(h => typeof h === 'string' && REV_RE.test(h)).slice(-60) : []
+  };
+  if (isId(raw.parent) && raw.parent !== raw.id) n.parent = raw.parent;
+  else if (typeof raw.category === 'string' && raw.category.trim()) n.parent = sectionId(raw.category.slice(0, 100));
+  if (!n.history.length) n.history.push(hashOf(n));        // files from before versions were tracked
+  return n;
+}
+function cleanTomb(raw) {
+  if (typeof raw === 'number' && isFinite(raw)) return { t: raw, h: null, hist: [] };
+  if (!raw || typeof raw !== 'object') return null;
+  return {
+    t: typeof raw.t === 'number' && isFinite(raw.t) ? raw.t : 0,
+    h: typeof raw.h === 'string' && REV_RE.test(raw.h) ? raw.h : null,
+    hist: Array.isArray(raw.hist) ? raw.hist.filter(x => typeof x === 'string' && REV_RE.test(x)).slice(-60) : []
+  };
+}
+/* Works out what merging a file would do, without changing anything yet.
+   Each note carries the list of shared versions it has been through, so the two copies can tell
+   "theirs is just older", "theirs is newer" and "we both moved on" apart, the way Git does with commits. */
+function planMerge(data, fileName) {
+  const plan = {
+    file: fileName, from: (typeof data.exportedBy === 'string' ? data.exportedBy : '').slice(0, 60).trim() || 'someone',
+    code: typeof data.code === 'string' && /^[0-9a-f]{4,12}$/.test(data.code) ? data.code : '',
+    items: [], same: [], absorb: [], tombs: {}, incoming: {}, older: 0, gone: 0,
+    layout: data.layout && typeof data.layout === 'object' ? data.layout : {}
+  };
+  const inc = plan.incoming, cats = {};
+  for (const raw of data.notes) {
+    const n = cleanNote(raw);
+    if (!n) continue;
+    inc[n.id] = n;
+    if (n.parent && typeof raw.parent !== 'string') cats[n.parent] = raw.category.trim().slice(0, 100);
+  }
+  for (const [id, title] of Object.entries(cats)) if (!inc[id] && !state.notes[id]) inc[id] = cleanNote({ id, title });
+
+  for (const R of Object.values(inc)) {
+    const hR = hashOf(R), revR = last(R.history), L = state.notes[R.id], tomb = state.deleted[R.id];
+    if (!L) {
+      if (!tomb) plan.items.push({ id: R.id, kind: 'add', R });
+      else if (hR === tomb.h || tomb.hist.includes(revR) || (!tomb.h && !tomb.hist.length && R.updatedAt <= tomb.t)) plan.gone++;
+      else plan.items.push({ id: R.id, kind: 'revive', R, pick: null });
+      continue;
+    }
+    const hL = hashOf(L), S = last(L.history), knew = L.history.includes(revR);
+    if (hL === hR) { if (!knew || revR === S) plan.same.push(R); else plan.older++; }
+    else if (knew) plan.older++;                                   // theirs is a version you already had
+    else if (S && R.history.includes(S) && L.syncedHash === hL) plan.items.push({ id: R.id, kind: 'update', L: content(L), R });
+    else {                                                         // both moved on
+      const B = S && R.history.includes(S) && L.base ? L.base : null;
+      const m = merge3(B, content(L), content(R));
+      if (m.clean && hashOf(m.merged) === hL) plan.absorb.push({ id: R.id, R, merged: m.merged });
+      else plan.items.push(Object.assign({ id: R.id, kind: m.clean ? 'merge' : 'conflict', L: content(L), R, B }, m));
+    }
+  }
+  const del = data.deleted && typeof data.deleted === 'object' ? data.deleted : {};
+  for (const [id, raw] of Object.entries(del)) {
+    if (!isId(id) || inc[id]) continue;
+    const tb = cleanTomb(raw);
+    if (!tb) continue;
+    const L = state.notes[id];
+    if (!L) { plan.tombs[id] = tb; continue; }
+    if (L.undeleted && tb.t <= L.undeleted) continue;              // you already chose to keep it
+    const hL = hashOf(L), S = last(L.history);
+    const plain = !tb.h && !tb.hist.length
+      ? L.updatedAt <= tb.t
+      : hL === tb.h || (L.syncedHash === hL && !!S && tb.hist.includes(S));
+    plan.items.push(plain ? { id, kind: 'delete', L: content(L), tomb: tb } : { id, kind: 'delconflict', L: content(L), tomb: tb, pick: null });
+  }
+  planMaps(plan, data);
+  const order = { conflict: 0, delconflict: 0, revive: 0, add: 1, update: 2, merge: 3, delete: 4, mapadd: 5, map: 5, mapdel: 5 };
+  plan.items.sort((a, b) => order[a.kind] - order[b.kind] || itemTitle(a).localeCompare(itemTitle(b), undefined, { sensitivity: 'base', numeric: true }));
+  return plan;
+}
+const isMapItem = it => it.kind === 'mapadd' || it.kind === 'map' || it.kind === 'mapdel';
+const itemTitle = it => isMapItem(it) ? it.name : (it.R ? it.R.title : it.L.title) || 'Untitled';
+const isClash = it => it.kind === 'conflict' || it.kind === 'delconflict' || it.kind === 'revive';
+function settled(it) {
+  if (it.kind === 'delconflict' || it.kind === 'revive') return !!it.pick;
+  if (it.kind !== 'conflict') return true;
+  for (const f of Object.values(it.fields)) if (!f.pick) return false;
+  if (!it.body) return true;
+  return it.body.manual != null ? !/^(<{7}|={7}|>{7})/m.test(it.body.manual) : it.body.chunks.every(c => !c.mine || c.pick);
+}
+
+/* ---------- applying a merge ---------- */
+function applyMerge(plan, quiet) {
+  const snap = JSON.stringify(state), count = { add: 0, update: 0, merge: 0, settled: 0, delete: 0, maps: 0 };
+  const adopt = R => { state.notes[R.id] = Object.assign({}, R, { syncedHash: hashOf(R) }); delete state.deleted[R.id]; };
+  // After combining, the note counts as "their version plus your changes on top", which is what the next merge compares against.
+  const combine = (L, R, M) => {
+    const before = hashOf(L), hR = hashOf(R);
+    Object.assign(L, M);
+    L.history = mergeHist(L.history, R.history); L.syncedHash = hR;
+    const now = hashOf(L);
+    if (now === hR) { delete L.base; L.updatedAt = R.updatedAt; L.editedBy = R.editedBy; }
+    else { L.base = content(R); if (now !== before) { L.updatedAt = Date.now(); L.editedBy = meta.name; } }
+  };
+  const bury = (L, tb) => removeNote(L.id, { t: tb.t, h: tb.h, hist: mergeHist(tb.hist, L.history) });
+  for (const R of plan.same) {
+    const L = state.notes[R.id];
+    if (L) { L.history = mergeHist(L.history, R.history); L.syncedHash = hashOf(R); delete L.base; }
+  }
+  for (const a of plan.absorb) { const L = state.notes[a.id]; if (L) combine(L, a.R, a.merged); }
+  for (const it of plan.items) {
+    if (isMapItem(it)) { applyMapItem(it, plan); count.maps++; continue; }
+    const L = state.notes[it.id], R = it.R;
+    if (it.kind === 'add') { adopt(R); count.add++; }
+    else if (it.kind === 'revive') {
+      const tb = state.deleted[it.id];
+      if (it.pick === 'theirs') adopt(R);
+      else if (tb && !tb.hist.includes(last(R.history))) tb.hist.push(last(R.history));
+      count.settled++;
+    }
+    else if (!L) continue;
+    else if (it.kind === 'update') {
+      Object.assign(L, content(R), { updatedAt: R.updatedAt, editedBy: R.editedBy, history: mergeHist(L.history, R.history), syncedHash: hashOf(R) });
+      delete L.base; count.update++;
+    }
+    else if (it.kind === 'merge') { combine(L, R, it.merged); count.merge++; }
+    else if (it.kind === 'conflict') { combine(L, R, finalContent(it)); count.settled++; }
+    else if (it.kind === 'delete') { bury(L, it.tomb); count.delete++; }
+    else if (it.kind === 'delconflict') {
+      if (it.pick === 'delete') bury(L, it.tomb); else L.undeleted = Math.max(L.undeleted || 0, it.tomb.t);
+      count.settled++;
+    }
+  }
+  for (const [id, tb] of Object.entries(plan.tombs)) {
+    if (state.notes[id]) continue;
+    const mine = state.deleted[id];
+    state.deleted[id] = mine ? { t: Math.max(mine.t, tb.t), h: mine.h || tb.h, hist: mergeHist(mine.hist, tb.hist) } : tb;
+  }
+  applyMapRest(plan);
+  const cap = v => Math.max(-1e5, Math.min(1e5, Math.round(v)));
+  for (const [id, l] of Object.entries(plan.layout)) {          // where they put things on the map, for notes you have not placed
+    if (!isId(id) || !state.notes[id] || state.layout[id] || G.byId.has(id) || !l || typeof l.x !== 'number' || typeof l.y !== 'number' || !isFinite(l.x) || !isFinite(l.y)) continue;
+    state.layout[id] = { x: cap(l.x), y: cap(l.y), p: l.p ? 1 : 0 };
+  }
+  if (!quiet) {
+    const parts = [];
+    if (count.add) parts.push(count.add + ' new');
+    if (count.update) parts.push(count.update + ' changed');
+    if (count.merge) parts.push(count.merge + ' combined');
+    if (count.settled) parts.push(count.settled + ' settled');
+    if (count.delete) parts.push(count.delete + ' deleted');
+    if (count.maps) parts.push(plural(count.maps, 'map'));
+    logEvent(`Merged ${plan.file}: ${parts.join(', ')}`);
+    undoSnap = { game: meta.current, json: snap, from: plan.from };
+    toast('Merged: ' + parts.join(', '), true);
+  }
+  afterBulkChange();
+}
+function afterBulkChange() {
+  index();
+  if (currentId && !state.notes[currentId]) { currentId = null; editing = false; }
+  if (G.sel && !state.notes[G.sel]) G.sel = null;
+  Object.assign(W, { sel: null, arm: null, undo: [], redo: [] });
+  changed(); fillEditor(); renderNote();
+  if (meta.view === 'map') showWorld();
+}
+function undoMerge() {
+  const u = undoSnap;
+  if (!u || u.game !== meta.current) return;
+  state = JSON.parse(u.json);
+  undoSnap = null; hideToast();
+  logEvent('Undid a merge');
+  afterBulkChange();
+  toast('Merge undone');
+}
+
+/* ---------- showing a diff ---------- */
+/* Marks the words that differ between two lines. Lines with little in common are left unmarked. */
+function wordDiff(a, b) {
+  const A = a.split(/(\s+)/), B = b.split(/(\s+)/), pairs = lcs(A, B);
+  const keepA = new Set(pairs.map(p => p[0])), keepB = new Set(pairs.map(p => p[1]));
+  const shared = pairs.filter(p => A[p[0]].trim()).length, words = Math.max(A.filter(x => x.trim()).length, B.filter(x => x.trim()).length);
+  if (!words || shared / words < 0.35) return [esc(a), esc(b)];
+  const mark = (toks, keep, tag) => {
+    let out = '', run = '';
+    const flush = () => { if (run) { out += run.trim() ? `<${tag}>${esc(run)}</${tag}>` : esc(run); run = ''; } };
+    toks.forEach((t, i) => { if (keep.has(i)) { flush(); out += esc(t); } else run += t; });
+    flush();
+    return out;
+  };
+  return [mark(A, keepA, 'del'), mark(B, keepB, 'ins')];
+}
+const diffLine = ([t, h]) => `<div class="dl ${t}"><span class="g">${t === 'del' ? '−' : t === 'add' ? '+' : ''}</span><span>${h}</span></div>`;
+function diffHtml(a, b) {
+  if (a === b) return '<p class="lbl">The text is the same.</p>';
+  const A = a.split('\n'), B = b.split('\n'), rows = [];
+  let l = 0, r = 0;
+  for (const [i, j] of [...lcs(A, B), [A.length, B.length]]) {
+    const del = A.slice(l, i), add = B.slice(r, j);
+    if (del.length && del.length === add.length) del.forEach((d, k) => { const [x, y] = wordDiff(d, add[k]); rows.push(['del', x], ['add', y]); });
+    else { for (const d of del) rows.push(['del', esc(d)]); for (const d of add) rows.push(['add', esc(d)]); }
+    if (i < A.length) rows.push(['', esc(A[i])]);
+    l = i + 1; r = j + 1;
+  }
+  let html = '', k = 0;
+  while (k < rows.length) {            // long unchanged stretches fold down to the lines next to a change
+    if (rows[k][0]) { html += diffLine(rows[k++]); continue; }
+    let e = k;
+    while (e < rows.length && !rows[e][0]) e++;
+    const run = rows.slice(k, e);
+    if (run.length > 4) {
+      const head = k === 0 ? [] : run.slice(0, 1), tail = e === rows.length ? [] : run.slice(-1);
+      html += head.map(diffLine).join('') + `<div class="dl fold"><span class="g">⋯</span><span>${plural(run.length - head.length - tail.length, 'unchanged line')}</span></div>` + tail.map(diffLine).join('');
+    } else html += run.map(diffLine).join('');
+    k = e;
+  }
+  return '<div class="diff">' + html + '</div>';
+}
+
+/* ---------- the review screen ---------- */
+let MG = null, reviewDone = null;
+const planTitle = id => (MG.plan.incoming[id] && MG.plan.incoming[id].title) || (state.notes[id] && state.notes[id].title) || 'a note you do not have';
+function changeList(a, b) {
+  const out = [], where = p => p ? '“' + planTitle(p) + '”' : 'the top level';
+  const names = ids => ids.map(id => '“' + planTitle(id) + '”').join(', ');
+  if (a.title !== b.title) out.push(`Renamed from “${a.title || 'Untitled'}” to “${b.title || 'Untitled'}”`);
+  if (a.parent !== b.parent) out.push(`Moved from ${where(a.parent)} to ${where(b.parent)}`);
+  const plus = (x, y) => y.filter(v => !x.includes(v)), tagsIn = plus(a.tags, b.tags), tagsOut = plus(b.tags, a.tags), linksIn = plus(a.links, b.links), linksOut = plus(b.links, a.links);
+  if (tagsIn.length) out.push('Tags added: ' + tagsIn.join(', '));
+  if (tagsOut.length) out.push('Tags removed: ' + tagsOut.join(', '));
+  if (linksIn.length) out.push('Now links to ' + names(linksIn));
+  if (linksOut.length) out.push('No longer links to ' + names(linksOut));
+  if (a.color !== b.color) out.push('Color: ' + (b.color == null ? 'Auto' : PALETTE_NAMES[b.color]));
+  return out.length ? '<ul class="chg">' + out.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '';
+}
+const preview = (body, dim) => `<div class="prose small pv${dim ? ' dim' : ''}">${md(body) || '<p class="muted">No text</p>'}</div>`;
+const picker = (name, options, value) => `<div class="picks" data-name="${name}">` +
+  options.map(([k, t]) => `<button data-pick="${k}" aria-pressed="${value === k}">${esc(t)}</button>`).join('') + '</div>';
+function clashHtml(c, i, from) {
+  let a = c.mine.map(esc), b = c.theirs.map(esc);
+  if (c.mine.length === c.theirs.length) { a = []; b = []; c.mine.forEach((x, k) => { const [p, q] = wordDiff(x, c.theirs[k]); a.push(p); b.push(q); }); }
+  const side = (who, key, lines) => `<div class="side${c.pick === key || c.pick === 'both' ? ' on' : ''}"><span class="who cap">${who}</span>` +
+    (lines.join('').trim() ? lines.join('\n') : '<span class="muted">Nothing here</span>') + '</div>';
+  return `<div class="clash${c.pick ? ' picked' : ''}">` + side('Yours', 'mine', a) + side('From ' + from, 'theirs', b) +
+    `<div class="picks" data-chunk="${i}">` + [['mine', 'Yours'], ['theirs', 'Theirs'], ['both', 'Both']]
+      .map(([k, t]) => `<button data-pick="${k}" aria-pressed="${c.pick === k}">${t}</button>`).join('') + '</div></div>';
+}
+function contextHtml(lines, first, lastOne) {
+  if (lines.length <= 6) return `<div class="ctx">${esc(lines.join('\n'))}</div>`;
+  const head = first ? [] : lines.slice(0, 2), tail = lastOne ? [] : lines.slice(-2);
+  return (head.length ? `<div class="ctx">${esc(head.join('\n'))}</div>` : '') +
+    `<div class="ctx fold">⋯ ${plural(lines.length - head.length - tail.length, 'unchanged line')}</div>` +
+    (tail.length ? `<div class="ctx">${esc(tail.join('\n'))}</div>` : '');
+}
+function conflictHtml(it, from) {
+  let h = `<p class="lbl">You and ${from} both changed this.</p>`;
+  const label = { title: 'Title', parent: 'Inside', color: 'Color' };
+  const show = (f, v) => f === 'title' ? (v || 'Untitled') : f === 'parent' ? (v ? planTitle(v) : 'Nothing') : (v == null ? 'Auto' : PALETTE_NAMES[v]);
+  for (const [f, c] of Object.entries(it.fields))
+    h += `<div class="fclash"><span class="cap">${label[f]}</span>` + picker('f:' + f, [['mine', 'Yours: ' + show(f, c.mine)], ['theirs', 'Theirs: ' + show(f, c.theirs)]], c.pick) + '</div>';
+  h += changeList(it.L, Object.assign({}, it.merged, { title: it.L.title, parent: it.L.parent, color: it.L.color }));
+  if (it.body) {
+    const hand = it.body.manual != null;
+    h += `<div class="sub"><span class="cap">Text</span><button class="link" data-manual="${hand ? 0 : 1}">${hand ? 'Back' : 'Edit by hand'}</button></div>`;
+    if (hand) h += `<textarea id="mgManual" spellcheck="false" aria-label="Merged text">${esc(it.body.manual)}</textarea>` +
+      '<p class="hint">Delete the marker lines when you are done.</p>';
+    else h += it.body.chunks.map((c, i) => c.mine ? clashHtml(c, i, from) : contextHtml(c.ok, i === 0, i === it.body.chunks.length - 1)).join('');
+  } else if (it.L.body !== it.merged.body) {
+    h += '<div class="sub"><span class="cap">Text</span></div>' + diffHtml(it.L.body, it.merged.body);
+  }
+  return h;
+}
+const MARK_ICON = { todo: 'alert', ok: 'check', add: 'plus', update: 'pen', merge: 'merge', delete: 'minus', mapadd: 'map', map: 'map', mapdel: 'minus' };
+const markOf = it => isClash(it) ? (settled(it) ? 'ok' : 'todo') : it.kind;
+function renderMergeList() {
+  const groups = [['Needs you', isClash], ['New', it => it.kind === 'add'], ['Changed', it => it.kind === 'update'],
+    ['Combined', it => it.kind === 'merge'], ['Deleted', it => it.kind === 'delete'], ['Maps', isMapItem]];
+  let html = '';
+  for (const [label, test] of groups) {
+    const rows = MG.plan.items.map((it, i) => [it, i]).filter(([it]) => test(it));
+    if (!rows.length) continue;
+    html += `<div class="grp cap">${label}<span class="n">${rows.length}</span></div>` + rows.map(([it, i]) =>
+      `<button data-i="${i}" aria-current="${i === MG.sel}"><span class="mk ${markOf(it)}">${icon(MARK_ICON[markOf(it)], 14)}</span><span class="t">${esc(itemTitle(it))}</span></button>`).join('');
+  }
+  $('mgList').innerHTML = html;
+}
+function renderMergeDetail(keepScroll) {
+  const it = MG.plan.items[MG.sel], from = esc(MG.plan.from), box = $('mgDetail'), top = box.scrollTop;
+  let h = `<h3>${esc(itemTitle(it))}</h3>`;
+  if (it.kind === 'mapadd') h += '<p class="lbl">New map</p>';
+  else if (it.kind === 'map') h += `<p class="lbl">${esc(mapStatText(it.stats))}</p>`;
+  else if (it.kind === 'mapdel') h += `<p class="lbl">Deleted by ${from}</p>`;
+  else if (it.kind === 'add') h += `<p class="lbl">New${it.R.parent ? ', inside “' + esc(planTitle(it.R.parent)) + '”' : ''}</p>` + preview(it.R.body);
+  else if (it.kind === 'update') h += `<p class="lbl">Changed by ${from}</p>` + changeList(it.L, it.R) + diffHtml(it.L.body, it.R.body);
+  else if (it.kind === 'merge') h += `<p class="lbl">You and ${from} both changed this. Combined.</p>` + changeList(it.L, it.merged) + diffHtml(it.L.body, it.merged.body);
+  else if (it.kind === 'delete') h += `<p class="lbl">Deleted by ${from}</p>` + preview(it.L.body, true);
+  else if (it.kind === 'delconflict') h += `<p class="lbl">${from} deleted this. You changed it.</p>` + picker('pick', [['keep', 'Keep mine'], ['delete', 'Delete']], it.pick) + preview(it.L.body);
+  else if (it.kind === 'revive') h += `<p class="lbl">You deleted this. ${from} changed it.</p>` + picker('pick', [['deleted', 'Keep deleted'], ['theirs', 'Bring back']], it.pick) + preview(it.R.body);
+  else h += conflictHtml(it, from);
+  box.innerHTML = h;
+  box.scrollTop = keepScroll ? top : 0;
+}
+function renderMergeFoot() {
+  const items = MG.plan.items, clashes = items.filter(isClash), left = clashes.filter(it => !settled(it)).length;
+  $('mgStatus').textContent = left ? left + ' left to settle' : '';
+  $('mgMine').hidden = $('mgTheirs').hidden = !clashes.length;
+  $('mgApply').disabled = left > 0;
+}
+function settleAll(side) {
+  for (const it of MG.plan.items) {
+    if (it.kind === 'delconflict') it.pick = side === 'mine' ? 'keep' : 'delete';
+    else if (it.kind === 'revive') it.pick = side === 'mine' ? 'deleted' : 'theirs';
+    else if (it.kind === 'conflict') {
+      for (const f of Object.values(it.fields)) f.pick = side;
+      if (it.body) { it.body.manual = null; for (const c of it.body.chunks) if (c.mine) c.pick = side; }
+    }
+  }
+  renderMergeList(); renderMergeDetail(true); renderMergeFoot();
+}
+function review(plan) {
+  return new Promise(res => {
+    MG = { plan, sel: 0 };
+    $('mgTitle').textContent = 'Merge from ' + plan.from;
+    $('mgSub').textContent = plan.file;
+    renderMergeList(); renderMergeDetail(); renderMergeFoot();
+    const d = $('mergeDlg');
+    reviewDone = ok => { reviewDone = null; MG = null; if (d.open) d.close(); res(ok); };
+    d.showModal();
+  });
+}
+function mergeClick(e) {
+  const it = MG && MG.plan.items[MG.sel];
+  if (!it) return;
+  const b = e.target.closest('button[data-pick]'), hand = e.target.closest('button[data-manual]');
+  if (b) {
+    const box = b.parentElement, v = b.dataset.pick;
+    if (box.dataset.chunk !== undefined) { const c = it.body.chunks[+box.dataset.chunk]; c.pick = c.pick === v ? null : v; }
+    else if (box.dataset.name === 'pick') it.pick = v;
+    else it.fields[box.dataset.name.slice(2)].pick = v;
+  } else if (hand) it.body.manual = hand.dataset.manual === '1' ? assemble(it.body.chunks, true) : null;
+  else return;
+  renderMergeList(); renderMergeDetail(true); renderMergeFoot();
+}
+
+/* ---------- importing ---------- */
+/* A file belongs to a game. It goes into that game if you have it; otherwise you choose. */
+async function chooseGame(data) {
+  const g = data.game;
+  if (!g || typeof g !== 'object' || !isId(g.id) || g.id === meta.current) return true;
+  const title = String(g.title || NO_NAME).slice(0, 80), cur = currentGame();
+  if (meta.games.some(x => x.id === g.id)) { switchGame(g.id); return true; }
+  if (!Object.keys(state.notes).length && !Object.keys(state.deleted).length && !Object.keys(state.maps).length && cur.title === NO_NAME) {
+    const old = cur.id;                  // the open game is still blank, so it becomes the one in the file
+    cur.id = g.id; cur.title = title; meta.current = g.id;
+    try { localStorage.removeItem(GAME_KEY + old); } catch (e) {}
+    renderGame(); saveNow();
+    return true;
+  }
+  const a = await ask({ title: `Add “${title}”?`, ok: 'Add as a new game', alt: `Merge into “${clip(cur.title, 24)}”` });
+  if (a === true) { meta.games.push({ id: g.id, title }); switchGame(g.id); }
+  return !!a;
+}
+async function importFiles(files) {
+  for (const f of files) {
+    let data = null;
+    try { data = JSON.parse(await f.text()); } catch (e) {}
+    if (!data || data.format !== 'lorebook' || !Array.isArray(data.notes)) {
+      await ask({ title: `Can't read ${f.name}`, only: true });
+      continue;
+    }
+    if (!(await chooseGame(data))) continue;
+    const plan = planMerge(data, f.name);
+    if (!plan.items.length) {
+      applyMerge(plan, true);
+      await ask({ title: 'Already up to date', only: true });
+    } else if (await review(plan)) applyMerge(plan);
+  }
+}
+
+
+/* ---------- the graph ---------- */
+/* The game sits in the middle and every note branches out from it. A solid line joins a note to the one
+   it sits inside; a dotted line is a link. Positions come from a small physics run (notes push apart,
+   lines pull together) and are then remembered. A note you drag stays where you put it. */
+const SIM = { charge: 340, far2: 700 * 700, collide: 0.35, grav: 0.014, damp: 0.6 };
+const HUB = '#hub';          // the node that stands for the game itself
+const SANS = 'system-ui, "Segoe UI", sans-serif';
+const LOOK = [                // notes get a little smaller the deeper they sit
+  { cls: 'd0', font: '600 14px ' + SANS, h: 34, pad: 16 },
+  { cls: 'd1', font: '13px ' + SANS, h: 30, pad: 13 },
+  { cls: 'd2', font: '12px ' + SANS, h: 26, pad: 11 }
+];
+const HUB_LOOK = { cls: 'hub', font: '700 16px ' + SANS, h: 42, pad: 20 };
+const textWidth = (() => {
+  const ctx = document.createElement('canvas').getContext('2d'), cache = new Map();
+  return (text, font) => {
+    const key = font + '\n' + text;
+    let w = cache.get(key);
+    if (w === undefined) { ctx.font = font; w = ctx.measureText(text).width; if (cache.size > 5000) cache.clear(); cache.set(key, w); }
+    return w;
+  };
+})();
+function shape(g, title, look) {
+  g.label = title.length > 30 ? title.slice(0, 29).trimEnd() + '…' : title;
+  g.cls = look.cls; g.h = look.h;
+  g.w = Math.max(look.h + 12, Math.ceil(textWidth(g.label, look.font)) + look.pad * 2);
+  g.hw = g.w / 2 + 9; g.hh = g.h / 2 + 8;          // half the room it needs, with a gap around it
+}
+const linkLen = (p, g) => (p.hub ? Math.max(165, p.kids * 22) : p.depth === 0 ? Math.max(108, p.kids * 15) : Math.max(90, p.kids * 13)) + (g.kids ? 28 : 0);
+
+function resetGraph() {
+  cancelAnimationFrame(G.raf); cancelAnimationFrame(G.camRaf); cancelAnimationFrame(G.glideRaf);
+  Object.assign(G, { nodes: [], byId: new Map(), edges: [], alpha: 0, raf: 0, camRaf: 0, glideRaf: 0,
+    sel: null, hover: null, pick: null, drag: null, renaming: null, dirty: true, fitted: false });
+  $('edges').textContent = ''; $('nodes').textContent = '';
+  $('pickBar').hidden = true; $('rename').hidden = true; $('insp').hidden = true;
+}
+function syncGraph() {
+  G.dirty = false;
+  const old = G.byId, nodes = [], byId = new Map();
+  let fresh = 0;
+  const node = id => {
+    let g = old.get(id);
+    if (!g) {
+      g = { id, x: 0, y: 0, vx: 0, vy: 0, ox: 0, oy: 0, pin: false, fresh: true };
+      const l = state.layout[id];
+      if (l) { g.x = l.x; g.y = l.y; g.pin = !!l.p; g.fresh = false; } else fresh++;
+    }
+    return g;
+  };
+  const hub = node(HUB);
+  Object.assign(hub, { hub: true, depth: -1, kids: T.roots.length, up: null, color: '' });
+  shape(hub, currentGame().title, HUB_LOOK);
+  nodes.push(hub); byId.set(HUB, hub);
+  const visit = (id, depth, up) => {
+    const n = state.notes[id], kids = T.kids[id], g = node(id);
+    g.depth = depth; g.kids = kids.length; g.up = up;
+    g.color = PALETTE[colorIndex(id)];
+    shape(g, n.title || 'Untitled', LOOK[Math.min(depth, 2)]);
+    nodes.push(g); byId.set(id, g);
+    for (const k of kids) visit(k, depth + 1, g);
+  };
+  for (const id of T.roots) visit(id, 0, hub);
+  G.nodes = nodes; G.byId = byId;
+
+  const edges = [], seen = new Set();
+  for (const g of nodes) if (g.up) edges.push({ a: g.up, b: g, tree: true, len: linkLen(g.up, g), str: 0.22, wa: 0.3, wb: 0.7 });
+  for (const g of nodes) if (!g.hub) for (const t of outLinks(state.notes[g.id])) {
+    const h = byId.get(t);
+    if (!h || h.up === g || g.up === h) continue;                // already joined by a branch
+    const key = g.id < t ? g.id + '|' + t : t + '|' + g.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    edges.push({ a: g, b: h, tree: false, len: 260, str: 0.012, wa: 0.5, wb: 0.5 });
+  }
+  G.edges = edges;
+  if (G.sel && !byId.has(G.sel)) G.sel = null;
+  if (G.hover && !byId.has(G.hover)) G.hover = null;
+  if (G.pick && !byId.has(G.pick.id)) { G.pick = null; $('pickBar').hidden = true; }
+
+  const all = fresh === nodes.length;
+  if (all) { seedRadial(); settle(300); }                        // nothing placed yet: lay the whole tree out
+  else if (fresh) {
+    for (const g of nodes) if (g.fresh) placeNear(g);
+    heat(0.5); glide();
+  }
+  for (const g of nodes) g.fresh = false;
+  buildSvg(); renderInspector();
+  if (all) G.fitted = meta.view === 'graph' && fit(false);       // after the panel, so the fit leaves room for it
+  draw();
+}
+const angleOf = id => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return h / 4294967296 * Math.PI * 2; };
+/* A new note starts in the widest gap around its parent and slides out from it. */
+function placeNear(g) {
+  const p = g.up;
+  if (!p) { g.x = g.y = 0; g.fresh = false; return; }
+  const used = [];
+  for (const o of G.nodes) if (o !== g && !o.fresh && o.up === p) used.push(Math.atan2(o.y - p.y, o.x - p.x));
+  if (p.up) used.push(Math.atan2(p.up.y - p.y, p.up.x - p.x));
+  let a = (p.x || p.y) ? Math.atan2(p.y, p.x) : angleOf(g.id);
+  if (used.length) {
+    used.sort((x, y) => x - y);
+    let best = -1;
+    for (let i = 0; i < used.length; i++) {
+      const gap = (i + 1 < used.length ? used[i + 1] : used[0] + Math.PI * 2) - used[i];
+      if (gap > best) { best = gap; a = used[i] + gap / 2; }
+    }
+  }
+  const len = linkLen(p, g);
+  g.x = p.x + Math.cos(a) * len; g.y = p.y + Math.sin(a) * len;
+  if (!calm) { g.ox = p.x - g.x; g.oy = p.y - g.y; }
+  g.fresh = false;
+}
+/* The notes at the top go around a ring, and each branch fans outward in its own wedge. */
+function seedRadial() {
+  const leaves = {}, perDepth = [], hub = G.byId.get(HUB);
+  const count = (id, d) => {
+    perDepth[d] = (perDepth[d] || 0) + 1;
+    const k = T.kids[id];
+    return leaves[id] = k.length ? k.reduce((s, c) => s + count(c, d + 1), 0) : 1;
+  };
+  let total = 0;
+  for (const r of T.roots) total += count(r, 1);
+  const R = [0];
+  for (let d = 1; d < perDepth.length; d++) R[d] = Math.max(R[d - 1] + (d === 1 ? 170 : 135), (perDepth[d] || 0) * 104 / (2 * Math.PI));
+  hub.x = hub.y = hub.vx = hub.vy = 0; hub.pin = false;
+  const place = (id, a0, a1, d) => {
+    const g = G.byId.get(id), mid = (a0 + a1) / 2;
+    g.x = Math.cos(mid) * R[d]; g.y = Math.sin(mid) * R[d]; g.vx = g.vy = 0; g.pin = false;
+    let a = a0;
+    for (const k of T.kids[id]) { const span = (a1 - a0) * leaves[k] / leaves[id]; place(k, a, a + span, d + 1); a += span; }
+  };
+  let a = -Math.PI / 2;
+  for (const r of T.roots) { const span = Math.PI * 2 * leaves[r] / total; place(r, a, a + span, 1); a += span; }
+}
+function tick() {
+  const N = G.nodes, n = N.length, a = G.alpha;
+  for (let i = 0; i < n; i++) {
+    const p = N[i];
+    for (let j = i + 1; j < n; j++) {
+      const q = N[j];
+      let dx = q.x - p.x, dy = q.y - p.y;
+      if (dx === 0 && dy === 0) { dx = 0.5 + (j % 7) * 0.1; dy = 0.5 - (i % 5) * 0.1; }
+      const d2 = dx * dx + dy * dy;
+      if (d2 > SIM.far2) continue;
+      const f = SIM.charge * a / Math.max(d2, 900);
+      let fx = dx * f, fy = dy * f;
+      const ox = p.hw + q.hw - Math.abs(dx), oy = p.hh + q.hh - Math.abs(dy);
+      if (ox > 0 && oy > 0) {                                    // they would overlap: push apart the short way
+        if (ox < oy) fx += (dx < 0 ? -ox : ox) * SIM.collide; else fy += (dy < 0 ? -oy : oy) * SIM.collide;
+      }
+      p.vx -= fx; p.vy -= fy; q.vx += fx; q.vy += fy;
+    }
+  }
+  for (const e of G.edges) {
+    const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, d = Math.hypot(dx, dy) || 1, k = (d - e.len) / d * e.str * a;
+    e.b.vx -= dx * k * e.wb; e.b.vy -= dy * k * e.wb;
+    e.a.vx += dx * k * e.wa; e.a.vy += dy * k * e.wa;
+  }
+  for (const p of N) {
+    if (p.pin || p === G.drag) { p.vx = p.vy = 0; continue; }
+    p.vx = (p.vx - p.x * SIM.grav * a) * SIM.damp; p.vy = (p.vy - p.y * SIM.grav * a) * SIM.damp;
+    const sp = Math.hypot(p.vx, p.vy);
+    if (sp > 30) { p.vx *= 30 / sp; p.vy *= 30 / sp; }
+    p.x += p.vx; p.y += p.vy;
+  }
+  G.alpha = a * 0.97;
+}
+function settle(max) {
+  G.alpha = 1;
+  for (let i = 0; i < max && G.alpha > 0.01; i++) tick();
+  G.alpha = 0;
+  saveLayout();
+}
+function heat(a) {
+  G.alpha = Math.max(G.alpha, a);
+  if (!G.raf && meta.view === 'graph') G.raf = requestAnimationFrame(frame);
+}
+function frame() {
+  G.raf = 0;
+  if (meta.view !== 'graph') return;
+  tick(); draw();
+  if (G.alpha > 0.01 || G.drag) G.raf = requestAnimationFrame(frame);
+  else { G.alpha = 0; saveLayout(); }
+}
+/* New and rearranged notes are drawn sliding from where they were to where they are. */
+function glide() {
+  if (calm || G.glideRaf) return;
+  G.glideT = performance.now();
+  G.glideRaf = requestAnimationFrame(glideStep);
+}
+function glideStep(now) {
+  const f = Math.exp(-(now - G.glideT) / 110);
+  G.glideT = now;
+  let live = false;
+  for (const g of G.nodes) if (g.ox || g.oy) {
+    g.ox *= f; g.oy *= f;
+    if (Math.abs(g.ox) < 0.4 && Math.abs(g.oy) < 0.4) g.ox = g.oy = 0; else live = true;
+  }
+  draw();
+  G.glideRaf = live ? requestAnimationFrame(glideStep) : 0;
+}
+function saveLayout() {
+  const L = {};
+  for (const g of G.nodes) L[g.id] = { x: Math.round(g.x), y: Math.round(g.y), p: g.pin ? 1 : 0 };
+  state.layout = L;
+  save();
+}
+
+/* ---------- drawing ---------- */
+const idOf = el => el ? el.getAttribute('data-id') : null;
+const nodeAt = el => el && el.closest ? el.closest('.node') : null;
+function buildSvg() {
+  const eg = $('edges'), ng = $('nodes');
+  eg.textContent = ''; ng.textContent = '';
+  for (const e of G.edges) {
+    const l = document.createElementNS(NS, 'line');
+    l.setAttribute('class', e.tree ? 'edge tree' : 'edge ref');
+    if (e.tree) l.style.setProperty('--c', e.b.color);
+    eg.appendChild(l); e.el = l;
+  }
+  for (const g of G.nodes) {
+    const el = document.createElementNS(NS, 'g');
+    el.setAttribute('class', 'node ' + g.cls);
+    el.setAttribute('data-id', g.id);
+    if (g.color) el.style.setProperty('--c', g.color);
+    el.innerHTML = `<rect class="pill" x="${-g.w / 2}" y="${-g.h / 2}" width="${g.w}" height="${g.h}" rx="${g.h / 2}"/>` +
+      `<text>${esc(g.label)}</text>` +
+      `<g class="handle" transform="translate(${g.w / 2 + 17} 0)"><circle r="10"/><path d="M-4.5 0h9M0 -4.5v9"/></g>`;
+    ng.appendChild(el); g.el = el;
+  }
+  markGraph();
+}
+function draw() {
+  for (const g of G.nodes) g.el.setAttribute('transform', `translate(${(g.x + g.ox).toFixed(1)} ${(g.y + g.oy).toFixed(1)})`);
+  for (const e of G.edges) {
+    const l = e.el, a = e.a, b = e.b;
+    l.setAttribute('x1', (a.x + a.ox).toFixed(1)); l.setAttribute('y1', (a.y + a.oy).toFixed(1));
+    l.setAttribute('x2', (b.x + b.ox).toFixed(1)); l.setAttribute('y2', (b.y + b.oy).toFixed(1));
+  }
+  placeRename();
+}
+/* Decides what is lit: a pick in progress, the note under the pointer, search hits, or nothing. */
+function markGraph() {
+  if (G.dirty) return;
+  const q = query.trim().toLowerCase();
+  let hot = null, focus = null;
+  if (G.pick) {
+    const ban = new Set();
+    if (G.pick.kind === 'link' || !T.parent[G.pick.id]) ban.add(HUB);
+    if (G.pick.kind === 'move') { for (const d of descendants(G.pick.id)) ban.add(d); if (T.parent[G.pick.id]) ban.add(T.parent[G.pick.id]); }
+    hot = new Set(G.nodes.filter(g => !ban.has(g.id)).map(g => g.id));
+  } else if (G.hover && G.byId.has(G.hover)) {
+    focus = G.hover;
+    hot = new Set([focus]);
+    for (const e of G.edges) { if (e.a.id === focus) hot.add(e.b.id); else if (e.b.id === focus) hot.add(e.a.id); }
+  } else if (q) hot = new Set(G.nodes.filter(g => !g.hub && matches(state.notes[g.id], q)).map(g => g.id));
+  const lit = focus || (hot ? null : G.sel);
+  svg.classList.toggle('dim', !!hot);
+  for (const g of G.nodes) { g.el.classList.toggle('hot', !!hot && hot.has(g.id)); g.el.classList.toggle('sel', g.id === G.sel); }
+  for (const e of G.edges) e.el.classList.toggle('hot', !!lit && (e.a.id === lit || e.b.id === lit));
+}
+function applyCam() {
+  $('vp').setAttribute('transform', `translate(${G.tx.toFixed(1)} ${G.ty.toFixed(1)}) scale(${G.k.toFixed(4)})`);
+  placeRename();
+}
+function camTo(k, tx, ty, animate) {
+  cancelAnimationFrame(G.camRaf);
+  if (!animate || calm) { G.k = k; G.tx = tx; G.ty = ty; applyCam(); return; }
+  const k0 = G.k, x0 = G.tx, y0 = G.ty, t0 = performance.now();
+  const step = now => {
+    const t = Math.min(1, (now - t0) / 360), s = 1 - Math.pow(1 - t, 3);
+    G.k = k0 + (k - k0) * s; G.tx = x0 + (tx - x0) * s; G.ty = y0 + (ty - y0) * s;
+    applyCam();
+    if (t < 1) G.camRaf = requestAnimationFrame(step);
+  };
+  G.camRaf = requestAnimationFrame(step);
+}
+const paneWidth = r => r.width - ($('insp').hidden ? 0 : $('insp').offsetWidth + 24);    // the room left beside the panel
+function fit(animate) {
+  const r = svg.getBoundingClientRect();
+  if (!r.width) return false;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const g of G.nodes) { x0 = Math.min(x0, g.x - g.hw); x1 = Math.max(x1, g.x + g.hw); y0 = Math.min(y0, g.y - g.hh); y1 = Math.max(y1, g.y + g.hh); }
+  if (!G.nodes.length) { x0 = y0 = -1; x1 = y1 = 1; }
+  const w = Math.max(120, paneWidth(r) - 80), h = Math.max(120, r.height - 112);
+  const k = Math.min(1.1, Math.max(0.2, Math.min(w / Math.max(1, x1 - x0), h / Math.max(1, y1 - y0))));
+  camTo(k, 40 + w / 2 - (x0 + x1) / 2 * k, 64 + h / 2 - (y0 + y1) / 2 * k, animate);
+  return true;
+}
+function centerOn(id) {
+  const g = G.byId.get(id), r = svg.getBoundingClientRect();
+  if (!g || !r.width) return;
+  const k = Math.max(G.k, 0.8);
+  camTo(k, paneWidth(r) / 2 - g.x * k, r.height / 2 - g.y * k, true);
+}
+/* Brings a note into the clear part of the graph if it is off screen or under the panel. */
+function ensureVisible(id, animate) {
+  const g = G.byId.get(id), r = svg.getBoundingClientRect();
+  if (!g || !r.width) return;
+  const x = g.x * G.k + G.tx, y = g.y * G.k + G.ty, w = paneWidth(r);
+  if (x < 110 || x > w - 110 || y < 90 || y > r.height - 110) camTo(G.k, w / 2 - g.x * G.k, r.height / 2 - g.y * G.k, !!animate);
+}
+function zoomAt(cx, cy, f) {
+  const r = svg.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, k = Math.min(2.5, Math.max(0.2, G.k * f));
+  cancelAnimationFrame(G.camRaf);
+  f = k / G.k;
+  G.tx = x - (x - G.tx) * f; G.ty = y - (y - G.ty) * f; G.k = k;
+  applyCam();
+}
+function toWorld(cx, cy) { const r = svg.getBoundingClientRect(); return { x: (cx - r.left - G.tx) / G.k, y: (cy - r.top - G.ty) / G.k }; }
+function showGraph() {
+  if (currentId && state.notes[currentId]) G.sel = currentId;
+  if (G.dirty) syncGraph(); else { markGraph(); renderInspector(); }
+  if (!G.fitted) G.fitted = fit(false);
+  if (G.alpha > 0) heat(G.alpha);
+}
+
+/* ---------- the panel for the selected note ---------- */
+function renderInspector() {
+  const n = state.notes[G.sel], g = n && G.byId.get(n.id);
+  $('insp').hidden = !g;
+  if (!g) return;
+  $('insp').style.setProperty('--c', g.color);
+  $('inspTitle').textContent = n.title || 'Untitled';
+  $('inspBody').innerHTML = md(n.body);
+  const links = n.links.filter(l => state.notes[l]);
+  $('inspLinks').hidden = !links.length;
+  $('inspLinks').innerHTML = links.map(l =>
+    `<span class="chip">${linkTo(l, '')}<button class="x" data-unlink="${l}" aria-label="Remove the link to ${esc(titleOf(l))}">${icon('x', 12)}</button></span>`).join('');
+  $('inspUnpin').hidden = !g.pin;
+}
+function selectNode(id) {
+  G.sel = id && G.byId.has(id) ? id : null;
+  markGraph(); renderInspector(); renderSide();
+  if (G.sel && G.sel !== HUB) ensureVisible(G.sel, true);
+}
+function setHover(id) {
+  if (G.hover === id) return;
+  G.hover = id;
+  markGraph();
+}
+
+/* ---------- building in the graph ---------- */
+/* Adds a note inside parentId (or at the top) and starts naming it in place. */
+function addBranch(parentId, pos) {
+  commitRename(false);
+  const n = createNote({ parent: parentId || null });
+  if (pos) state.layout[n.id] = { x: Math.round(pos.x), y: Math.round(pos.y), p: 1 };
+  G.sel = n.id;
+  changed();
+  ensureVisible(n.id);
+  startRename(n.id, true);
+}
+function startRename(id, isNew) {
+  const n = state.notes[id];
+  if (!n || !G.byId.has(id)) return;
+  G.renaming = { id, isNew: !!isNew };
+  const inp = $('rename');
+  inp.value = n.title; inp.hidden = false;
+  placeRename();
+  inp.focus(); inp.select();
+}
+function placeRename() {
+  const r = G.renaming, g = r && G.byId.get(r.id);
+  if (!g) return;
+  const s = $('rename').style;
+  s.left = ((g.x + g.ox) * G.k + G.tx).toFixed(1) + 'px';
+  s.top = ((g.y + g.oy) * G.k + G.ty).toFixed(1) + 'px';
+}
+/* Ends naming. A brand-new note left without a name is dropped again. */
+function commitRename(cancel, refocus) {
+  const r = G.renaming;
+  if (!r) return;
+  G.renaming = null;
+  const inp = $('rename'), v = inp.value.trim().slice(0, 300), n = state.notes[r.id];
+  inp.hidden = true;
+  if (n && r.isNew && (cancel || !v)) {
+    delete state.notes[r.id]; delete state.layout[r.id];
+    if (G.sel === r.id) G.sel = n.parent && state.notes[n.parent] ? n.parent : null;
+    changed();
+  } else if (n && !cancel && v !== n.title) {
+    const was = n.title;
+    edit(n, () => { n.title = v; });
+    renameLinks(was, v);
+    changed();
+  }
+  if (refocus) svg.focus({ preventScroll: true });
+}
+function startPick(kind) {
+  const id = G.sel;
+  if (!id || !state.notes[id]) return;
+  G.pick = { kind, id };
+  $('pickText').textContent = kind === 'link' ? 'Pick a note to link' : 'Pick where it goes';
+  $('pickTop').hidden = kind !== 'move' || !T.parent[id];
+  $('pickBar').hidden = false;
+  G.hover = null;
+  markGraph();
+  svg.focus({ preventScroll: true });
+}
+function endPick() {
+  if (!G.pick) return;
+  G.pick = null;
+  $('pickBar').hidden = true;
+  markGraph();
+}
+function applyPick(target) {
+  const p = G.pick;
+  if (!p || target === p.id) return;
+  if (target === HUB) { if (p.kind === 'move' && T.parent[p.id]) { endPick(); moveNote(p.id, null); } return; }
+  if (p.kind === 'move' && !canMove(p.id, target)) return;       // not somewhere it can go, so keep choosing
+  endPick();
+  if (p.kind === 'link') addLink(p.id, target); else moveNote(p.id, target);
+}
+async function tidyUp() {
+  if (G.nodes.length < 2) return;
+  if (G.nodes.some(g => g.pin) && !(await ask({ title: 'Tidy the graph?', text: 'Notes you placed by hand move too.', ok: 'Tidy' }))) return;
+  const was = new Map(G.nodes.map(g => [g.id, { x: g.x + g.ox, y: g.y + g.oy }]));
+  seedRadial(); settle(300);
+  if (!calm) for (const g of G.nodes) { const w = was.get(g.id); g.ox = w.x - g.x; g.oy = w.y - g.y; }
+  draw(); renderInspector(); glide(); fit(true);
+}
+
+/* ---------- pointer and keys ---------- */
+let ptr = null, lastClick = { id: null, t: 0, x: 0, y: 0 };
+function clickNode(id) {
+  const now = performance.now();
+  if (G.pick) return applyPick(id);
+  if (lastClick.id === id && now - lastClick.t < 400) { lastClick.t = 0; return id === HUB ? goHome() : openNote(id); }
+  lastClick = { id, t: now, x: 0, y: 0 };
+  selectNode(id);
+}
+function clickBackground(e) {
+  const now = performance.now();
+  if (G.pick) return endPick();
+  if (lastClick.id === '' && now - lastClick.t < 400 && Math.hypot(e.clientX - lastClick.x, e.clientY - lastClick.y) < 8) {
+    lastClick.t = 0;
+    return addBranch(null, toWorld(e.clientX, e.clientY));
+  }
+  lastClick = { id: '', t: now, x: e.clientX, y: e.clientY };
+  selectNode(null);
+}
+function setTarget(id) {
+  for (const g of G.nodes) g.el.classList.toggle('target', g.id === id);
+}
+function graphDown(e) {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  commitRename(false);
+  const el = nodeAt(e.target), id = idOf(el), g = id && G.byId.get(id);
+  const kind = !g ? 'pan' : e.target.closest('.handle') ? 'pull' : 'node';
+  try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+  svg.focus({ preventScroll: true });
+  ptr = { kind, id: g ? id : null, sx: e.clientX, sy: e.clientY, moved: false, tx: G.tx, ty: G.ty, ox: 0, oy: 0 };
+  if (kind === 'node') { const w = toWorld(e.clientX, e.clientY); g.ox = g.oy = 0; ptr.ox = g.x - w.x; ptr.oy = g.y - w.y; }
+}
+function graphMove(e) {
+  if (!ptr) { setHover(idOf(nodeAt(e.target))); return; }
+  const dx = e.clientX - ptr.sx, dy = e.clientY - ptr.sy;
+  if (!ptr.moved) {
+    if (dx * dx + dy * dy < 16) return;
+    ptr.moved = true;
+    if (ptr.kind === 'pan') { svg.classList.add('panning'); cancelAnimationFrame(G.camRaf); }
+  }
+  if (ptr.kind === 'pan') { G.tx = ptr.tx + dx; G.ty = ptr.ty + dy; applyCam(); return; }
+  const g = G.byId.get(ptr.id), w = toWorld(e.clientX, e.clientY);
+  if (!g) return;
+  if (ptr.kind === 'node') {
+    g.x = w.x + ptr.ox; g.y = w.y + ptr.oy; g.vx = g.vy = 0; g.pin = true; G.drag = g;
+    heat(0.25); draw();
+  } else {
+    const rb = $('rubber'), over = idOf(nodeAt(document.elementFromPoint(e.clientX, e.clientY)));
+    rb.setAttribute('x1', g.x); rb.setAttribute('y1', g.y); rb.setAttribute('x2', w.x); rb.setAttribute('y2', w.y);
+    rb.style.display = 'block';
+    setTarget(over && over !== ptr.id ? over : null);
+  }
+}
+function graphUp(e, cancelled) {
+  if (!ptr) return;
+  const p = ptr;
+  ptr = null;
+  svg.classList.remove('panning');
+  try { svg.releasePointerCapture(e.pointerId); } catch (_) {}
+  if (p.kind === 'node') {
+    G.drag = null;
+    if (p.moved) { saveLayout(); renderInspector(); }
+    else if (!cancelled) clickNode(p.id);
+  } else if (p.kind === 'pan') {
+    if (!p.moved && !cancelled) clickBackground(e);
+  } else {
+    $('rubber').style.display = 'none';
+    setTarget(null);
+    if (cancelled) return;
+    const from = p.id === HUB ? null : p.id;
+    if (!p.moved) return addBranch(from);                        // a plain click on the +
+    const el = document.elementFromPoint(e.clientX, e.clientY), over = idOf(nodeAt(el));
+    if (over) { if (from && over !== from && over !== HUB) addLink(from, over); }
+    else if (el && svg.contains(el)) addBranch(from, toWorld(e.clientX, e.clientY));
+  }
+}
+function graphWheel(e) {
+  e.preventDefault();
+  const dy = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+  zoomAt(e.clientX, e.clientY, Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)));
+}
+function graphKey(e) {
+  if (e.key === 'Escape') { if (G.pick) endPick(); else if (G.sel) selectNode(null); return; }
+  const id = G.sel;
+  if (!id || G.pick || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (id === HUB) {
+    if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); addBranch(null); }
+    else if (e.key === 'F2') { e.preventDefault(); renameGame(); }
+    return;
+  }
+  if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); addBranch(id); }
+  else if (e.key === 'Enter') { e.preventDefault(); addBranch(T.parent[id] || null); }
+  else if (e.key === 'F2') { e.preventDefault(); startRename(id, false); }
+  else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteNote(id); }
+}
+
+
+/* ---------- pictures ---------- */
+/* A map's picture is too big for the small store the notes are kept in, so pictures go in the browser's
+   database (IndexedDB), one record per picture. Everything else about a map is kept with the game. */
+const AS = { db: undefined, opening: null, blobs: new Map(), urls: new Map(), info: new Map(), ok: true };
+const IMG_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], MAX_SIDE = 4096;
+function openDb() {
+  if (AS.db !== undefined) return Promise.resolve(AS.db);
+  if (!AS.opening) AS.opening = new Promise(res => {
+    const fail = () => { AS.db = null; AS.ok = false; renderWarn(); res(null); };
+    let rq;
+    try { rq = indexedDB.open('lorebook', 1); } catch (e) { return fail(); }
+    rq.onupgradeneeded = () => { rq.result.createObjectStore('assets'); };
+    rq.onsuccess = () => { AS.db = rq.result; res(AS.db); };
+    rq.onerror = rq.onblocked = fail;
+  });
+  return AS.opening;
+}
+/* Runs one request against the picture store and resolves with its result, or null if it could not be done. */
+async function idb(mode, run) {
+  const db = await openDb();
+  if (!db) return null;
+  return new Promise(res => {
+    try {
+      const tx = db.transaction('assets', mode), rq = run(tx.objectStore('assets'));
+      tx.oncomplete = () => res(rq.result === undefined ? null : rq.result);
+      tx.onerror = tx.onabort = () => res(null);
+    } catch (e) { res(null); }
+  });
+}
+async function assetPut(a) {                  // a: { id, type, w, h, blob }
+  AS.blobs.set(a.id, a.blob); AS.info.set(a.id, { type: a.type, w: a.w, h: a.h });
+  const buf = await a.blob.arrayBuffer();
+  if (!(await idb('readwrite', s => s.put({ type: a.type, w: a.w, h: a.h, buf }, a.id)))) { AS.ok = false; renderWarn(); }
+}
+async function assetBlob(id) {
+  if (AS.blobs.has(id)) return AS.blobs.get(id);
+  const rec = await idb('readonly', s => s.get(id));
+  if (!rec || !rec.buf || !IMG_TYPES.includes(rec.type)) return null;
+  const b = new Blob([rec.buf], { type: rec.type });
+  AS.blobs.set(id, b); AS.info.set(id, { type: rec.type, w: rec.w, h: rec.h });
+  return b;
+}
+async function assetUrl(id) {
+  if (AS.urls.has(id)) return AS.urls.get(id);
+  const b = await assetBlob(id);
+  if (!b) return null;
+  if (!AS.urls.has(id)) AS.urls.set(id, URL.createObjectURL(b));
+  return AS.urls.get(id);
+}
+/* Pictures travel inside the exported file as text. */
+async function packAssets(ids) {
+  const out = {};
+  for (const id of new Set(ids)) {
+    const b = await assetBlob(id), info = AS.info.get(id);
+    if (!b || !info) continue;
+    const url = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = () => res(''); fr.readAsDataURL(b); });
+    const i = url.indexOf(',');
+    if (i > 0) out[id] = { type: info.type, w: info.w, h: info.h, data: url.slice(i + 1) };
+  }
+  return out;
+}
+/* Takes one picture out of an imported file, if it is a plain image and you do not have it yet. */
+function takeAsset(src, id) {
+  if (!id || AS.blobs.has(id) || !src || !Object.prototype.hasOwnProperty.call(src, id)) return;
+  const raw = src[id];
+  if (!raw || typeof raw !== 'object' || !IMG_TYPES.includes(raw.type) || typeof raw.data !== 'string' || raw.data.length > 4e7) return;
+  let bin;
+  try { bin = atob(raw.data); } catch (e) { return; }
+  const buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  const side = v => typeof v === 'number' && isFinite(v) ? Math.max(1, Math.min(16384, Math.round(v))) : 1;
+  assetPut({ id, type: raw.type, w: side(raw.w), h: side(raw.h), blob: new Blob([buf], { type: raw.type }) });
+}
+/* Pictures no map uses any more are cleared out when the page starts. */
+async function assetGC() {
+  const keep = new Set();
+  for (const g of meta.games) {
+    const s = g.id === meta.current ? state : readGame(g.id);
+    for (const m of Object.values(s.maps)) if (m.img) keep.add(m.img);
+  }
+  const keys = await idb('readonly', s => s.getAllKeys());
+  for (const k of keys || []) if (!keep.has(k) && !AS.blobs.has(k)) await idb('readwrite', s => s.delete(k));
+}
+/* Reads a picture file. Very large ones are scaled down and repacked so they stay quick to open and to send. */
+async function readImage(file) {
+  if (!file || !/^image\//.test(file.type) || file.type === 'image/svg+xml' || file.size > 8e7) return null;
+  const url = URL.createObjectURL(file), img = new Image();
+  try {
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+    let w = img.naturalWidth, h = img.naturalHeight, blob = file;
+    if (!w || !h) return null;
+    const known = IMG_TYPES.includes(file.type), big = Math.max(w, h) > MAX_SIDE;
+    if (big || !known || file.size > 3e6) {
+      const f = Math.min(1, MAX_SIDE / Math.max(w, h)), cw = Math.max(1, Math.round(w * f)), ch = Math.max(1, Math.round(h * f));
+      const c = document.createElement('canvas');
+      c.width = cw; c.height = ch;
+      c.getContext('2d').drawImage(img, 0, 0, cw, ch);
+      const made = await new Promise(res => c.toBlob(res, 'image/webp', 0.9));
+      if (made && IMG_TYPES.includes(made.type) && (big || !known || made.size < file.size)) { blob = made; w = cw; h = ch; }
+      else if (big || !known) return null;
+    }
+    const a = { id: uid(), type: blob.type, w, h, blob };
+    await assetPut(a);
+    return a;
+  } catch (e) { return null; }
+  finally { URL.revokeObjectURL(url); }
+}
+
+/* ---------- stamps ---------- */
+/* Little drawings to put on a map. Each is drawn on a 64 by 64 square in a few flat colors:
+   f paper, r roof red, g green, b water blue, s stone, w wood, y gold, d dark, n the note's color; l and v are light and blue lines. */
+const SWORD = '<path class="f" d="M32 3l4 6v29h-8V9z"/><path class="w" d="M22 38h20v5H22z"/><path class="w" d="M30 43h4v9h-4z"/><circle class="y" cx="32" cy="55" r="3"/>';
+const WAVES = '<path class="v" d="M3 59c4-3 7-3 10 0s7 3 10 0 7-3 10 0 7 3 10 0 7-3 10 0 6 3 8 1"/>';
+const STAMPS = {
+  castle: { name: 'Castle', art: '<path class="s" d="M20 54V34h6v4h12v-4h6v20z"/><path class="d" d="M27 54v-7a5 5 0 0 1 10 0v7z"/><path class="s" d="M7 54V27h14v27z"/><path class="s" d="M43 54V27h14v27z"/><path class="r" d="M4 28 14 10l10 18z"/><path class="r" d="M40 28 50 10l10 18z"/><path d="M14 35v6M50 35v6"/>' },
+  tower: { name: 'Tower', art: '<path class="s" d="M23 57V26h18v31z"/><path class="r" d="M19 27 32 6l13 21z"/><path class="d" d="M28.500 57v-8a3.500 3.500 0 0 1 7 0v8z"/><path d="M32 33v6"/>' },
+  town: { name: 'Town', art: '<path class="f" d="M17 42V25h10v17z"/><path class="r" d="M15 26l7-11 7 11z"/><path class="f" d="M29 42V19h8v23z"/><path class="b" d="M27 20l6-15 6 15z"/><path class="f" d="M39 42V28h9v14z"/><path class="r" d="M37 29l6.500-10L50 29z"/><path class="s" d="M5 56V38h6v4h8v-4h8v4h10v-4h8v4h8v-4h6v18z"/><path class="d" d="M27 56v-5a5 5 0 0 1 10 0v5z"/>' },
+  village: { name: 'Village', art: '<path class="f" d="M24 40V29h16v11z"/><path class="r" d="M21 30l11-11 11 11z"/><path class="f" d="M7 55V42h18v13z"/><path class="r" d="M4 43l12-12 12 12z"/><path class="f" d="M39 55V42h18v13z"/><path class="r" d="M36 43l12-12 12 12z"/><path class="d" d="M14 55v-7h4v7zM46 55v-7h4v7z"/>' },
+  house: { name: 'House', art: '<path class="s" d="M41 24V13h7v16z"/><path class="f" d="M13 55V33h38v22z"/><path class="r" d="M7 35 32 12l25 23z"/><path class="d" d="M28 55V43h8v12z"/><path class="b" d="M17 39h7v7h-7zM40 39h7v7h-7z"/>' },
+  tent: { name: 'Camp', art: '<path class="f" d="M7 55 32 15l25 40z"/><path class="d" d="M25 55l7-19 7 19z"/><path d="M32 15V7"/><path class="r" d="M32 7h10l-3 3.500 3 3.500H32z"/>' },
+  windmill: { name: 'Windmill', art: '<path class="f" d="M23 57l4-28h10l4 28z"/><path class="r" d="M25 30l7-10 7 10z"/><path class="d" d="M29.500 57v-8h5v8z"/><g transform="rotate(22 32 25)"><path d="M32 3v44M10 25h44"/><path class="f" d="M32 5h7v14h-7zM52 25v7H38v-7zM32 45h-7V31h7zM12 25v-7h14v7z"/></g><circle class="d" cx="32" cy="25" r="2.500"/>' },
+  farm: { name: 'Farm', art: '<path class="s" d="M9 55V27a7 7 0 0 1 14 0v28z"/><path d="M9 34h14M9 44h14"/><path class="r" d="M27 55V35l13-11 13 11v20z"/><path class="f" d="M36 55V43h8v12z"/><path d="M36 43l8 12M44 43l-8 12"/>' },
+  mine: { name: 'Mine', art: '<path class="s" d="M3 55c1-18 12-31 29-31s28 13 29 31z"/><path class="d" d="M23 55V39h18v16z"/><path class="w" d="M19 55V34h26v21h-5V39H24v16z"/>' },
+  bridge: { name: 'Bridge', art: '<path class="s" d="M4 27h56v24h-6v-6a8 8 0 0 0-16 0v6H26v-6a8 8 0 0 0-16 0v6H4z"/><path d="M4 27v-6h56v6"/>' + WAVES },
+  ship: { name: 'Ship', art: '<path class="w" d="M7 40h50l-7 13H14z"/><path d="M32 40V7"/><path class="f" d="M35 11c9 4 14 12 14 24H35z"/><path class="f" d="M29 17c-7 3-11 9-12 18h12z"/><path class="r" d="M32 7h-9l3 3-3 3h9z"/>' + WAVES },
+  lighthouse: { name: 'Lighthouse', art: '<path class="f" d="M23 57l4-34h10l4 34z"/><path class="r" d="M26.200 30h11.600l.800 7H25.400zM24.600 44h14.800l.800 7H23.800z"/><path class="y" d="M26 23v-8h12v8z"/><path class="r" d="M24 15l8-8 8 8z"/><path d="M22 23h20M19 17l-8-3M19 21H9M45 17l8-3M45 21h10"/>' },
+  temple: { name: 'Temple', art: '<path class="f" d="M7 29 32 11l25 18z"/><path class="f" d="M12 29h7v20h-7zM28.500 29h7v20h-7zM45 29h7v20h-7z"/><path class="s" d="M6 49h52v7H6z"/>' },
+  ruins: { name: 'Ruins', art: '<path class="s" d="M9 56V27l4-4 3 5 4-3v31z"/><path class="s" d="M27 56V40l5 3 5-6v19z"/><path class="s" d="M44 56V20h10v36z"/><path class="s" d="M41 20h16v-6H41z"/><path d="M4 57h56"/>' },
+  dungeon: { name: 'Dungeon', art: '<path class="s" d="M9 56V28a23 23 0 0 1 46 0v28z"/><path class="d" d="M19 56V31a13 13 0 0 1 26 0v25z"/><path class="l" d="M25.500 22v34M32 19v37M38.500 22v34M19 36h26M19 46h26"/>' },
+  cave: { name: 'Cave', art: '<path class="s" d="M3 56c0-9 3-15 8-21 3-11 12-17 21-15 9-4 19 4 21 15 5 5 8 12 8 21z"/><path class="d" d="M21 56c0-11 4-19 11-19s11 8 11 19z"/>' },
+  portal: { name: 'Portal', art: '<path class="b" d="M21 56V29a11 11 0 0 1 22 0v27z"/><path class="s" d="M12 56V28a20 20 0 0 1 40 0v28h-9V29a11 11 0 0 0-22 0v27z"/><path class="l" d="M32 31a7 7 0 1 0 7 7M32 35a3 3 0 1 1-3 3"/>' },
+  grave: { name: 'Graveyard', art: '<path class="s" d="M19 54V25a13 13 0 0 1 26 0v29z"/><path d="M32 22v14M26 27h12"/><path class="g" d="M7 58c2-6 8-8 13-4h24c5-4 11-2 13 4z"/>' },
+  skull: { name: 'Danger', art: '<path class="f" d="M12 28c0-12 9-20 20-20s20 8 20 20c0 7-3 12-8 15v9H20v-9c-5-3-8-8-8-15z"/><circle class="d" cx="24" cy="29" r="5"/><circle class="d" cx="40" cy="29" r="5"/><path class="d" d="M32 36l-3 6h6z"/><path d="M27 47v5M32 47v5M37 47v5"/>' },
+  swords: { name: 'Battle', art: '<g transform="rotate(45 32 32)">' + SWORD + '</g><g transform="rotate(-45 32 32)">' + SWORD + '</g>' },
+  chest: { name: 'Treasure', art: '<path class="w" d="M8 31h48v22H8z"/><path class="w" d="M8 31c0-10 6-16 14-16h20c8 0 14 6 14 16z"/><path d="M19 15.500V53M45 15.500V53"/><path class="y" d="M28 27h8v10h-8z"/>' },
+  mountain: { name: 'Mountain', art: '<path class="s" d="M3 56 26 13l23 43z"/><path class="f" d="M26 13l-7.500 14 3.500-2.500 3 4.500 3.500-4 5 2z"/><path class="s" d="M35 56l12-23 14 23z"/>' },
+  volcano: { name: 'Volcano', art: '<path class="f" d="M24 17c-4-2-3-7 1-7 1-5 8-6 10-2 5-1 8 4 5 8z"/><path class="s" d="M3 56 22 22h20l19 34z"/><path class="r" d="M22 22h20l-3 7-4-4-3 6-3-6-4 4z"/>' },
+  hills: { name: 'Hills', art: '<path class="g" d="M27 56c2-13 8-20 17-20s15 7 17 20z"/><path class="g" d="M3 56c3-17 10-26 20-26s17 9 20 26z"/>' },
+  forest: { name: 'Forest', art: '<path class="w" d="M30 50h4v7h-4z"/><path class="g" d="M32 5 21 27h6L17 50h30L37 27h6z"/><path class="w" d="M12.500 54h3v4h-3zM48.500 54h3v4h-3z"/><path class="g" d="M14 24 7 39h4L5 54h18l-6-15h4z"/><path class="g" d="M50 24l-7 15h4l-6 15h18l-6-15h4z"/>' },
+  tree: { name: 'Tree', art: '<path class="w" d="M28 57V42h8v15z"/><path class="g" d="M32 6c8 0 14 5 15 12 5 2 8 6 8 12 0 8-6 14-14 14H23c-8 0-14-6-14-14 0-6 3-10 8-12 1-7 7-12 15-12z"/>' },
+  lake: { name: 'Lake', art: '<path class="b" d="M6 36c0-10 11-17 26-17s28 6 26 18c-1 9-11 14-25 14S6 46 6 36z"/><path class="l" d="M18 32c3-2 5-2 8 0s5 2 8 0M30 41c3-2 5-2 8 0s5 2 8 0"/>' },
+  flag: { name: 'Flag', art: '<path d="M18 58V7M10 58h16"/><path class="r" d="M18 9h32l-9 10 9 10H18z"/>' },
+  star: { name: 'Star', art: '<path class="y" d="M32 5l8 17 18.500 2.500-13.500 13 3.500 18.500L32 47l-16.500 9 3.500-18.500-13.500-13L24 22z"/>' },
+  compass: { name: 'Compass', art: '<circle class="f" cx="32" cy="34" r="19"/><path class="r" d="M32 7l6 21-6 6-6-6z"/><path class="f" d="M32 61l-6-21 6-6 6 6z"/><path class="f" d="M5 34l21-6 6 6-6 6z"/><path class="f" d="M59 34l-21 6-6-6 6-6z"/>' },
+  pin: { name: 'Note', ay: 59, art: '<path class="n" d="M32 59C23 46 14 37 14 26a18 18 0 0 1 36 0c0 11-9 20-18 33z"/><circle class="f" cx="32" cy="26" r="7"/>' }
+};
+const STAMP_ORDER = Object.keys(STAMPS).filter(k => k !== 'pin');
+const hasStamp = p => typeof p === 'string' && Object.prototype.hasOwnProperty.call(STAMPS, p);
+const anchorOf = p => STAMPS[p].ay || 32;          // the part of a stamp that sits on the spot: its middle, or the tip of a pin
+/* A stamp is drawn twice: once fat and paper-colored as a rim, so it stands out on any picture, then properly on top. */
+function stampSvg(p, title, color) {
+  const st = STAMPS[p], ay = anchorOf(p);
+  return `<circle class="hit" cy="${32 - ay}" r="31"/><circle class="ring" cy="${32 - ay}" r="40"/>` +
+    `<g transform="translate(-32 ${-ay})"><g class="pf halo">${st.art}</g><g class="pf"${color ? ` style="--pn:${color}"` : ''}>${st.art}</g></g>` +
+    (title ? `<text class="lab" y="${64 - ay + 17}">${esc(title)}</text>` : '');
+}
+
+/* ---------- maps: what is kept ---------- */
+const INKS = ['#2f2a25', '#b8402f', '#2f62a3', '#3d7d4d', '#8a5a2b', '#f6efdc'], INK_NAMES = ['Ink', 'Red', 'Blue', 'Green', 'Brown', 'White'];
+const PEN_W = [0.0016, 0.0036, 0.008], PEN_NAMES = ['Thin', 'Medium', 'Thick'];
+const r1 = v => Math.round(v * 10) / 10;
+const curMap = () => state.maps[state.curMap] || null;
+const mapList = () => Object.values(state.maps).sort((a, b) => a.c - b.c || (a.id < b.id ? -1 : 1));
+const mapUnit = m => Math.max(m.w, m.h);
+const markScale = (m, it) => mapUnit(m) / 16 * it.s / 64;         // a stamp at size 1 is a 16th of the map across
+function cleanTimes(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object') for (const [id, t] of Object.entries(raw)) if (isId(id) && typeof t === 'number' && isFinite(t)) out[id] = t;
+  return out;
+}
+/* Checks one thing on a map, whether it comes from this browser's store or from somebody's file. */
+function cleanItem(raw) {
+  if (!raw || typeof raw !== 'object' || !isId(raw.id)) return null;
+  const num = (v, lo, hi, d) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
+  const t = num(raw.t, 0, 9e15, 0);
+  if (raw.k === 'd') {                               // a pen stroke: a list of x, y, x, y...
+    if (!Array.isArray(raw.pts) || raw.pts.length < 2 || raw.pts.length > 40000) return null;
+    const pts = [];
+    for (const v of raw.pts) { if (typeof v !== 'number' || !isFinite(v)) return null; pts.push(r1(Math.min(1e5, Math.max(-1e5, v)))); }
+    if (pts.length % 2) pts.pop();
+    return { id: raw.id, k: 'd', c: Math.round(num(raw.c, 0, INKS.length - 1, 0)), w: Math.round(num(raw.w, 0, PEN_W.length - 1, 1)), pts, t };
+  }
+  if (raw.k === 'm' && hasStamp(raw.p)) {            // a stamp, or a pin when it stands for a note
+    return { id: raw.id, k: 'm', p: raw.p, x: r1(num(raw.x, -1e5, 1e5, 0)), y: r1(num(raw.y, -1e5, 1e5, 0)), s: num(raw.s, 0.2, 6, 1), n: isId(raw.n) ? raw.n : null, t };
+  }
+  return null;
+}
+function cleanMap(raw) {
+  if (!raw || typeof raw !== 'object' || !isId(raw.id)) return null;
+  const num = (v, lo, hi, d) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
+  const m = { id: raw.id, name: (typeof raw.name === 'string' ? raw.name : '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Map',
+    c: num(raw.c, 0, 9e15, 0), t: num(raw.t, 0, 9e15, 0), img: isId(raw.img) ? raw.img : null,
+    w: Math.round(num(raw.w, 16, 16384, 2400)), h: Math.round(num(raw.h, 16, 16384, 1600)), items: {}, gone: cleanTimes(raw.gone) };
+  const src = raw.items && typeof raw.items === 'object' ? Object.values(raw.items) : [];
+  for (const r of src.slice(0, 20000)) { const it = cleanItem(r); if (it) m.items[it.id] = it; }
+  for (const id of Object.keys(m.items)) delete m.gone[id];
+  return m;
+}
+function cleanMaps(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object') for (const r of Object.values(raw)) { const m = cleanMap(r); if (m) out[m.id] = m; }
+  return out;
+}
+const itemSig = it => it.k === 'd' ? 'd' + it.c + it.w + ':' + it.pts.join(',') : 'm' + it.p + ':' + it.x + ',' + it.y + ',' + it.s + ',' + (it.n || '');
+function mapSig(m) {
+  const ids = Object.keys(m.items).sort();
+  return H([m.id, m.name, m.img || '', m.w, m.h, ...ids.map(id => id + ':' + itemSig(m.items[id]))]);
+}
+function mapNewest(m) {
+  let t = m.t;
+  for (const it of Object.values(m.items)) if (it.t > t) t = it.t;
+  for (const g of Object.values(m.gone)) if (g > t) t = g;
+  return t;
+}
+/* Every place a note has been put, on any map. */
+function noteMarks(id) {
+  const out = [];
+  for (const m of mapList()) for (const it of Object.values(m.items)) if (it.k === 'm' && it.n === id) out.push({ m, it });
+  return out;
+}
+
+/* ---------- maps: merging ---------- */
+/* Maps merge thing by thing. Each stamp, pin and stroke remembers when it last changed, so whichever copy
+   touched it last wins, and something one person removed stays removed unless the other changed it afterwards. */
+function mergeMapInto(L, R) {
+  const st = { add: 0, chg: 0, del: 0, props: false };
+  if (R.t > L.t) {
+    if (R.name !== L.name || R.img !== L.img || R.w !== L.w || R.h !== L.h) { L.name = R.name; L.img = R.img; L.w = R.w; L.h = R.h; st.props = true; }
+    L.t = R.t;
+  }
+  for (const it of Object.values(R.items)) {
+    const mine = L.items[it.id], dead = L.gone[it.id];
+    if (mine) {
+      if (it.t > mine.t) { if (itemSig(it) !== itemSig(mine)) st.chg++; L.items[it.id] = it; }
+    } else if (dead === undefined || it.t > dead) { L.items[it.id] = it; delete L.gone[it.id]; st.add++; }
+  }
+  for (const [id, t] of Object.entries(R.gone)) {
+    const mine = L.items[id];
+    if (mine) { if (mine.t <= t) { delete L.items[id]; L.gone[id] = t; st.del++; } }
+    else L.gone[id] = Math.max(L.gone[id] || 0, t);
+  }
+  return st;
+}
+/* Adds what a file would do to the maps to a merge plan, without changing anything yet. */
+function planMaps(plan, data) {
+  const inc = cleanMaps(data.maps), gone = cleanTimes(data.mapsGone);
+  plan.assets = data.assets && typeof data.assets === 'object' ? data.assets : null;
+  plan.mapQuiet = []; plan.mapTombs = {};
+  for (const R of Object.values(inc)) {
+    const L = state.maps[R.id], dead = state.mapsGone[R.id];
+    if (!L) { if (dead === undefined || mapNewest(R) > dead) plan.items.push({ id: R.id, kind: 'mapadd', name: R.name, R }); continue; }
+    const st = mergeMapInto(JSON.parse(JSON.stringify(L)), R);
+    if (st.add || st.chg || st.del || st.props) plan.items.push({ id: R.id, kind: 'map', name: L.name, R, stats: st });
+    else plan.mapQuiet.push(R);
+  }
+  for (const [id, t] of Object.entries(gone)) {
+    if (inc[id]) continue;
+    const L = state.maps[id];
+    if (!L) plan.mapTombs[id] = t;
+    else if (mapNewest(L) <= t) plan.items.push({ id, kind: 'mapdel', name: L.name, t });
+  }
+}
+function applyMapItem(it, plan) {
+  if (it.kind === 'mapadd') { state.maps[it.id] = it.R; delete state.mapsGone[it.id]; takeAsset(plan.assets, it.R.img); }
+  else if (it.kind === 'map') { const L = state.maps[it.id]; if (L) { mergeMapInto(L, it.R); takeAsset(plan.assets, L.img); } }
+  else if (state.maps[it.id]) { delete state.maps[it.id]; state.mapsGone[it.id] = it.t; }
+}
+function applyMapRest(plan) {
+  for (const R of plan.mapQuiet || []) if (state.maps[R.id]) mergeMapInto(state.maps[R.id], R);
+  for (const [id, t] of Object.entries(plan.mapTombs || {})) if (!state.maps[id]) state.mapsGone[id] = Math.max(state.mapsGone[id] || 0, t);
+}
+function mapStatText(st) {
+  const bits = [];
+  if (st.add) bits.push(st.add + ' added');
+  if (st.chg) bits.push(st.chg + ' changed');
+  if (st.del) bits.push(st.del + ' removed');
+  if (st.props) bits.push('new name or picture');
+  return bits.join(' · ');
+}
+
+/* ---------- maps: making and choosing ---------- */
+function nextMapName() {
+  const names = new Set(mapList().map(m => m.name));
+  if (!names.has('Map')) return 'Map';
+  let i = 2;
+  while (names.has('Map ' + i)) i++;
+  return 'Map ' + i;
+}
+function createMap(name, a) {
+  const now = Date.now();
+  const m = { id: uid(), name: clip((name || '').replace(/\s+/g, ' ').trim() || nextMapName(), 60), c: now, t: now,
+    img: a ? a.id : null, w: a ? a.w : 2400, h: a ? a.h : 1600, items: {}, gone: {} };
+  state.maps[m.id] = m;
+  forgetMerge();
+  openMap(m.id);
+  return m;
+}
+function openMap(id) {
+  closePinPick();
+  state.curMap = id && state.maps[id] ? id : null;
+  Object.assign(W, { sel: null, arm: null, ptr: null, undo: [], redo: [], fitted: false });
+  if (W.tool === 'pin') W.tool = 'select';
+  save();
+  if (meta.view === 'map') showWorld();
+  renderSide();
+}
+function resetWorld() {
+  closePinPick();
+  Object.assign(W, { sel: null, arm: null, ptr: null, undo: [], redo: [], fitted: false, tool: 'select' });
+  $('wstrokes').textContent = ''; $('wmarks').textContent = ''; $('wghost').textContent = '';
+}
+/* Puts a picture under a map. What is already on the map is scaled to keep its place. */
+function setMapImage(m, a) {
+  const f = a.w / m.w, now = Date.now();
+  if (Math.abs(f - 1) > 1e-6) for (const it of Object.values(m.items)) {
+    if (it.k === 'd') it.pts = it.pts.map(v => r1(v * f)); else { it.x = r1(it.x * f); it.y = r1(it.y * f); }
+    it.t = now;
+  }
+  m.img = a.id; m.w = a.w; m.h = a.h; m.t = now;
+  W.undo = []; W.redo = []; W.fitted = false;
+  forgetMerge(); save();
+  if (meta.view === 'map') showWorld();
+}
+/* A picture file becomes a new map, or the picture of the open map when that one is still bare. */
+async function imageToMap(file, into) {
+  const a = await readImage(file);
+  if (!a) { await ask({ title: `Can't read ${file.name}`, only: true }); return; }
+  const cur = curMap(), bare = cur && !cur.img && !Object.keys(cur.items).length;
+  if (meta.view !== 'map') setView('map', true);
+  const target = into && state.maps[into] ? state.maps[into] : bare ? cur : null;
+  if (target) setMapImage(target, a);
+  else createMap(file.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' '), a);
+}
+const mapMenuHtml = () => mapList().map(m =>
+  `<button role="menuitemradio" aria-checked="${m.id === state.curMap}" data-map="${m.id}"><span class="t">${esc(m.name)}</span>${m.id === state.curMap ? icon('check') : ''}</button>`).join('') +
+  `<hr><button role="menuitem" data-do="new">New map</button><button role="menuitem" data-do="image">${curMap() && curMap().img ? 'Change picture' : 'Add picture'}</button>` +
+  '<button role="menuitem" data-do="rename">Rename</button><button role="menuitem" data-do="delete">Delete</button>';
+async function renameMap() {
+  const m = curMap();
+  if (!m) return;
+  const t = await ask({ title: 'Rename', input: m.name, placeholder: 'Name', ok: 'Rename' });
+  if (!t || !state.maps[m.id]) return;
+  m.name = clip(t, 60); m.t = Date.now();
+  forgetMerge(); save();
+  $('mapName').textContent = m.name;
+}
+async function deleteMap() {
+  const m = curMap();
+  if (!m || !(await ask({ title: `Delete “${m.name}”?`, ok: 'Delete', danger: true })) || !state.maps[m.id]) return;
+  delete state.maps[m.id];
+  state.mapsGone[m.id] = Date.now();
+  forgetMerge();
+  const next = mapList()[0];
+  openMap(next ? next.id : null);
+  if (meta.view === 'pages') renderNote();
+}
+
+/* ---------- maps: drawing the open one ---------- */
+let imgTurn = 0;
+function showWorld() {
+  if (!curMap()) { const first = mapList()[0]; state.curMap = first ? first.id : null; W.fitted = false; }
+  renderWorld();
+  if (!W.fitted) W.fitted = fitWorld();
+}
+function renderWorld() {
+  const m = curMap();
+  $('mapEmpty').hidden = !!m; $('mapTop').hidden = !m; $('mapTools').hidden = !m;
+  world.style.visibility = m ? '' : 'hidden';
+  if (!m) { $('toolOpts').hidden = true; $('markBar').hidden = true; closePinPick(); return; }
+  $('mapName').textContent = m.name;
+  const img = $('wimg'), turn = ++imgTurn;
+  for (const el of [$('wpaper'), img]) { el.setAttribute('width', m.w); el.setAttribute('height', m.h); }
+  const show = u => { img.setAttribute('href', u); img.style.display = ''; };
+  img.style.display = 'none';
+  if (m.img && AS.urls.has(m.img)) show(AS.urls.get(m.img));
+  else if (m.img) assetUrl(m.img).then(u => { if (u && turn === imgTurn) show(u); });
+  drawStrokes(); drawMarks(); renderTools(); renderToolOpts(); applyWCam();
+}
+function strokePath(p) {
+  const n = p.length / 2;
+  if (n === 1) return `M${p[0]} ${p[1]}l0 .01`;
+  let d = `M${p[0]} ${p[1]}`;
+  for (let i = 1; i < n - 1; i++) d += `Q${p[i * 2]} ${p[i * 2 + 1]} ${r1((p[i * 2] + p[i * 2 + 2]) / 2)} ${r1((p[i * 2 + 1] + p[i * 2 + 3]) / 2)}`;
+  return d + `L${p[n * 2 - 2]} ${p[n * 2 - 1]}`;
+}
+const penWidth = (m, w) => mapUnit(m) * PEN_W[w];
+function strokeEl(m, it) {
+  const el = document.createElementNS(NS, 'path');
+  el.setAttribute('class', 'stk'); el.setAttribute('data-id', it.id);
+  el.setAttribute('d', strokePath(it.pts));
+  el.setAttribute('stroke', INKS[it.c]); el.setAttribute('stroke-width', penWidth(m, it.w).toFixed(2));
+  return el;
+}
+function drawStrokes() {
+  const m = curMap(), box = $('wstrokes');
+  box.textContent = '';
+  if (!m) return;
+  const list = Object.values(m.items).filter(it => it.k === 'd').sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
+  const frag = document.createDocumentFragment();
+  for (const it of list) frag.appendChild(strokeEl(m, it));
+  box.appendChild(frag);
+}
+const markTransform = (m, it) => `translate(${it.x} ${it.y}) scale(${markScale(m, it).toFixed(4)})`;
+const markNote = it => it.n && state.notes[it.n] ? state.notes[it.n] : null;
+const markShown = it => it.k === 'm' && (it.p !== 'pin' || !!markNote(it));        // a pin whose note is gone is not drawn
+function drawMarks() {
+  const m = curMap(), box = $('wmarks');
+  if (!m) { box.textContent = ''; return; }
+  if (W.sel && !(m.items[W.sel] && markShown(m.items[W.sel]))) W.sel = null;
+  const list = Object.values(m.items).filter(markShown).sort((a, b) => a.y - b.y || (a.id < b.id ? -1 : 1));
+  box.innerHTML = list.map(it => {
+    const n = markNote(it);
+    return `<g class="mark${it.id === W.sel ? ' sel' : ''}${n ? ' linked' : ''}" data-id="${it.id}" transform="${markTransform(m, it)}">` +
+      stampSvg(it.p, n ? clip(n.title || 'Untitled', 28) : '', n ? PALETTE[colorIndex(n.id)] : '') + '</g>';
+  }).join('');
+  renderMarkBar();
+}
+function applyWCam() {
+  $('wvp').setAttribute('transform', `translate(${W.tx.toFixed(1)} ${W.ty.toFixed(1)}) scale(${W.k.toFixed(5)})`);
+  placeMarkBar(); placePinPick();
+}
+function fitWorld() {
+  const m = curMap(), r = world.getBoundingClientRect();
+  if (!m || !r.width) return false;
+  const padL = 72, padT = 64, padR = 24, padB = 24, w = Math.max(80, r.width - padL - padR), h = Math.max(80, r.height - padT - padB);
+  W.fitK = W.k = Math.min(w / m.w, h / m.h);
+  W.tx = padL + (w - m.w * W.k) / 2; W.ty = padT + (h - m.h * W.k) / 2;
+  applyWCam();
+  return true;
+}
+function zoomWorld(cx, cy, f) {
+  const r = world.getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
+  const k = Math.min(Math.max(8, W.fitK * 16), Math.max(W.fitK * 0.4, W.k * f));
+  f = k / W.k;
+  W.tx = x - (x - W.tx) * f; W.ty = y - (y - W.ty) * f; W.k = k;
+  applyWCam();
+}
+function toMap(cx, cy) { const r = world.getBoundingClientRect(); return { x: (cx - r.left - W.tx) / W.k, y: (cy - r.top - W.ty) / W.k }; }
+/* Brings a stamp into view if it is off the screen or under the tools. */
+function centerMark(id) {
+  const m = curMap(), it = m && m.items[id], r = world.getBoundingClientRect();
+  if (!it || !r.width) return;
+  const x = it.x * W.k + W.tx, y = it.y * W.k + W.ty;
+  if (x < 100 || x > r.width - 60 || y < 100 || y > r.height - 60) { W.tx = r.width / 2 - it.x * W.k; W.ty = r.height / 2 - it.y * W.k; applyWCam(); }
+}
+
+/* ---------- maps: changing what is on one ---------- */
+/* Every change goes through here as a list of { id: the thing as it should be, or null to remove it },
+   so it can be stepped back and forward, and so each thing carries the time it last changed. */
+function applyChanges(m, changes) {
+  const before = {}, now = Date.now();
+  for (const [id, v] of Object.entries(changes)) {
+    before[id] = m.items[id] ? JSON.parse(JSON.stringify(m.items[id])) : null;
+    if (v) { m.items[id] = Object.assign(JSON.parse(JSON.stringify(v)), { t: now }); delete m.gone[id]; }
+    else if (m.items[id]) { delete m.items[id]; m.gone[id] = now; }
+  }
+  const dead = Object.entries(m.gone);              // the record of removed things is kept short: the oldest go first
+  if (dead.length > 4000) for (const [id] of dead.sort((a, b) => a[1] - b[1]).slice(0, dead.length - 3000)) delete m.gone[id];
+  return before;
+}
+function doOp(changes) {
+  const m = curMap();
+  if (!m) return;
+  const before = applyChanges(m, changes);
+  W.undo.push({ before, after: JSON.parse(JSON.stringify(changes)) });
+  if (W.undo.length > 200) W.undo.shift();
+  W.redo.length = 0;
+  afterOp(changes, before);
+}
+function stepMap(from, to, side) {
+  const m = curMap(), op = from.pop();
+  if (!m || !op) return;
+  const before = applyChanges(m, op[side]);
+  to.push(op);
+  afterOp(op[side], before);
+}
+const undoMap = () => stepMap(W.undo, W.redo, 'before');
+const redoMap = () => stepMap(W.redo, W.undo, 'after');
+/* Redraws only what a change touched: strokes one by one, stamps as a whole layer. */
+function afterOp(changes, before) {
+  const m = curMap(), box = $('wstrokes');
+  let marks = false;
+  for (const [id, v] of Object.entries(changes)) {
+    const was = before[id];
+    if ((v && v.k === 'm') || (was && was.k === 'm')) marks = true;
+    if ((v && v.k === 'd') || (was && was.k === 'd')) {
+      const old = box.querySelector(`[data-id="${id}"]`);
+      if (old) old.remove();
+      if (m.items[id]) box.appendChild(strokeEl(m, m.items[id]));
+    }
+  }
+  if (marks) drawMarks();
+  forgetMerge(); save(); renderTools();
+  if (marks && meta.view === 'pages') renderNote();
+}
+function selectMark(id) {
+  const m = curMap(), was = worldNote();
+  W.sel = m && id && m.items[id] && markShown(m.items[id]) ? id : null;
+  for (const el of $('wmarks').children) el.classList.toggle('sel', el.getAttribute('data-id') === W.sel);
+  renderMarkBar();
+  if (worldNote() !== was) renderSide();
+}
+/* The note the map points at just now: one waiting to be placed, or the one the selected stamp stands for. */
+function worldNote() {
+  if (W.arm && state.notes[W.arm]) return W.arm;
+  const m = curMap(), it = m && W.sel && m.items[W.sel], n = it && markNote(it);
+  return n ? n.id : null;
+}
+function placeStamp(p) {
+  const it = { id: uid(), k: 'm', p: W.stamp, x: r1(p.x), y: r1(p.y), s: W.size, n: null };
+  doOp({ [it.id]: it });
+}
+/* Puts a note on the open map. A note sits on a map once, so placing it again moves it. */
+function placeNote(noteId, p) {
+  const m = curMap();
+  if (!m || !state.notes[noteId]) return;
+  const old = Object.values(m.items).find(it => it.k === 'm' && it.n === noteId);
+  const it = old ? Object.assign({}, old, { x: r1(p.x), y: r1(p.y) }) : { id: uid(), k: 'm', p: 'pin', x: r1(p.x), y: r1(p.y), s: 1, n: noteId };
+  doOp({ [it.id]: it });
+  if (W.tool === 'select') selectMark(it.id);
+}
+function changeMark(id, change) {
+  const m = curMap(), it = m && m.items[id];
+  if (!it || it.k !== 'm') return;
+  const next = change(Object.assign({}, it));
+  doOp({ [id]: next });
+  if (next) selectMark(id); else selectMark(null);
+}
+const resizeMark = (id, f) => changeMark(id, it => { it.s = Math.min(6, Math.max(0.2, Math.round(it.s * f * 100) / 100)); return it; });
+/* A click in the list while the map is showing: go to where that note is, or pick it up to place it. */
+function worldGoTo(id) {
+  const m = curMap();
+  if (!m) return openNote(id);
+  const it = Object.values(m.items).find(i => i.k === 'm' && i.n === id);
+  if (it) { setTool('select'); selectMark(it.id); centerMark(it.id); return; }
+  W.arm = id;
+  setTool('pin');
+  renderSide();
+}
+function showNoteOnMap(id) {
+  const all = noteMarks(id), hit = all.find(x => x.m.id === state.curMap) || all[0];
+  if (!hit) return;
+  if (state.curMap !== hit.m.id) { state.curMap = hit.m.id; Object.assign(W, { sel: null, arm: null, undo: [], redo: [], fitted: false }); }
+  setView('map', true);
+  setTool('select');
+  selectMark(hit.it.id); centerMark(hit.it.id);
+}
+
+/* ---------- maps: tools ---------- */
+function setTool(tool) {
+  closePinPick();
+  if (tool !== 'pin') W.arm = null;
+  W.optsOpen = tool === W.tool ? !W.optsOpen : true;       // pressing the tool you are on folds its options away
+  W.tool = tool;
+  if (tool !== 'select') selectMark(null);
+  $('wghost').textContent = ''; $('wghost').dataset.key = '';
+  renderTools(); renderToolOpts(); renderSide();
+}
+function renderTools() {
+  world.dataset.tool = W.tool;
+  for (const b of $('mapTools').querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === W.tool);
+  $('mapUndo').disabled = !W.undo.length; $('mapRedo').disabled = !W.redo.length;
+}
+function renderToolOpts() {
+  const box = $('toolOpts'), on = !!curMap() && W.optsOpen !== false && (W.tool === 'stamp' || W.tool === 'pen');
+  box.hidden = !on;
+  if (!on) return;
+  box.dataset.for = W.tool;
+  if (W.tool === 'stamp') box.innerHTML = '<div class="stamps">' + STAMP_ORDER.map(k =>
+    `<button data-stamp="${k}" aria-pressed="${k === W.stamp}" aria-label="${STAMPS[k].name}" title="${STAMPS[k].name}"><svg viewBox="-3 -3 70 70" aria-hidden="true"><g class="pf">${STAMPS[k].art}</g></svg></button>`).join('') +
+    `</div><input type="range" id="stampSize" min="0.4" max="3" step="0.1" value="${W.size}" aria-label="Size" title="Size">`;
+  else box.innerHTML = '<div class="inks">' + INKS.map((c, i) => `<button data-ink="${i}" aria-pressed="${i === W.ink}" aria-label="${INK_NAMES[i]}" title="${INK_NAMES[i]}" style="--c:${c}"></button>`).join('') +
+    '</div><div class="widths">' + PEN_W.map((w, i) => `<button data-pen="${i}" aria-pressed="${i === W.pen}" aria-label="${PEN_NAMES[i]}" title="${PEN_NAMES[i]}"><i style="height:${[2, 4, 8][i]}px"></i></button>`).join('') + '</div>';
+}
+/* The little bar over the selected stamp. */
+function renderMarkBar() {
+  const m = curMap(), it = m && m.items[W.sel], bar = $('markBar');
+  bar.hidden = !it || it.k !== 'm' || !!(W.ptr && W.ptr.moved);
+  if (bar.hidden) return;
+  const n = markNote(it), btn = (act, ic, label) => `<button class="icon" data-do="${act}" aria-label="${label}" title="${label}">${icon(ic)}</button>`;
+  bar.innerHTML = (n ? `<button class="name" data-do="open" title="Open the note">${esc(clip(n.title || 'Untitled', 30))}</button>` : '') +
+    (it.p === 'pin' ? '' : n ? btn('unlink', 'unlink', 'Unlink the note') : btn('link', 'link', 'Link a note')) +
+    btn('smaller', 'minus', 'Smaller') + btn('bigger', 'plus', 'Bigger') + btn('delete', 'trash', 'Delete');
+  placeMarkBar();
+}
+function placeMarkBar() {
+  const bar = $('markBar'), m = curMap(), it = m && m.items[W.sel];
+  if (bar.hidden || !it) return;
+  const r = world.getBoundingClientRect(), top = (it.y - anchorOf(it.p) * markScale(m, it)) * W.k + W.ty - 10;
+  bar.style.left = Math.max(110, Math.min(r.width - 110, it.x * W.k + W.tx)).toFixed(0) + 'px';
+  bar.style.top = Math.max(52, top).toFixed(0) + 'px';
+}
+function markBarClick(e) {
+  const b = e.target.closest('[data-do]'), m = curMap(), it = m && m.items[W.sel];
+  if (!b || !it) return;
+  const act = b.dataset.do;
+  if (act === 'open') { if (markNote(it)) openNote(it.n, false); return; }
+  if (act === 'link') openPinPick({ at: { x: it.x, y: it.y }, item: it.id });
+  else if (act === 'unlink') changeMark(it.id, x => { x.n = null; return x; });
+  else if (act === 'smaller') resizeMark(it.id, 0.8);
+  else if (act === 'bigger') resizeMark(it.id, 1.25);
+  else if (act === 'delete') changeMark(it.id, () => null);
+  if (act !== 'link') world.focus({ preventScroll: true });
+}
+/* The stamp or pin that follows the pointer before you put it down. */
+function moveGhost(p) {
+  const g = $('wghost'), m = curMap(), on = m && p && !W.ptr && !W.pick && (W.tool === 'stamp' || W.tool === 'pin');
+  if (!on) { if (g.firstChild) { g.textContent = ''; g.dataset.key = ''; } return; }
+  const pin = W.tool === 'pin', note = pin && W.arm ? state.notes[W.arm] : null, key = pin ? 'pin|' + (note ? note.id : '') : W.stamp;
+  if (g.dataset.key !== key) {
+    g.dataset.key = key;
+    g.innerHTML = stampSvg(pin ? 'pin' : W.stamp, note ? clip(note.title || 'Untitled', 28) : '', note ? PALETTE[colorIndex(note.id)] : '');
+  }
+  g.setAttribute('transform', markTransform(m, { x: r1(p.x), y: r1(p.y), s: pin ? 1 : W.size }));
+}
+
+/* ---------- maps: choosing a note for a spot ---------- */
+function openPinPick(o) {                   // o.at: the spot; o.item: a stamp to link, instead of putting down a pin
+  W.pick = { at: o.at, item: o.item || null, i: 0, rows: [] };
+  $('wghost').textContent = ''; $('wghost').dataset.key = '';
+  $('pinInput').value = '';
+  $('pinPick').hidden = false;
+  placePinPick(); renderPinList();
+  $('pinInput').focus();
+}
+function closePinPick() {
+  if (!W.pick) return;
+  W.pick = null;
+  $('pinPick').hidden = true;
+}
+function placePinPick() {
+  if (!W.pick) return;
+  const r = world.getBoundingClientRect(), s = $('pinPick').style;
+  s.left = Math.max(8, Math.min(r.width - 256, W.pick.at.x * W.k + W.tx - 124)).toFixed(0) + 'px';
+  s.top = Math.max(8, Math.min(r.height - 300, W.pick.at.y * W.k + W.ty + 12)).toFixed(0) + 'px';
+}
+function renderPinList() {
+  const p = W.pick, typed = $('pinInput').value.trim(), q = typed.toLowerCase(), name = n => (n.title || 'Untitled');
+  const hits = allNotes().filter(n => !q || name(n).toLowerCase().includes(q))
+    .sort((a, b) => (name(b).toLowerCase().startsWith(q) - name(a).toLowerCase().startsWith(q)) || byName(name(a), name(b))).slice(0, 7);
+  const make = q && !allNotes().some(n => n.title.trim().toLowerCase() === q);
+  p.rows = hits.map(n => n.id).concat(make ? ['+'] : []);
+  p.i = Math.max(0, Math.min(p.i, p.rows.length - 1));
+  $('pinList').innerHTML = hits.map((n, i) => `<button data-i="${i}" aria-current="${i === p.i}"><span class="t">${esc(name(n))}</span></button>`).join('') +
+    (make ? `<button data-i="${hits.length}" aria-current="${hits.length === p.i}">${icon('plus', 14)}<span class="t">${esc(typed)}</span></button>` : '');
+}
+function choosePin(i) {
+  const p = W.pick;
+  if (!p || p.rows[i] === undefined) return;
+  let id = p.rows[i];
+  if (id === '+') { id = createNote({ title: $('pinInput').value.trim().slice(0, 300) }).id; changed(); }
+  closePinPick();
+  const m = curMap(), it = p.item && m ? m.items[p.item] : null;
+  if (it) changeMark(it.id, x => { x.n = id; return x; });
+  else if (!p.item) placeNote(id, p.at);
+  world.focus({ preventScroll: true });
+}
+function pinKey(e) {
+  const p = W.pick;
+  if (!p) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); p.i = (p.i + (e.key === 'ArrowDown' ? 1 : p.rows.length - 1)) % Math.max(1, p.rows.length); renderPinList(); }
+  else if (e.key === 'Enter') { e.preventDefault(); choosePin(p.i); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePinPick(); world.focus({ preventScroll: true }); }
+}
+
+/* ---------- maps: pen and eraser ---------- */
+/* Drops the points a line does not need, so a stroke stays small. */
+function simplify(p, eps) {
+  const n = p.length / 2;
+  if (n < 3) return p.map(r1);
+  const keep = new Uint8Array(n), stack = [[0, n - 1]];
+  keep[0] = keep[n - 1] = 1;
+  while (stack.length) {
+    const [a, b] = stack.pop(), ax = p[a * 2], ay = p[a * 2 + 1], dx = p[b * 2] - ax, dy = p[b * 2 + 1] - ay, len = dx * dx + dy * dy;
+    let far = -1, max = eps * eps;
+    for (let i = a + 1; i < b; i++) {
+      const px = p[i * 2] - ax, py = p[i * 2 + 1] - ay, u = len ? Math.max(0, Math.min(1, (px * dx + py * dy) / len)) : 0;
+      const ex = px - u * dx, ey = py - u * dy, d = ex * ex + ey * ey;
+      if (d > max) { max = d; far = i; }
+    }
+    if (far > 0) { keep[far] = 1; stack.push([a, far], [far, b]); }
+  }
+  const out = [];
+  for (let i = 0; i < n; i++) if (keep[i]) out.push(r1(p[i * 2]), r1(p[i * 2 + 1]));
+  return out;
+}
+function liveStroke(t) {
+  const m = curMap(), el = $('wlive');
+  el.setAttribute('d', strokePath(t.pts));
+  el.setAttribute('stroke', INKS[W.ink]); el.setAttribute('stroke-width', penWidth(m, W.pen).toFixed(2));
+}
+function strokeNear(m, it, x, y, reach) {
+  const p = it.pts, tol = reach + penWidth(m, it.w) / 2, t2 = tol * tol;
+  if (p.length === 2) return (p[0] - x) ** 2 + (p[1] - y) ** 2 <= t2;
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const ax = p[i], ay = p[i + 1], dx = p[i + 2] - ax, dy = p[i + 3] - ay, len = dx * dx + dy * dy;
+    const u = len ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len)) : 0, ex = x - ax - u * dx, ey = y - ay - u * dy;
+    if (ex * ex + ey * ey <= t2) return true;
+  }
+  return false;
+}
+/* Rubs out whole strokes under the pointer. They only leave the map for good when the pointer lifts. */
+function eraseAt(t, p) {
+  const m = curMap(), reach = 7 / W.k;
+  for (const it of Object.values(m.items)) {
+    if (it.k !== 'd' || it.id in t.hit || !strokeNear(m, it, p.x, p.y, reach)) continue;
+    t.hit[it.id] = null;
+    const el = $('wstrokes').querySelector(`[data-id="${it.id}"]`);
+    if (el) el.remove();
+  }
+}
+
+/* ---------- maps: pointer and keys ---------- */
+let lastMark = { id: null, t: 0 };
+function worldDown(e) {
+  const m = curMap();
+  if (!m || (e.button !== 0 && e.button !== 1)) return;
+  e.preventDefault();
+  closePinPick(); closeMenus();
+  world.focus({ preventScroll: true });
+  try { world.setPointerCapture(e.pointerId); } catch (_) {}
+  const p = toMap(e.clientX, e.clientY), t = { kind: 'pan', sx: e.clientX, sy: e.clientY, tx: W.tx, ty: W.ty, moved: false, p };
+  W.ptr = t;
+  if (e.button === 1 || W.space) return;
+  const el = e.target.closest ? e.target.closest('.mark') : null, id = el ? el.getAttribute('data-id') : null;
+  if (W.tool === 'select') {
+    if (id && m.items[id]) { selectMark(id); Object.assign(t, { kind: 'move', id, ox: m.items[id].x - p.x, oy: m.items[id].y - p.y, x: m.items[id].x, y: m.items[id].y }); }
+    else t.click = true;
+  } else if (W.tool === 'pen') { Object.assign(t, { kind: 'draw', pts: [p.x, p.y] }); liveStroke(t); }
+  else if (W.tool === 'erase') { Object.assign(t, { kind: 'erase', hit: {} }); eraseAt(t, p); }
+  else t.kind = 'tap';                               // pin and stamp: a click puts one down, a drag moves the map
+}
+function worldMove(e) {
+  const m = curMap(), t = W.ptr;
+  if (!m) return;
+  const p = toMap(e.clientX, e.clientY);
+  if (!t) { moveGhost(p); return; }
+  const dx = e.clientX - t.sx, dy = e.clientY - t.sy;
+  if (t.kind === 'draw') {
+    for (const ev of (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e])) {
+      const q = toMap(ev.clientX, ev.clientY), n = t.pts.length;
+      if (Math.hypot(q.x - t.pts[n - 2], q.y - t.pts[n - 1]) * W.k >= 1.5) t.pts.push(q.x, q.y);
+    }
+    liveStroke(t);
+    return;
+  }
+  if (t.kind === 'erase') { eraseAt(t, p); return; }
+  if (!t.moved) {
+    if (dx * dx + dy * dy < 16) return;
+    t.moved = true;
+    if (t.kind === 'tap') t.kind = 'pan';
+    if (t.kind === 'pan') world.classList.add('panning');
+    if (t.kind === 'move') $('markBar').hidden = true;
+    moveGhost(null);
+  }
+  if (t.kind === 'pan') { W.tx = t.tx + dx; W.ty = t.ty + dy; applyWCam(); }
+  else if (t.kind === 'move') {
+    t.x = r1(p.x + t.ox); t.y = r1(p.y + t.oy);
+    const el = $('wmarks').querySelector(`[data-id="${t.id}"]`);
+    if (el) el.setAttribute('transform', markTransform(m, Object.assign({}, m.items[t.id], { x: t.x, y: t.y })));
+  }
+}
+function worldUp(e, cancelled) {
+  const t = W.ptr, m = curMap();
+  if (!t) return;
+  W.ptr = null;
+  world.classList.remove('panning');
+  try { world.releasePointerCapture(e.pointerId); } catch (_) {}
+  if (!m) return;
+  if (t.kind === 'move') {
+    const it = m.items[t.id];
+    if (t.moved && !cancelled && it) doOp({ [t.id]: Object.assign({}, it, { x: t.x, y: t.y }) });
+    else if (t.moved) drawMarks();
+    else if (!cancelled && it) {                     // a second click on a stamp that stands for a note opens the note
+      const now = performance.now();
+      if (lastMark.id === t.id && now - lastMark.t < 400 && markNote(it)) { lastMark.t = 0; return openNote(it.n, false); }
+      lastMark = { id: t.id, t: now };
+    }
+    renderMarkBar();
+  } else if (t.kind === 'pan') { if (t.click && !t.moved && !cancelled) selectMark(null); }
+  else if (t.kind === 'tap') {
+    if (cancelled) return;
+    if (W.tool === 'stamp') placeStamp(t.p);
+    else if (W.arm && state.notes[W.arm]) { const id = W.arm; setTool('select'); placeNote(id, t.p); }
+    else openPinPick({ at: t.p });
+  } else if (t.kind === 'draw') {
+    $('wlive').removeAttribute('d');
+    if (!cancelled) { const id = uid(); doOp({ [id]: { id, k: 'd', c: W.ink, w: W.pen, pts: simplify(t.pts, 0.7 / W.k) } }); }
+  } else if (t.kind === 'erase') {
+    if (cancelled || !Object.keys(t.hit).length) { if (cancelled) drawStrokes(); return; }
+    doOp(t.hit);
+  }
+}
+function worldWheel(e) {
+  if (!curMap()) return;
+  e.preventDefault();
+  const dy = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+  zoomWorld(e.clientX, e.clientY, Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)));
+}
+function worldKey(e) {
+  if (!curMap()) return;
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key, mod = e.ctrlKey || e.metaKey;
+  if (key === ' ') { e.preventDefault(); W.space = true; world.classList.add('grab'); return; }
+  if (mod && key === 'z') { e.preventDefault(); if (e.shiftKey) redoMap(); else undoMap(); return; }
+  if (mod && key === 'y') { e.preventDefault(); redoMap(); return; }
+  if (mod || e.altKey) return;
+  const m = curMap(), it = W.sel && m.items[W.sel];
+  if (key === 'Escape') { if (W.tool !== 'select') setTool('select'); else selectMark(null); }
+  else if ((key === 'Delete' || key === 'Backspace') && it) { e.preventDefault(); changeMark(it.id, () => null); }
+  else if ((key === '[' || key === ']') && it) resizeMark(it.id, key === ']' ? 1.25 : 0.8);
+  else if (key === 'Enter' && it && markNote(it)) openNote(it.n, false);
+  else if (key === 'f' || key === '0') fitWorld();
+  else { const tool = { v: 'select', n: 'pin', s: 'stamp', d: 'pen', p: 'pen', e: 'erase' }[key]; if (tool && tool !== W.tool) setTool(tool); }
+}
+
+
+/* ---------- wiring ---------- */
+$('viewPages').onclick = () => { if (meta.view === 'pages') goHome(); else setView('pages'); };
+$('viewGraph').onclick = () => setView('graph');
+$('viewMap').onclick = () => setView('map');
+$('gameBtn').onclick = () => toggleMenu($('gameBtn'), $('gameMenu'), gameMenuHtml);
+$('gameMenu').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  closeMenus();
+  if (b.dataset.game) { if (b.dataset.game !== meta.current) switchGame(b.dataset.game); }
+  else if (b.dataset.do === 'new') newGame();
+  else if (b.dataset.do === 'rename') renameGame();
+  else if (b.dataset.do === 'delete') deleteGame();
+};
+document.addEventListener('click', e => {
+  if (!e.target.closest('.gamebox, #keysBtn, #graphKeys')) closeMenus();
+  if (W.pick && !e.target.closest('#pinPick, #markBar, #world')) closePinPick();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenus(); closePinPick(); } });
+$('search').oninput = e => { query = e.target.value; renderSide(); if (meta.view === 'graph') markGraph(); };
+$('newNote').onclick = () => addNote(newNoteTarget());
+$('homeTitle').oninput = e => setGameTitle(e.target.value);
+$('homeTitle').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+
+/* the list: click, keys, dragging a note onto another to move it inside, or onto the map to place it */
+const tree = $('tree');
+let dragId = null;
+const clearDrop = () => { tree.classList.remove('droproot'); for (const r of tree.querySelectorAll('.row.drop')) r.classList.remove('drop'); };
+tree.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'), row = e.target.closest('.row');
+  if (!b || !row) return;
+  const id = row.dataset.id, act = b.dataset.act;
+  if (act === 'toggle') { if (state.collapsed[id]) delete state.collapsed[id]; else state.collapsed[id] = 1; save(); renderSide(); }
+  else if (act === 'add') addNote(id);
+  else goTo(id);
+});
+tree.addEventListener('dblclick', e => {
+  const row = e.target.closest('.row');
+  if (row && meta.view !== 'pages' && e.target.closest('.open')) openNote(row.dataset.id);
+});
+tree.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('open')) { e.preventDefault(); goTo(e.target.parentElement.dataset.id); }
+});
+tree.addEventListener('dragstart', e => {
+  const row = e.target.closest ? e.target.closest('.row[draggable]') : null;
+  if (!row) return;
+  dragId = row.dataset.id;
+  e.dataTransfer.effectAllowed = 'copyMove';
+  e.dataTransfer.setData('text/plain', '[[' + titleOf(dragId) + ']]');     // dropped into a note's text, it becomes a link
+});
+tree.addEventListener('dragover', e => {
+  if (!dragId || query.trim()) return;
+  const row = e.target.closest('.row'), to = row ? row.dataset.id : null;
+  clearDrop();
+  if (!canMove(dragId, to) || (T.parent[dragId] || null) === to) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  if (row) row.classList.add('drop'); else tree.classList.add('droproot');
+});
+tree.addEventListener('dragleave', e => { if (!tree.contains(e.relatedTarget)) clearDrop(); });
+tree.addEventListener('drop', e => {
+  if (!dragId || query.trim()) return;
+  e.preventDefault();
+  const row = e.target.closest('.row'), id = dragId;
+  dragId = null; clearDrop();
+  moveNote(id, row ? row.dataset.id : null);
+});
+tree.addEventListener('dragend', () => { dragId = null; clearDrop(); });
+
+/* the notes view */
+for (const id of ['title', 'tags', 'body']) $(id).oninput = onEdit;
+let titleBefore = '';
+$('title').addEventListener('focus', () => { titleBefore = $('title').value; });
+$('title').addEventListener('keydown', e => { if (e.key === 'Enter' && editing) { e.preventDefault(); $('body').focus(); } });
+$('title').addEventListener('change', () => {
+  const n = state.notes[currentId];
+  if (!n) return;
+  if (renameLinks(titleBefore, n.title)) { $('body').value = n.body; changed(); renderNote(); }
+  titleBefore = n.title;
+});
+$('parent').onchange = e => moveNote(currentId, e.target.value || null);
+$('swatches').onclick = e => {
+  const b = e.target.closest('button'), n = state.notes[currentId];
+  if (!b || !n) return;
+  edit(n, () => { n.color = b.dataset.c === '' ? null : +b.dataset.c; });
+  changed(); renderNote();
+};
+$('toggle').onclick = () => { editing = !editing; fillEditor(); renderNote(); if (editing) $('body').focus(); };
+$('del').onclick = () => deleteNote(currentId);
+$('showInGraph').onclick = () => { const id = currentId; setView('graph'); if (state.notes[id]) centerOn(id); };
+$('showOnMap').onclick = () => showNoteOnMap(currentId);
+$('pageView').addEventListener('click', pageClick);
+$('pageView').addEventListener('keydown', pageClick);
+$('links').addEventListener('change', e => { if (e.target.id === 'linkPick' && e.target.value) addLink(currentId, e.target.value); });
+
+/* the graph */
+svg.addEventListener('pointerdown', graphDown);
+svg.addEventListener('pointermove', graphMove);
+svg.addEventListener('pointerup', e => graphUp(e, false));
+svg.addEventListener('pointercancel', e => graphUp(e, true));
+svg.addEventListener('pointerleave', () => { if (!ptr) setHover(null); });
+svg.addEventListener('wheel', graphWheel, { passive: false });
+svg.addEventListener('keydown', graphKey);
+const zoomBy = f => { const r = svg.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, f); };
+$('zoomOut').onclick = () => zoomBy(1 / 1.3);
+$('zoomIn').onclick = () => zoomBy(1.3);
+$('zoomFit').onclick = () => fit(true);
+$('tidy').onclick = tidyUp;
+$('keysBtn').onclick = () => { const open = $('graphKeys').hidden; closeMenus(); $('graphKeys').hidden = !open; $('keysBtn').setAttribute('aria-expanded', open); };
+$('pickCancel').onclick = endPick;
+$('pickTop').onclick = () => { const p = G.pick; endPick(); if (p) moveNote(p.id, null); };
+$('rename').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); commitRename(false, true); }
+  else if (e.key === 'Escape') { e.preventDefault(); commitRename(true, true); }
+  else if (e.key === 'Tab') {                     // name it, then carry straight on with a note inside it
+    e.preventDefault();
+    const id = G.renaming && G.renaming.id;
+    commitRename(false, true);
+    if (id && state.notes[id]) addBranch(id);
+  }
+});
+$('rename').addEventListener('blur', () => commitRename(false));
+$('insp').addEventListener('click', e => {
+  const id = G.sel, act = e.target.closest('[data-act]'), un = e.target.closest('[data-unlink]'), a = e.target.closest('a[data-id], a[data-wiki]');
+  if (!id) return;
+  if (un) return removeLink(id, un.dataset.unlink);
+  if (a) {
+    e.preventDefault();
+    const hit = a.dataset.id ? state.notes[a.dataset.id] : findByTitle(a.dataset.wiki);
+    if (hit) { selectNode(hit.id); centerOn(hit.id); }
+    return;
+  }
+  if (!act) return;
+  const k = act.dataset.act, g = G.byId.get(id);
+  if (k === 'open') openNote(id, false);
+  else if (k === 'branch') addBranch(id);
+  else if (k === 'link' || k === 'move') startPick(k);
+  else if (k === 'unpin' && g) { g.pin = false; heat(0.4); renderInspector(); }
+  else if (k === 'delete') deleteNote(id);
+});
+
+/* the map */
+let imgFor = null;                                // which map the next chosen picture is for; nothing means a new map
+const pickImage = into => { imgFor = into || null; $('imgFile').click(); };
+world.addEventListener('pointerdown', worldDown);
+world.addEventListener('pointermove', worldMove);
+world.addEventListener('pointerup', e => worldUp(e, false));
+world.addEventListener('pointercancel', e => worldUp(e, true));
+world.addEventListener('pointerleave', () => { if (!W.ptr) moveGhost(null); });
+world.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
+world.addEventListener('wheel', worldWheel, { passive: false });
+world.addEventListener('keydown', worldKey);
+world.addEventListener('keyup', e => { if (e.key === ' ') { W.space = false; world.classList.remove('grab'); } });
+world.addEventListener('blur', () => { W.space = false; world.classList.remove('grab'); });
+world.addEventListener('dragover', e => { if (dragId && curMap()) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+world.addEventListener('drop', e => {
+  if (!dragId || !curMap()) return;
+  e.preventDefault();
+  const id = dragId;
+  dragId = null;
+  placeNote(id, toMap(e.clientX, e.clientY));
+});
+$('mapBtn').onclick = () => toggleMenu($('mapBtn'), $('mapMenu'), mapMenuHtml);
+$('mapMenu').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  closeMenus();
+  if (b.dataset.map) { if (b.dataset.map !== state.curMap) openMap(b.dataset.map); }
+  else if (b.dataset.do === 'new') createMap('', null);
+  else if (b.dataset.do === 'image') pickImage(state.curMap);
+  else if (b.dataset.do === 'rename') renameMap();
+  else if (b.dataset.do === 'delete') deleteMap();
+};
+$('mapFromImage').onclick = () => pickImage(null);
+$('mapBlank').onclick = () => createMap('', null);
+$('imgFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) imageToMap(f, imgFor); };
+$('mapTools').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.tool) setTool(b.dataset.tool);
+  else if (b.id === 'mapUndo') undoMap();
+  else if (b.id === 'mapRedo') redoMap();
+  else if (b.id === 'mapFit') fitWorld();
+  world.focus({ preventScroll: true });
+};
+$('toolOpts').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.stamp) W.stamp = b.dataset.stamp;
+  else if (b.dataset.ink) W.ink = +b.dataset.ink;
+  else if (b.dataset.pen) W.pen = +b.dataset.pen;
+  renderToolOpts();
+  world.focus({ preventScroll: true });
+};
+$('toolOpts').oninput = e => { if (e.target.id === 'stampSize') W.size = +e.target.value; };
+$('markBar').onclick = markBarClick;
+$('pinInput').oninput = () => { if (W.pick) { W.pick.i = 0; renderPinList(); } };
+$('pinInput').onkeydown = pinKey;
+$('pinList').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) choosePin(+b.dataset.i); };
+document.addEventListener('paste', e => {          // a copied picture pasted while the map is showing
+  if (meta.view !== 'map' || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+  const f = [...(e.clipboardData ? e.clipboardData.files : [])].find(isPicture);
+  if (f) { e.preventDefault(); imageToMap(f, null); }
+});
+
+/* files, dialogs, toast */
+const isPicture = f => /^image\/(png|jpeg|webp|gif|bmp|avif)$/.test(f.type);
+async function takeFiles(files) {
+  for (const f of files.filter(isPicture)) await imageToMap(f, null);
+  const rest = files.filter(f => !isPicture(f));
+  if (rest.length) await importFiles(rest);
+}
+$('import').onclick = () => $('file').click();
+$('file').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) takeFiles(f); };
+$('export').onclick = openExport;
+$('exCancel').onclick = () => $('exportDlg').close();
+$('exportDlg').querySelector('form').onsubmit = e => { e.preventDefault(); $('exportDlg').close(); doExport(); };
+$('exportDlg').addEventListener('change', e => {
+  if (e.target.name !== 'scope') return;
+  const all = e.target.value === 'all';
+  $('exMaps').disabled = !all; $('exMaps').checked = all;
+});
+$('settings').onclick = openSettings;
+$('name').oninput = e => { meta.name = e.target.value.trim().slice(0, 60); save(); };
+$('themes').onclick = e => {
+  const b = e.target.closest('button[data-theme]');
+  if (!b) return;
+  meta.theme = b.dataset.theme;
+  applyTheme(); renderThemes(); save();
+};
+$('askDlg').querySelector('form').onsubmit = e => { e.preventDefault(); if (askDone) askDone('ok'); };
+$('askCancel').onclick = () => { if (askDone) askDone(null); };
+$('askAlt').onclick = () => { if (askDone) askDone('alt'); };
+$('askDlg').onclose = () => { if (!$('askDlg').open && askDone) askDone(null); };          // closed with Escape
+$('toastUndo').onclick = undoMerge;
+$('toastClose').onclick = hideToast;
+$('mgList').onclick = e => {
+  const b = e.target.closest('button[data-i]');
+  if (!b || !MG) return;
+  MG.sel = +b.dataset.i;
+  renderMergeList(); renderMergeDetail();
+};
+$('mgDetail').addEventListener('click', mergeClick);
+$('mgDetail').addEventListener('input', e => {
+  if (!MG || e.target.id !== 'mgManual') return;
+  MG.plan.items[MG.sel].body.manual = e.target.value;
+  renderMergeList(); renderMergeFoot();
+});
+$('mgMine').onclick = () => settleAll('mine');
+$('mgTheirs').onclick = () => settleAll('theirs');
+$('mgCancel').onclick = () => { if (reviewDone) reviewDone(false); };
+$('mgApply').onclick = () => { if (reviewDone) reviewDone(true); };
+$('mergeDlg').onclose = () => { if (!$('mergeDlg').open && reviewDone) reviewDone(false); };   // closed with Escape
+
+let dragDepth = 0;
+const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+window.addEventListener('dragenter', e => { if (hasFiles(e)) { dragDepth++; document.body.classList.add('dragging'); } });
+window.addEventListener('dragleave', e => { if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
+window.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+window.addEventListener('drop', e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0; document.body.classList.remove('dragging');
+  if (!document.querySelector('dialog[open]')) takeFiles([...e.dataTransfer.files]);
+});
+window.addEventListener('resize', () => { if (meta.view === 'map') { placeMarkBar(); placePinPick(); } });
+window.addEventListener('beforeunload', saveNow);
+
+/* ---------- start ---------- */
+loadAll();
+applyTheme();
+index();
+for (const [id, ic] of [['zoomOut', 'minus'], ['zoomIn', 'plus'], ['zoomFit', 'fit'], ['tidy', 'tidy'], ['keysBtn', 'keys'], ['toastClose', 'x'], ['settings', 'gear'],
+  ['showOnMap', 'pin'], ['showInGraph', 'graph'], ['del', 'trash'], ['mapUndo', 'undo'], ['mapRedo', 'redo'], ['mapFit', 'fit']]) $(id).innerHTML = icon(ic);
+for (const b of document.querySelectorAll('#mapTools [data-tool]')) b.innerHTML = icon({ select: 'cursor', pin: 'pin', stamp: 'castle', pen: 'pen', erase: 'eraser' }[b.dataset.tool]);
+for (const b of document.querySelectorAll('#insp [data-act]')) { const ic = { branch: 'plus', link: 'link', move: 'move', unpin: 'tack', delete: 'trash' }[b.dataset.act]; if (ic) b.innerHTML = icon(ic); }
+$('gameBtn').insertAdjacentHTML('beforeend', icon('updown'));
+$('mapBtn').insertAdjacentHTML('beforeend', icon('updown'));
+renderGame();
+setView(meta.view, true);
+renderNote();
+saveNow();
+setTimeout(assetGC, 5000);
+</script>
+</body>
+</html>

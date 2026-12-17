@@ -1,0 +1,204 @@
+<aside id="side">
+  <header>
+    <div class="gamebox">
+      <button id="gameBtn" aria-haspopup="menu" aria-expanded="false" title="Games"><span id="gameName"></span></button>
+      <div id="gameMenu" class="menu" role="menu" hidden></div>
+    </div>
+    <div class="seg" role="tablist" aria-label="View">
+      <button id="viewPages" role="tab" aria-selected="true">Notes</button>
+      <button id="viewGraph" role="tab" aria-selected="false">Graph</button>
+      <button id="viewMap" role="tab" aria-selected="false">Map</button>
+    </div>
+    <input type="search" id="search" placeholder="Search" aria-label="Search">
+    <button class="primary" id="newNote"><span>New note</span><span id="newWhere"></span></button>
+  </header>
+  <ul id="tree"></ul>
+  <footer>
+    <div id="warn" hidden>Not saving. Export to keep your work.</div>
+    <div class="trio">
+      <button id="import">Import</button>
+      <button id="export">Export</button>
+      <button id="settings" class="icon" aria-label="Settings" title="Settings"></button>
+    </div>
+    <input type="file" id="file" accept=".json,application/json" multiple hidden>
+    <input type="file" id="imgFile" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif" hidden>
+  </footer>
+</aside>
+
+<main id="main">
+  <section id="pageView">
+    <div id="home">
+      <input type="text" id="homeTitle" maxlength="80" placeholder="Untitled game" aria-label="Name of the game">
+      <div class="cards big" id="tocRoots"></div>
+    </div>
+
+    <article id="note" hidden>
+      <div id="runhead"></div>
+      <div class="head">
+        <input type="text" id="title" placeholder="Untitled" aria-label="Title" maxlength="300">
+        <div class="actions">
+          <button id="showOnMap" class="icon" aria-label="Show on the map" title="Show on the map" hidden></button>
+          <button id="showInGraph" class="icon" aria-label="Show in the graph" title="Show in the graph"></button>
+          <button id="del" class="icon" aria-label="Delete" title="Delete"></button>
+          <button id="toggle">Edit</button>
+        </div>
+      </div>
+      <div id="tagrow"></div>
+      <div id="fields" hidden>
+        <label>Inside <select id="parent"></select></label>
+        <label>Tags <input type="text" id="tags" placeholder="comma separated"></label>
+        <div class="field wide"><span>Color</span><div id="swatches"></div></div>
+      </div>
+      <div id="editWrap" hidden>
+        <textarea id="body" aria-label="Note text" spellcheck="true" placeholder="Write here. [[Note name]] links to another note."></textarea>
+      </div>
+      <div id="view" class="prose"></div>
+      <div class="cards" id="insideList"></div>
+      <div id="links" class="refs" hidden></div>
+    </article>
+  </section>
+
+  <section id="graphView" hidden>
+    <svg id="graph" tabindex="0" role="application" aria-label="Graph of the notes">
+      <g id="vp"><g id="edges"></g><line id="rubber" class="edge ref hot"/><g id="nodes"></g></g>
+    </svg>
+    <div id="graphTools" class="tools">
+      <button id="zoomOut" class="icon" aria-label="Zoom out" title="Zoom out"></button>
+      <button id="zoomIn" class="icon" aria-label="Zoom in" title="Zoom in"></button>
+      <button id="zoomFit" class="icon" aria-label="Fit" title="Fit"></button>
+      <button id="tidy" class="icon" aria-label="Tidy up" title="Tidy up"></button>
+      <button id="keysBtn" class="icon" aria-label="Keys" title="Keys" aria-expanded="false"></button>
+    </div>
+    <div id="graphKeys" class="pop" hidden>
+      <div><kbd>Tab</kbd>Note inside</div>
+      <div><kbd>Enter</kbd>Note beside</div>
+      <div><kbd>F2</kbd>Rename</div>
+      <div><kbd>Del</kbd>Delete</div>
+      <div><kbd>Double-click</kbd>Open</div>
+      <div><kbd>Drag +</kbd>New note, or link</div>
+    </div>
+    <div id="pickBar" class="bar" hidden>
+      <span id="pickText"></span>
+      <button id="pickTop">Top</button>
+      <button id="pickCancel">Cancel</button>
+    </div>
+    <input type="text" id="rename" hidden maxlength="300" aria-label="Name" placeholder="Name">
+    <aside id="insp" hidden>
+      <h2 id="inspTitle"></h2>
+      <div id="inspBody" class="prose small"></div>
+      <div id="inspLinks" class="refs" hidden></div>
+      <div class="acts">
+        <button class="primary" data-act="open">Open</button>
+        <button class="icon" data-act="branch" aria-label="Add a note inside" title="Add a note inside"></button>
+        <button class="icon" data-act="link" aria-label="Link to another note" title="Link to another note"></button>
+        <button class="icon" data-act="move" aria-label="Move inside another note" title="Move inside another note"></button>
+        <button class="icon" data-act="unpin" id="inspUnpin" aria-label="Let it float again" title="Let it float again"></button>
+        <button class="icon" data-act="delete" aria-label="Delete" title="Delete"></button>
+      </div>
+    </aside>
+  </section>
+
+  <section id="mapView" hidden>
+    <svg id="world" tabindex="0" role="application" aria-label="Map">
+      <g id="wvp">
+        <rect id="wpaper" x="0" y="0"/>
+        <image id="wimg" x="0" y="0" preserveAspectRatio="none"/>
+        <g id="wstrokes"></g>
+        <path id="wlive"/>
+        <g id="wmarks"></g>
+        <g id="wghost"></g>
+      </g>
+    </svg>
+    <div id="mapEmpty" hidden>
+      <button class="primary" id="mapFromImage">Add a map image</button>
+      <button id="mapBlank">Blank map</button>
+    </div>
+    <div id="mapTop" class="gamebox" hidden>
+      <button id="mapBtn" aria-haspopup="menu" aria-expanded="false" title="Maps"><span id="mapName"></span></button>
+      <div id="mapMenu" class="menu" role="menu" hidden></div>
+    </div>
+    <div id="mapTools" class="tools col" hidden>
+      <button class="icon" data-tool="select" aria-label="Select and move" title="Select and move (V)"></button>
+      <button class="icon" data-tool="pin" aria-label="Place a note" title="Place a note (N)"></button>
+      <button class="icon" data-tool="stamp" aria-label="Stamps" title="Stamps (S)"></button>
+      <button class="icon" data-tool="pen" aria-label="Draw" title="Draw (D)"></button>
+      <button class="icon" data-tool="erase" aria-label="Erase drawing" title="Erase drawing (E)"></button>
+      <hr>
+      <button class="icon" id="mapUndo" aria-label="Undo" title="Undo (Ctrl+Z)"></button>
+      <button class="icon" id="mapRedo" aria-label="Redo" title="Redo (Ctrl+Y)"></button>
+      <hr>
+      <button class="icon" id="mapFit" aria-label="Fit" title="Fit (F)"></button>
+    </div>
+    <div id="toolOpts" class="pop" hidden></div>
+    <div id="markBar" class="bar" hidden></div>
+    <div id="pinPick" class="pop" hidden>
+      <input type="text" id="pinInput" maxlength="300" placeholder="Note" aria-label="Note">
+      <div id="pinList"></div>
+    </div>
+  </section>
+
+  <div id="toast" hidden role="status">
+    <span id="toastText"></span>
+    <button id="toastUndo">Undo</button>
+    <button id="toastClose" class="icon" aria-label="Dismiss"></button>
+  </div>
+</main>
+
+<dialog id="askDlg">
+  <form method="dialog">
+    <h2 id="askTitle"></h2>
+    <p id="askText"></p>
+    <input type="text" id="askInput" maxlength="80" hidden>
+    <menu>
+      <button type="button" id="askCancel">Cancel</button>
+      <button type="button" id="askAlt" hidden></button>
+      <button value="ok" id="askOk" class="primary">OK</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="exportDlg">
+  <form method="dialog">
+    <h2>Export</h2>
+    <div class="opts">
+      <label class="opt"><input type="radio" name="scope" value="all" checked> <span>Everything</span></label>
+      <label class="opt" id="exSubRow"><input type="radio" name="scope" value="sub"> <span id="exSub"></span></label>
+      <label class="opt" id="exNoteRow"><input type="radio" name="scope" value="note"> <span id="exNote"></span></label>
+      <label class="opt gap" id="exMapsRow"><input type="checkbox" id="exMaps" checked> <span>Maps</span></label>
+    </div>
+    <menu>
+      <button type="button" id="exCancel">Cancel</button>
+      <button value="ok" class="primary">Download</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="setDlg">
+  <form method="dialog">
+    <h2>Settings</h2>
+    <label class="fld">Your name <input type="text" id="name" maxlength="60"></label>
+    <div class="fld">Colors <div id="themes" class="picks"></div></div>
+    <div class="fld" id="logBox">History <ul id="logList"></ul></div>
+    <menu><button value="ok" class="primary">Done</button></menu>
+  </form>
+</dialog>
+
+<dialog id="mergeDlg">
+  <header>
+    <h2 id="mgTitle"></h2>
+    <div id="mgSub" class="lbl"></div>
+  </header>
+  <div class="mgBody">
+    <nav id="mgList" aria-label="Changes"></nav>
+    <section id="mgDetail"></section>
+  </div>
+  <footer>
+    <span id="mgStatus"></span>
+    <button id="mgMine">All mine</button>
+    <button id="mgTheirs">All theirs</button>
+    <button id="mgCancel">Cancel</button>
+    <button id="mgApply" class="primary">Merge</button>
+  </footer>
+</dialog>
+
+<div id="drop">Drop to import</div>

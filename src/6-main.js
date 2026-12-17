@@ -1,0 +1,284 @@
+
+/* ---------- wiring ---------- */
+$('viewPages').onclick = () => { if (meta.view === 'pages') goHome(); else setView('pages'); };
+$('viewGraph').onclick = () => setView('graph');
+$('viewMap').onclick = () => setView('map');
+$('gameBtn').onclick = () => toggleMenu($('gameBtn'), $('gameMenu'), gameMenuHtml);
+$('gameMenu').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  closeMenus();
+  if (b.dataset.game) { if (b.dataset.game !== meta.current) switchGame(b.dataset.game); }
+  else if (b.dataset.do === 'new') newGame();
+  else if (b.dataset.do === 'rename') renameGame();
+  else if (b.dataset.do === 'delete') deleteGame();
+};
+document.addEventListener('click', e => {
+  if (!e.target.closest('.gamebox, #keysBtn, #graphKeys')) closeMenus();
+  if (W.pick && !e.target.closest('#pinPick, #markBar, #world')) closePinPick();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenus(); closePinPick(); } });
+$('search').oninput = e => { query = e.target.value; renderSide(); if (meta.view === 'graph') markGraph(); };
+$('newNote').onclick = () => addNote(newNoteTarget());
+$('homeTitle').oninput = e => setGameTitle(e.target.value);
+$('homeTitle').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+
+/* the list: click, keys, dragging a note onto another to move it inside, or onto the map to place it */
+const tree = $('tree');
+let dragId = null;
+const clearDrop = () => { tree.classList.remove('droproot'); for (const r of tree.querySelectorAll('.row.drop')) r.classList.remove('drop'); };
+tree.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'), row = e.target.closest('.row');
+  if (!b || !row) return;
+  const id = row.dataset.id, act = b.dataset.act;
+  if (act === 'toggle') { if (state.collapsed[id]) delete state.collapsed[id]; else state.collapsed[id] = 1; save(); renderSide(); }
+  else if (act === 'add') addNote(id);
+  else goTo(id);
+});
+tree.addEventListener('dblclick', e => {
+  const row = e.target.closest('.row');
+  if (row && meta.view !== 'pages' && e.target.closest('.open')) openNote(row.dataset.id);
+});
+tree.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('open')) { e.preventDefault(); goTo(e.target.parentElement.dataset.id); }
+});
+tree.addEventListener('dragstart', e => {
+  const row = e.target.closest ? e.target.closest('.row[draggable]') : null;
+  if (!row) return;
+  dragId = row.dataset.id;
+  e.dataTransfer.effectAllowed = 'copyMove';
+  e.dataTransfer.setData('text/plain', '[[' + titleOf(dragId) + ']]');     // dropped into a note's text, it becomes a link
+});
+tree.addEventListener('dragover', e => {
+  if (!dragId || query.trim()) return;
+  const row = e.target.closest('.row'), to = row ? row.dataset.id : null;
+  clearDrop();
+  if (!canMove(dragId, to) || (T.parent[dragId] || null) === to) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  if (row) row.classList.add('drop'); else tree.classList.add('droproot');
+});
+tree.addEventListener('dragleave', e => { if (!tree.contains(e.relatedTarget)) clearDrop(); });
+tree.addEventListener('drop', e => {
+  if (!dragId || query.trim()) return;
+  e.preventDefault();
+  const row = e.target.closest('.row'), id = dragId;
+  dragId = null; clearDrop();
+  moveNote(id, row ? row.dataset.id : null);
+});
+tree.addEventListener('dragend', () => { dragId = null; clearDrop(); });
+
+/* the notes view */
+for (const id of ['title', 'tags', 'body']) $(id).oninput = onEdit;
+let titleBefore = '';
+$('title').addEventListener('focus', () => { titleBefore = $('title').value; });
+$('title').addEventListener('keydown', e => { if (e.key === 'Enter' && editing) { e.preventDefault(); $('body').focus(); } });
+$('title').addEventListener('change', () => {
+  const n = state.notes[currentId];
+  if (!n) return;
+  if (renameLinks(titleBefore, n.title)) { $('body').value = n.body; changed(); renderNote(); }
+  titleBefore = n.title;
+});
+$('parent').onchange = e => moveNote(currentId, e.target.value || null);
+$('swatches').onclick = e => {
+  const b = e.target.closest('button'), n = state.notes[currentId];
+  if (!b || !n) return;
+  edit(n, () => { n.color = b.dataset.c === '' ? null : +b.dataset.c; });
+  changed(); renderNote();
+};
+$('toggle').onclick = () => { editing = !editing; fillEditor(); renderNote(); if (editing) $('body').focus(); };
+$('del').onclick = () => deleteNote(currentId);
+$('showInGraph').onclick = () => { const id = currentId; setView('graph'); if (state.notes[id]) centerOn(id); };
+$('showOnMap').onclick = () => showNoteOnMap(currentId);
+$('pageView').addEventListener('click', pageClick);
+$('pageView').addEventListener('keydown', pageClick);
+$('links').addEventListener('change', e => { if (e.target.id === 'linkPick' && e.target.value) addLink(currentId, e.target.value); });
+
+/* the graph */
+svg.addEventListener('pointerdown', graphDown);
+svg.addEventListener('pointermove', graphMove);
+svg.addEventListener('pointerup', e => graphUp(e, false));
+svg.addEventListener('pointercancel', e => graphUp(e, true));
+svg.addEventListener('pointerleave', () => { if (!ptr) setHover(null); });
+svg.addEventListener('wheel', graphWheel, { passive: false });
+svg.addEventListener('keydown', graphKey);
+const zoomBy = f => { const r = svg.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, f); };
+$('zoomOut').onclick = () => zoomBy(1 / 1.3);
+$('zoomIn').onclick = () => zoomBy(1.3);
+$('zoomFit').onclick = () => fit(true);
+$('tidy').onclick = tidyUp;
+$('keysBtn').onclick = () => { const open = $('graphKeys').hidden; closeMenus(); $('graphKeys').hidden = !open; $('keysBtn').setAttribute('aria-expanded', open); };
+$('pickCancel').onclick = endPick;
+$('pickTop').onclick = () => { const p = G.pick; endPick(); if (p) moveNote(p.id, null); };
+$('rename').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); commitRename(false, true); }
+  else if (e.key === 'Escape') { e.preventDefault(); commitRename(true, true); }
+  else if (e.key === 'Tab') {                     // name it, then carry straight on with a note inside it
+    e.preventDefault();
+    const id = G.renaming && G.renaming.id;
+    commitRename(false, true);
+    if (id && state.notes[id]) addBranch(id);
+  }
+});
+$('rename').addEventListener('blur', () => commitRename(false));
+$('insp').addEventListener('click', e => {
+  const id = G.sel, act = e.target.closest('[data-act]'), un = e.target.closest('[data-unlink]'), a = e.target.closest('a[data-id], a[data-wiki]');
+  if (!id) return;
+  if (un) return removeLink(id, un.dataset.unlink);
+  if (a) {
+    e.preventDefault();
+    const hit = a.dataset.id ? state.notes[a.dataset.id] : findByTitle(a.dataset.wiki);
+    if (hit) { selectNode(hit.id); centerOn(hit.id); }
+    return;
+  }
+  if (!act) return;
+  const k = act.dataset.act, g = G.byId.get(id);
+  if (k === 'open') openNote(id, false);
+  else if (k === 'branch') addBranch(id);
+  else if (k === 'link' || k === 'move') startPick(k);
+  else if (k === 'unpin' && g) { g.pin = false; heat(0.4); renderInspector(); }
+  else if (k === 'delete') deleteNote(id);
+});
+
+/* the map */
+let imgFor = null;                                // which map the next chosen picture is for; nothing means a new map
+const pickImage = into => { imgFor = into || null; $('imgFile').click(); };
+world.addEventListener('pointerdown', worldDown);
+world.addEventListener('pointermove', worldMove);
+world.addEventListener('pointerup', e => worldUp(e, false));
+world.addEventListener('pointercancel', e => worldUp(e, true));
+world.addEventListener('pointerleave', () => { if (!W.ptr) moveGhost(null); });
+world.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
+world.addEventListener('wheel', worldWheel, { passive: false });
+world.addEventListener('keydown', worldKey);
+world.addEventListener('keyup', e => { if (e.key === ' ') { W.space = false; world.classList.remove('grab'); } });
+world.addEventListener('blur', () => { W.space = false; world.classList.remove('grab'); });
+world.addEventListener('dragover', e => { if (dragId && curMap()) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+world.addEventListener('drop', e => {
+  if (!dragId || !curMap()) return;
+  e.preventDefault();
+  const id = dragId;
+  dragId = null;
+  placeNote(id, toMap(e.clientX, e.clientY));
+});
+$('mapBtn').onclick = () => toggleMenu($('mapBtn'), $('mapMenu'), mapMenuHtml);
+$('mapMenu').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  closeMenus();
+  if (b.dataset.map) { if (b.dataset.map !== state.curMap) openMap(b.dataset.map); }
+  else if (b.dataset.do === 'new') createMap('', null);
+  else if (b.dataset.do === 'image') pickImage(state.curMap);
+  else if (b.dataset.do === 'rename') renameMap();
+  else if (b.dataset.do === 'delete') deleteMap();
+};
+$('mapFromImage').onclick = () => pickImage(null);
+$('mapBlank').onclick = () => createMap('', null);
+$('imgFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) imageToMap(f, imgFor); };
+$('mapTools').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.tool) setTool(b.dataset.tool);
+  else if (b.id === 'mapUndo') undoMap();
+  else if (b.id === 'mapRedo') redoMap();
+  else if (b.id === 'mapFit') fitWorld();
+  world.focus({ preventScroll: true });
+};
+$('toolOpts').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.stamp) W.stamp = b.dataset.stamp;
+  else if (b.dataset.ink) W.ink = +b.dataset.ink;
+  else if (b.dataset.pen) W.pen = +b.dataset.pen;
+  renderToolOpts();
+  world.focus({ preventScroll: true });
+};
+$('toolOpts').oninput = e => { if (e.target.id === 'stampSize') W.size = +e.target.value; };
+$('markBar').onclick = markBarClick;
+$('pinInput').oninput = () => { if (W.pick) { W.pick.i = 0; renderPinList(); } };
+$('pinInput').onkeydown = pinKey;
+$('pinList').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) choosePin(+b.dataset.i); };
+document.addEventListener('paste', e => {          // a copied picture pasted while the map is showing
+  if (meta.view !== 'map' || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+  const f = [...(e.clipboardData ? e.clipboardData.files : [])].find(isPicture);
+  if (f) { e.preventDefault(); imageToMap(f, null); }
+});
+
+/* files, dialogs, toast */
+const isPicture = f => /^image\/(png|jpeg|webp|gif|bmp|avif)$/.test(f.type);
+async function takeFiles(files) {
+  for (const f of files.filter(isPicture)) await imageToMap(f, null);
+  const rest = files.filter(f => !isPicture(f));
+  if (rest.length) await importFiles(rest);
+}
+$('import').onclick = () => $('file').click();
+$('file').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) takeFiles(f); };
+$('export').onclick = openExport;
+$('exCancel').onclick = () => $('exportDlg').close();
+$('exportDlg').querySelector('form').onsubmit = e => { e.preventDefault(); $('exportDlg').close(); doExport(); };
+$('exportDlg').addEventListener('change', e => {
+  if (e.target.name !== 'scope') return;
+  const all = e.target.value === 'all';
+  $('exMaps').disabled = !all; $('exMaps').checked = all;
+});
+$('settings').onclick = openSettings;
+$('name').oninput = e => { meta.name = e.target.value.trim().slice(0, 60); save(); };
+$('themes').onclick = e => {
+  const b = e.target.closest('button[data-theme]');
+  if (!b) return;
+  meta.theme = b.dataset.theme;
+  applyTheme(); renderThemes(); save();
+};
+$('askDlg').querySelector('form').onsubmit = e => { e.preventDefault(); if (askDone) askDone('ok'); };
+$('askCancel').onclick = () => { if (askDone) askDone(null); };
+$('askAlt').onclick = () => { if (askDone) askDone('alt'); };
+$('askDlg').onclose = () => { if (!$('askDlg').open && askDone) askDone(null); };          // closed with Escape
+$('toastUndo').onclick = undoMerge;
+$('toastClose').onclick = hideToast;
+$('mgList').onclick = e => {
+  const b = e.target.closest('button[data-i]');
+  if (!b || !MG) return;
+  MG.sel = +b.dataset.i;
+  renderMergeList(); renderMergeDetail();
+};
+$('mgDetail').addEventListener('click', mergeClick);
+$('mgDetail').addEventListener('input', e => {
+  if (!MG || e.target.id !== 'mgManual') return;
+  MG.plan.items[MG.sel].body.manual = e.target.value;
+  renderMergeList(); renderMergeFoot();
+});
+$('mgMine').onclick = () => settleAll('mine');
+$('mgTheirs').onclick = () => settleAll('theirs');
+$('mgCancel').onclick = () => { if (reviewDone) reviewDone(false); };
+$('mgApply').onclick = () => { if (reviewDone) reviewDone(true); };
+$('mergeDlg').onclose = () => { if (!$('mergeDlg').open && reviewDone) reviewDone(false); };   // closed with Escape
+
+let dragDepth = 0;
+const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+window.addEventListener('dragenter', e => { if (hasFiles(e)) { dragDepth++; document.body.classList.add('dragging'); } });
+window.addEventListener('dragleave', e => { if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
+window.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+window.addEventListener('drop', e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0; document.body.classList.remove('dragging');
+  if (!document.querySelector('dialog[open]')) takeFiles([...e.dataTransfer.files]);
+});
+window.addEventListener('resize', () => { if (meta.view === 'map') { placeMarkBar(); placePinPick(); } });
+window.addEventListener('beforeunload', saveNow);
+
+/* ---------- start ---------- */
+loadAll();
+applyTheme();
+index();
+for (const [id, ic] of [['zoomOut', 'minus'], ['zoomIn', 'plus'], ['zoomFit', 'fit'], ['tidy', 'tidy'], ['keysBtn', 'keys'], ['toastClose', 'x'], ['settings', 'gear'],
+  ['showOnMap', 'pin'], ['showInGraph', 'graph'], ['del', 'trash'], ['mapUndo', 'undo'], ['mapRedo', 'redo'], ['mapFit', 'fit']]) $(id).innerHTML = icon(ic);
+for (const b of document.querySelectorAll('#mapTools [data-tool]')) b.innerHTML = icon({ select: 'cursor', pin: 'pin', stamp: 'castle', pen: 'pen', erase: 'eraser' }[b.dataset.tool]);
+for (const b of document.querySelectorAll('#insp [data-act]')) { const ic = { branch: 'plus', link: 'link', move: 'move', unpin: 'tack', delete: 'trash' }[b.dataset.act]; if (ic) b.innerHTML = icon(ic); }
+$('gameBtn').insertAdjacentHTML('beforeend', icon('updown'));
+$('mapBtn').insertAdjacentHTML('beforeend', icon('updown'));
+renderGame();
+setView(meta.view, true);
+renderNote();
+saveNow();
+setTimeout(assetGC, 5000);
