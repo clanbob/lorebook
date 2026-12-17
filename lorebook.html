@@ -172,7 +172,35 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
 #swatches button.auto { width: auto; padding: 0 10px; background: var(--hover); color: var(--ink2); font-size: 12px; }
 #swatches button.auto[aria-pressed=true] { background: var(--raised); color: var(--ink); box-shadow: 0 0 0 1px var(--line2); }
 #editWrap { margin-top: 16px; }
-#body { height: auto; min-height: 46vh; padding: 14px; resize: vertical; font: 14px/22px var(--mono); display: block; }
+/* the note editor: a toolbar that stays in view, and the text as it will look */
+#editWrap { position: relative; }
+#fmtBar {
+  position: sticky; top: 0; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 2px;
+  padding: 6px 0; margin-bottom: 8px; background: var(--bg); border-bottom: 1px solid var(--line);
+}
+#fmtBar button.icon { width: 30px; height: 30px; border-radius: 6px; }
+#fmtBar button.icon[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+#fmtBar button.icon:disabled { opacity: .35; cursor: default; }
+#fmtBar .sep { width: 1px; height: 18px; margin: 0 5px; background: var(--line2); }
+#fStyle { width: auto; height: 30px; padding: 0 6px; font-size: 13px; background: none; border: 0; color: var(--ink2); cursor: pointer; }
+#fStyle:hover { background: var(--press); color: var(--ink); }
+#fColor { position: relative; }
+#fColor .tcline { position: absolute; left: 8px; right: 8px; bottom: 5px; height: 3px; border-radius: 2px; background: var(--tc, var(--ink2)); }
+#fColor .ic { margin-top: -3px; }
+#colorMenu {
+  position: absolute; top: calc(100% + 4px); z-index: 21; display: flex; gap: 6px; padding: 8px;
+  background: var(--raised); border: 1px solid var(--line2); border-radius: 10px;
+}
+#colorMenu[hidden] { display: none; }
+#colorMenu button { width: 22px; height: 22px; padding: 0; border-radius: 6px; background: var(--sw); }
+#colorMenu button:hover { box-shadow: 0 0 0 2px var(--raised), 0 0 0 3px var(--sw); }
+#colorMenu button.none { background: none; border: 1.5px solid var(--ink2); position: relative; }
+#colorMenu button.none::after { content: ''; position: absolute; left: 2px; right: 2px; top: 50%; height: 1.5px; background: var(--ink2); transform: rotate(-45deg); }
+#colorMenu button.none:hover { box-shadow: none; border-color: var(--ink); }
+#body { position: relative; min-height: 46vh; padding: 4px 0 24px; outline: none; caret-color: var(--accent); cursor: text; }
+#body.empty::before { content: attr(data-placeholder); position: absolute; top: 4px; left: 0; color: var(--muted); pointer-events: none; }
+#body a { cursor: text; }
+#body blockquote { color: inherit; }   /* the same color as the text, so taking a quote off leaves no color behind */
 
 .prose { font: 16px/1.7 var(--sans); overflow-wrap: anywhere; }
 #view { margin-top: 24px; }
@@ -190,6 +218,21 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
 .prose pre { background: var(--card); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
 .prose pre code { padding: 0; background: none; }
 .prose hr { border: 0; border-top: 1px solid var(--line2); margin: 28px 0; }
+.prose u { text-underline-offset: 3px; }
+.prose s { text-decoration-color: var(--ink2); }
+.prose li > ul, .prose li > ol, .prose ul > ul, .prose ul > ol, .prose ol > ul, .prose ol > ol { margin: 2px 0; }
+.prose li.task { list-style: none; position: relative; }
+.prose li.task::before {
+  content: ''; position: absolute; left: -24px; top: .3em; width: 15px; height: 15px; box-sizing: border-box;
+  border: 1.5px solid var(--muted); border-radius: 4px; cursor: pointer;
+}
+.prose li.task.done::before {
+  border-color: var(--accent); background: var(--accent) center / 11px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2308172f' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+.prose li.task.done { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line2); }
+.prose li.task.done > ul, .prose li.task.done > ol { color: var(--ink); text-decoration: none; }
+.prose.small li.task::before { top: .25em; }
 .prose.small { font-size: 14px; line-height: 22px; }
 .prose.small h2 { font-size: 17px; } .prose.small h3 { font-size: 15px; } .prose.small h4, .prose.small h5 { font-size: 14px; }
 .prose.small h2, .prose.small h3, .prose.small h4, .prose.small h5 { margin: 14px 0 4px; }
@@ -475,7 +518,9 @@ body.dragging #drop { display: grid; }
         <div class="field wide"><span>Color</span><div id="swatches"></div></div>
       </div>
       <div id="editWrap" hidden>
-        <textarea id="body" aria-label="Note text" spellcheck="true" placeholder="Write here. [[Note name]] links to another note."></textarea>
+        <div id="fmtBar" role="toolbar" aria-label="Formatting"></div>
+        <div id="colorMenu" role="menu" aria-label="Text color" hidden></div>
+        <div id="body" class="prose" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note text" spellcheck="true" data-placeholder="Write here. [[Note name]] links to another note."></div>
       </div>
       <div id="view" class="prose"></div>
       <div class="cards" id="insideList"></div>
@@ -674,7 +719,22 @@ const ICON = {
   tidy: '<path d="M3 12a9 9 0 0 1 9-9 9.750 9.750 0 0 1 6.740 2.740L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.750 9.750 0 0 1-6.740-2.740L3 16"/><path d="M8 16H3v5"/>',
   keys: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01"/><path d="M10 9h.01"/><path d="M14 9h.01"/><path d="M18 9h.01"/><path d="M7 15h10"/><path d="M6 12h.01"/><path d="M10 12h.01"/><path d="M14 12h.01"/><path d="M18 12h.01"/>',
   tack: '<path d="M12 17v5"/><path d="M9 10.760a2 2 0 0 1-1.110 1.790l-1.780.900A2 2 0 0 0 5 15.240V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.760a2 2 0 0 0-1.110-1.790l-1.780-.900A2 2 0 0 1 15 10.760V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
-  move: '<path d="M12 2v20"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/>'
+  move: '<path d="M12 2v20"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/>',
+  // the note editor's toolbar
+  bold: '<path d="M6 12h8a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h6a4 4 0 0 1 0 8"/>',
+  italic: '<path d="M19 4h-9"/><path d="M14 20H5"/><path d="M15 4 9 20"/>',
+  underline: '<path d="M6 4v6a6 6 0 0 0 12 0V4"/><path d="M4 20h16"/>',
+  strike: '<path d="M16 4H9a3 3 0 0 0-2.830 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><path d="M4 12h16"/>',
+  textColor: '<path d="m6 15 6-12 6 12"/><path d="M8.500 10h7"/>',
+  highlight: '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.600 4.600a2 2 0 0 1-2.800 0l-5.200-5.200a2 2 0 0 1 0-2.800L14 4"/>',
+  list: '<path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/>',
+  listNum: '<path d="M10 6h11"/><path d="M10 12h11"/><path d="M10 18h11"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.500-2-1"/>',
+  listCheck: '<path d="m3 7 2 2 4-4"/><path d="m3 17 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+  indent: '<path d="M21 6H11"/><path d="M21 12H11"/><path d="M21 18H11"/><path d="m3 8 4 4-4 4"/>',
+  outdent: '<path d="M21 6H11"/><path d="M21 12H11"/><path d="M21 18H11"/><path d="m7 8-4 4 4 4"/>',
+  quote: '<path d="M17 6H3"/><path d="M21 12H8"/><path d="M21 18H8"/><path d="M3 12v6"/>',
+  rule: '<path d="M3 12h18"/><path d="m8 8 4-4 4 4"/><path d="m16 16-4 4-4-4"/>',
+  clearFmt: '<path d="M4 7V4h16v3"/><path d="M5 20h6"/><path d="M13 4 8 20"/><path d="m15 15 5 5"/><path d="m20 15-5 5"/>'
 };
 const icon = (name, size) => `<svg class="ic" viewBox="0 0 24 24" width="${size || 16}" height="${size || 16}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
 
@@ -876,25 +936,111 @@ function outLinks(n) {
   return s;
 }
 
-/* ---------- markdown ---------- */
-function inline(s) {
-  s = esc(s);
-  const codes = [];
-  s = s.replace(/`([^`]+)`/g, (m, c) => { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
-  s = s.replace(/\[\[([^\[\]\n|]+)(?:\|([^\[\]\n]+))?\]\]/g, (m, t, label) => {
-    const raw = t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
-    return '<a class="wiki' + (findByTitle(raw) ? '' : ' missing') + '" data-wiki="' + t.trim() + '" tabindex="0" role="link">' + (label || t).trim() + '</a>';
-  });
-  s = s.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (m, text, url) =>
-    /^(https?:\/\/|mailto:)/i.test(url) ? '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + text + '</a>' : m);
-  s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
-  s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
-  return s.replace(/\u0000(\d+)\u0000/g, (m, i) => '<code>' + codes[+i] + '</code>');
+/* ---------- markup ----------
+   A note's text is kept as plain text with light markup, so it merges line by line and still reads well raw.
+   In a line:  **bold**  *italic*  ++underline++  ~~struck~~  ==highlight==  {red|colored}  `code`
+               [[Note]] or [[Note|shown text]] links a note, [shown text](https://…) a web page.
+   Lines:      # ## ### #### headings, - or 1. lists (indent to nest), - [ ] and - [x] checklists, > quotes, --- a rule, ``` code.
+   A backslash before punctuation keeps it as it is. md turns markup into HTML; toMarkup turns the editor's HTML back. */
+const TEXT_COLORS = PALETTE_NAMES.map(s => s.toLowerCase());
+const HIGHLIGHT = 'rgba(255, 200, 87, 0.3)';
+const PUNCT = /[!-\/:-@\[-`{-~]/;
+function inline(src) {
+  // the line as characters, with the ones a backslash kept plain marked as such
+  const ch = [], plain = [], at = [];
+  for (let i = 0; i < src.length; i++) {
+    at.push(i);
+    if (src[i] === '\\' && PUNCT.test(src[i + 1] || '')) { ch.push(src[++i]); plain.push(true); }
+    else { ch.push(src[i]); plain.push(false); }
+  }
+  const n = ch.length;
+  const is = (i, c) => i >= 0 && i < n && !plain[i] && ch[i] === c;
+  const blank = i => i < 0 || i >= n || /\s/.test(ch[i]);
+  const run = (i, c, to) => { let j = i; while (j < to && is(j, c)) j++; return j - i; };
+  const find = (c, from, to) => { for (let j = from; j < to; j++) if (is(j, c)) return j; return -1; };
+  const word = (a, b) => ch.slice(a, b).join('');
+  // A two-character mark (**, ==, ~~, ++) closes on a run of two or more, taking its last two; a lone * closes on a run that is not two.
+  const closeTwo = (c, from, to) => {
+    for (let j = from; j < to; j++) {
+      if (!is(j, c)) continue;
+      const k = run(j, c, to);
+      if (k >= 2 && j > from && !blank(j - 1)) return j + k - 2;
+      j += k - 1;
+    }
+    return -1;
+  };
+  const closeOne = (from, to) => {
+    for (let j = from; j < to; j++) {
+      if (!is(j, '*')) continue;
+      const k = run(j, '*', to);
+      if (k !== 2 && j > from && !blank(j - 1)) return j;
+      j += k - 1;
+    }
+    return -1;
+  };
+  const TAG = { '*': 'strong', '=': 'mark', '~': 's', '+': 'u' };
+  function parse(a, b) {
+    let out = '', i = a, t = a;
+    while (i < b) {
+      const c = plain[i] ? '' : ch[i];
+      let html = null, next = i;
+      if (c === '`') {
+        const j = find('`', i + 1, b);
+        if (j > i + 1) { html = '<code>' + esc(src.slice(at[i] + 1, at[j])) + '</code>'; next = j + 1; }
+      } else if (c === '[' && is(i + 1, '[')) {
+        let j = i + 2;
+        while (j < b && !is(j, '[') && !is(j, ']')) j++;
+        const inside = word(i + 2, j), bar = inside.indexOf('|');
+        const target = (bar < 0 ? inside : inside.slice(0, bar)).trim(), label = bar < 0 ? '' : inside.slice(bar + 1).trim();
+        if (is(j, ']') && is(j + 1, ']') && target) {
+          html = '<a class="wiki' + (findByTitle(target) ? '' : ' missing') + '" data-wiki="' + esc(target) + '" tabindex="0" role="link">' + esc(label || target) + '</a>';
+          next = j + 2;
+        }
+      } else if (c === '[') {
+        const j = find(']', i + 1, b), k = j > 0 && is(j + 1, '(') ? find(')', j + 2, b) : -1;
+        const url = k > 0 ? word(j + 2, k) : '';
+        if (k > 0 && /^(https?:\/\/|mailto:)\S+$/i.test(url)) {
+          html = '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + parse(i + 1, j) + '</a>'; next = k + 1;
+        }
+      } else if (c === '*') {
+        if (is(i + 1, '*') && !blank(i + 2)) {
+          const j = closeTwo('*', i + 2, b);
+          if (j > 0) { html = '<strong>' + parse(i + 2, j) + '</strong>'; next = j + 2; }
+        }
+        if (!html && !blank(i + 1)) {
+          const j = closeOne(i + 1, b);
+          if (j > 0) { html = '<em>' + parse(i + 1, j) + '</em>'; next = j + 1; }
+        }
+      } else if ((c === '=' || c === '~' || c === '+') && is(i + 1, c) && !blank(i + 2)) {
+        const j = closeTwo(c, i + 2, b);
+        if (j > 0) { html = `<${TAG[c]}>` + parse(i + 2, j) + `</${TAG[c]}>`; next = j + 2; }
+      } else if (c === '{') {
+        let j = i + 1;
+        while (j < b && !plain[j] && /[a-z]/.test(ch[j])) j++;
+        const color = TEXT_COLORS.indexOf(word(i + 1, j));
+        if (color >= 0 && is(j, '|')) {
+          let depth = 0, k = j + 1;
+          for (; k < b; k++) {
+            if (is(k, '{')) depth++;
+            else if (is(k, '}')) { if (!depth) break; depth--; }
+          }
+          if (k < b) { html = `<span style="color:${PALETTE[color]}">` + parse(j + 1, k) + '</span>'; next = k + 1; }
+        }
+      }
+      if (html === null) { i++; continue; }
+      out += esc(word(t, i)) + html;
+      i = t = next;
+    }
+    return out + esc(word(t, b));
+  }
+  return parse(0, n).replace(/<mark>/g, `<span style="background-color:${HIGHLIGHT}">`).replace(/<\/mark>/g, '</span>');
 }
-const RE_UL = /^\s*[-*+]\s+/, RE_OL = /^\s*\d+[.)]\s+/, RE_H = /^(#{1,4})\s+(.*)$/, RE_HR = /^(-{3,}|\*{3,})\s*$/, RE_Q = /^>\s?/, RE_F = /^```/;
-function md(src) {
+const RE_H = /^(#{1,4})\s+(.*)$/, RE_HR = /^(-{3,}|\*{3,})\s*$/, RE_Q = /^>\s?/, RE_F = /^```/;
+const RE_LI = /^(\s*)([-*+]|(\d{1,9})[.)])\s+(?:\[([ xX])\](?:\s+|$))?(.*)$/;
+/* Turns markup into HTML. base is where these lines start in the note, so a checklist box knows which line it is. */
+function md(src, base = 0) {
   const lines = String(src).replace(/\r\n?/g, '\n').split('\n'), out = [];
-  const blockStart = l => RE_F.test(l) || RE_H.test(l) || RE_HR.test(l) || RE_Q.test(l) || RE_UL.test(l) || RE_OL.test(l);
+  const blockStart = l => RE_F.test(l) || RE_H.test(l) || RE_HR.test(l) || RE_Q.test(l) || RE_LI.test(l);
   let i = 0;
   while (i < lines.length) {
     const l = lines[i];
@@ -912,21 +1058,200 @@ function md(src) {
     } else if (RE_HR.test(l)) {
       out.push('<hr>'); i++;
     } else if (RE_Q.test(l)) {
-      const buf = [];
+      const buf = [], from = i;
       while (i < lines.length && RE_Q.test(lines[i])) buf.push(lines[i++].replace(RE_Q, ''));
-      out.push('<blockquote>' + md(buf.join('\n')) + '</blockquote>');
-    } else if (RE_UL.test(l) || RE_OL.test(l)) {
-      const re = RE_UL.test(l) ? RE_UL : RE_OL, tag = re === RE_UL ? 'ul' : 'ol', items = [];
-      while (i < lines.length && re.test(lines[i])) items.push('<li>' + inline(lines[i++].replace(re, '')) + '</li>');
-      out.push('<' + tag + '>' + items.join('') + '</' + tag + '>');
+      out.push('<blockquote>' + md(buf.join('\n'), base + from) + '</blockquote>');
+    } else if (RE_LI.test(l)) {
+      const items = [];
+      for (; i < lines.length && (m = RE_LI.exec(lines[i])); i++)
+        items.push({ ind: m[1].replace(/\t/g, '    ').length, ol: !!m[3], num: +m[3] || 1, task: m[4], text: m[5], line: base + i });
+      out.push(listHtml(items));
     } else {
       const buf = [];
       while (i < lines.length && lines[i].trim() && !(buf.length && blockStart(lines[i]))) buf.push(inline(lines[i++]));
       out.push('<p>' + buf.join('<br>') + '</p>');
     }
   }
-  return out.join('\n');
+  return out.join('');
 }
+/* Lines of a list, nested by how far each is indented. */
+function listHtml(items) {
+  let i = 0;
+  const level = L => {
+    let out = '';
+    while (i < items.length && items[i].ind >= L) {
+      const tag = items[i].ol ? 'ol' : 'ul', start = items[i].num;
+      out += '<' + tag + (tag === 'ol' && start !== 1 ? ` start="${start}"` : '') + '>';
+      while (i < items.length && items[i].ind >= L && (items[i].ol ? 'ol' : 'ul') === tag) {
+        const it = items[i++];
+        let inner = inline(it.text);
+        if (i < items.length && items[i].ind > it.ind) inner += level(items[i].ind);
+        out += (it.task ? `<li class="task${it.task === ' ' ? '' : ' done'}" data-line="${it.line}">` : '<li>') + inner + '</li>';
+      }
+      out += '</' + tag + '>';
+    }
+    return out;
+  };
+  return level(0);
+}
+
+/* From the editor's HTML back to markup. Reads what the browser's editing makes (b, i, font, styled spans, lists nested
+   directly in lists) and what is pasted in from other pages, and keeps only what the markup can hold. */
+let colorProbe = null;
+function cssColor(c) {
+  if (!c) return '';
+  colorProbe = colorProbe || document.createElement('i');
+  colorProbe.style.color = '';
+  colorProbe.style.color = c;
+  return colorProbe.style.color;
+}
+let colorKeys = null;
+const colorName = c => {
+  colorKeys = colorKeys || PALETTE.map(cssColor);
+  const i = colorKeys.indexOf(cssColor(c));
+  return i < 0 ? '' : TEXT_COLORS[i];
+};
+const BLOCK = /^(P|DIV|H[1-6]|UL|OL|LI|BLOCKQUOTE|PRE|HR|TABLE|THEAD|TBODY|TR|SECTION|ARTICLE|HEADER|FOOTER|ASIDE|NAV|FIGURE|DL|DT|DD)$/;
+const SKIP = /^(SCRIPT|STYLE|TEMPLATE|IMG|SVG|VIDEO|AUDIO|IFRAME|OBJECT|BUTTON|INPUT|SELECT|TEXTAREA|META|LINK|TITLE)$/;
+const MARK_ORDER = ['c', 'b', 'i', 'u', 's', 'h'], MARK = { b: '**', i: '*', u: '++', s: '~~', h: '==' };
+function marksOf(el, m) {
+  const t = el.tagName, st = el.style, w = st.fontWeight, deco = (st.textDecorationLine || st.textDecoration || '');
+  const o = Object.assign({}, m);
+  if (t === 'B' || t === 'STRONG') o.b = true;
+  if (w) o.b = w === 'bold' || w === 'bolder' || +w >= 600;
+  if (t === 'I' || t === 'EM') o.i = true;
+  if (st.fontStyle) o.i = st.fontStyle === 'italic' || st.fontStyle === 'oblique';
+  if (t === 'U' || t === 'INS' || /underline/.test(deco)) o.u = true;
+  if (t === 'S' || t === 'STRIKE' || t === 'DEL' || /line-through/.test(deco)) o.s = true;
+  const bg = st.backgroundColor;
+  if (t === 'MARK') o.h = true;
+  else if (bg) o.h = cssColor(bg) === cssColor(HIGHLIGHT);
+  const fg = t === 'FONT' ? el.getAttribute('color') : st.color;
+  if (fg) o.c = colorName(fg);
+  return o;
+}
+/* An element's text as runs of text that share the same marks. Links and code are kept whole. */
+function runsOf(node, m, out, inItem) {
+  for (const k of node.childNodes) {
+    if (k.nodeType === 3) { out.push({ t: k.data.replace(/ /g, ' ').replace(/[\r\n]+/g, ' '), m }); continue; }
+    if (k.nodeType !== 1) continue;
+    const t = k.tagName;
+    if (SKIP.test(t)) continue;
+    if (t === 'BR') { out.push({ br: true }); continue; }
+    if (inItem && (t === 'UL' || t === 'OL')) continue;
+    if (t === 'CODE' && !/`/.test(k.textContent)) { out.push({ raw: '`' + k.textContent.replace(/\n/g, ' ') + '`', m }); continue; }
+    if (t === 'A' && k.dataset.wiki) {
+      const target = k.dataset.wiki.replace(/[\[\]|\n]/g, ' ').trim(), label = k.textContent.replace(/[\[\]|\n]/g, ' ').trim();
+      if (target) { out.push({ raw: '[[' + target + (label && label !== target ? '|' + label : '') + ']]', m }); continue; }
+    }
+    const href = t === 'A' ? k.getAttribute('href') || '' : '';
+    if (/^(https?:\/\/|mailto:)\S+$/i.test(href) && !/[()]/.test(href)) {
+      const label = oneLine(emit(runsOf(k, {}, [])));
+      out.push({ raw: '[' + (label.replace(/]/g, '\\]') || esc(href)) + '](' + href + ')', m });
+      continue;
+    }
+    if (BLOCK.test(t)) { out.push({ br: true }); runsOf(k, marksOf(k, m), out, inItem); out.push({ br: true }); continue; }
+    runsOf(k, marksOf(k, m), out, inItem);
+  }
+  return out;
+}
+const escText = (s, inColor) => s
+  .replace(/\\(?=[!-\/:-@\[-`{-~]|$)/g, '\\\\')
+  .replace(/[*`]/g, '\\$&')
+  .replace(/([=~+])(?=\1)/g, '\\$1')
+  .replace(/\{(?=([a-z]+)\|)/g, (m, w) => TEXT_COLORS.includes(w) ? '\\{' : m)
+  .replace(/\}/g, m => inColor ? '\\}' : m);
+/* Writes runs out with as few marks as it takes. A mark opens right before text and closes right after it, never
+   against a space, so it reads back the same. */
+function emit(runs) {
+  let out = '', ws = '';
+  const stack = [];
+  const close = keep => { while (stack.length > keep) { const k = stack.pop(); out += k[0] === 'c' ? '}' : MARK[k]; } };
+  for (const r of runs) {
+    if (r.br) { close(0); out += '\n'; ws = ''; continue; }
+    const pieces = r.raw != null ? [r.raw] : r.t.split(/(\s+)/);
+    for (const p of pieces) {
+      if (!p) continue;
+      if (r.raw == null && /^\s+$/.test(p)) { ws += p; continue; }
+      const want = MARK_ORDER.filter(k => r.m[k]).map(k => k === 'c' ? 'c' + r.m.c : k);
+      let keep = 0;
+      while (keep < stack.length && stack[keep] === want[keep]) keep++;
+      close(keep);
+      out += ws; ws = '';
+      for (const k of want.slice(stack.length)) { out += k[0] === 'c' ? '{' + k.slice(1) + '|' : MARK[k]; stack.push(k); }
+      out += r.raw != null ? p : escText(p, stack.some(k => k[0] === 'c'));
+    }
+  }
+  close(0);
+  return out + ws;
+}
+const oneLine = s => s.replace(/\s*\n\s*/g, ' ').trim();
+/* A line of a paragraph that would read as something else (a heading, a list, a quote) gets a backslash. */
+const guardLine = l => l
+  .replace(/^#{1,4}(?=\s)/, '\\$&')
+  .replace(/^(\s*)([-+](?=\s))/, '$1\\$2')
+  .replace(/^(\s*\d{1,9})([.)](?=\s))/, '$1\\$2')
+  .replace(/^>/, '\\>')
+  .replace(/^-{3,}\s*$/, '\\$&');
+function paraMd(nodes) {
+  const runs = [];
+  for (const k of nodes) runsOf({ childNodes: [k] }, {}, runs);
+  return emit(runs).split('\n').map(l => guardLine(l.replace(/\s+$/, ''))).join('\n').replace(/^\n+|\n+$/g, '').replace(/\n{3,}/g, '\n\n');
+}
+function preText(node) {
+  let s = '';
+  for (const k of node.childNodes) {
+    if (k.nodeType === 3) s += k.data;
+    else if (k.nodeType === 1 && k.tagName === 'BR') s += '\n';
+    else if (k.nodeType === 1) s += preText(k) + (BLOCK.test(k.tagName) ? '\n' : '');
+  }
+  return s;
+}
+function listMd(el, indent, out) {
+  const ol = el.tagName === 'OL';
+  let num = ol ? (parseInt(el.getAttribute('start'), 10) || 1) : 0, sub = indent + '  ';
+  for (const c of el.children) {
+    if (c.tagName === 'UL' || c.tagName === 'OL') { listMd(c, sub, out); continue; }
+    const marker = ol ? (num++) + '.' : '-', task = c.classList.contains('task') ? (c.classList.contains('done') ? '[x] ' : '[ ] ') : '';
+    let text = oneLine(emit(runsOf(c, {}, [], true)));
+    if (!task && /^\[[ xX]\](\s|$)/.test(text)) text = '\\' + text;
+    out.push((indent + marker + ' ' + task + text).replace(/\s+$/, ' '));
+    sub = indent + ' '.repeat(marker.length + 1);
+    for (const k of c.children) if (k.tagName === 'UL' || k.tagName === 'OL') listMd(k, sub, out);
+  }
+  return out;
+}
+function blocksMd(el) {
+  const out = [];
+  let loose = [];
+  const flush = () => { if (loose.length) { const p = paraMd(loose); if (p) out.push(p); loose = []; } };
+  for (const c of el.childNodes) {
+    if (c.nodeType !== 1 || !BLOCK.test(c.tagName)) {
+      // an inline wrapper around whole blocks, as pages often paste (a b around everything), is read for its blocks
+      if (c.nodeType === 1 && !SKIP.test(c.tagName) && [...c.querySelectorAll('*')].some(k => BLOCK.test(k.tagName))) { flush(); out.push(...blocksMd(c)); }
+      else loose.push(c);
+      continue;
+    }
+    flush();
+    const t = c.tagName;
+    if (/^H[1-6]$/.test(t)) {
+      const s = oneLine(emit(runsOf(c, {}, [])));
+      if (s) out.push('#'.repeat(Math.min(4, Math.max(1, +t[1] - 1))) + ' ' + s);
+    } else if (t === 'HR') out.push('---');
+    else if (t === 'PRE') {
+      const s = preText(c).replace(/\n+$/, '');
+      if (s.trim()) out.push('```\n' + s.replace(/^```/gm, ' ```') + '\n```');
+    } else if (t === 'BLOCKQUOTE') {
+      const s = blocksMd(c).join('\n\n');
+      if (s) out.push(s.split('\n').map(l => l ? '> ' + l : '>').join('\n'));
+    } else if (t === 'UL' || t === 'OL') out.push(listMd(c, '', []).join('\n'));
+    else if ([...c.children].some(k => BLOCK.test(k.tagName))) out.push(...blocksMd(c));
+    else { const p = paraMd([...c.childNodes]); if (p) out.push(p); }
+  }
+  flush();
+  return out.filter(Boolean);
+}
+const toMarkup = el => blocksMd(el).join('\n\n').replace(/^\n+|\s+$/g, '');
 
 /* ---------- changing notes ---------- */
 /* Every change to a note's content goes through here, so the last shared version is kept for merging. */
@@ -1202,7 +1527,7 @@ function setView(v, keep) {
 function fillEditor() {
   const n = state.notes[currentId];
   if (!n) return;
-  $('title').value = n.title; $('tags').value = n.tags.join(', '); $('body').value = n.body;
+  $('title').value = n.title; $('tags').value = n.tags.join(', '); setBody(n.body);
 }
 function openNote(id, startEditing) {
   const prev = currentId;
@@ -1229,9 +1554,10 @@ function treeOptions(first, skip, selected) {
   return o;
 }
 /* The first line or two of a note's text, without the markup. */
+const snipBox = document.createElement('div');
 function snippet(body) {
-  return body.replace(/\[\[([^\[\]\n|]+)(?:\|([^\[\]\n]*))?\]\]/g, (m, t, l) => l || t).replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, '$1')
-    .replace(/^\s*(#{1,4}|>|[-*+]|\d+[.)])\s+/gm, '').replace(/[*`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  snipBox.innerHTML = md(body.slice(0, 600)).replace(/<\/(p|h\d|li|blockquote|pre)>|<br>|<hr>/g, ' $&');
+  return snipBox.textContent.replace(/\s+/g, ' ').trim().slice(0, 160);
 }
 /* A note shown as a card: its name, a line of its text (or the names of what is inside), and how many notes it holds. */
 function cardHtml(id) {
@@ -1283,29 +1609,282 @@ function onEdit() {
   const n = state.notes[currentId];
   if (!n) return;
   edit(n, () => {
-    n.title = $('title').value; n.body = $('body').value;
+    n.title = $('title').value; n.body = bodyMarkup();
     n.tags = [...new Set($('tags').value.split(',').map(s => s.trim().slice(0, 60)).filter(Boolean))].slice(0, 50);
   });
   changed();
 }
 /* Clicks inside the notes view: cards, crumbs, [[links]], the dashed "New note" card. A link to a note that does not exist creates it. */
 function pageClick(e) {
+  if (e.target.closest('#body, #fmtBar, #colorMenu')) return;          // the editor handles its own clicks and keys
   if (e.type === 'keydown' && e.key !== 'Enter') return;
   if (e.type === 'click') {
-    const add = e.target.closest('[data-add]'), un = e.target.closest('[data-unlink]');
+    const add = e.target.closest('[data-add]'), un = e.target.closest('[data-unlink]'), box = e.target.closest('#view li.task');
     if (add) return addNote(add.dataset.add || null);
     if (un) return removeLink(currentId, un.dataset.unlink);
+    if (box && e.target === box && e.clientX < box.getBoundingClientRect().left) return toggleTask(+box.dataset.line);
   }
   const a = e.target.closest('a[data-id], a[data-wiki], a[data-home]');
   if (!a) return;
   e.preventDefault();
   if (a.dataset.home) return goHome();
   if (a.dataset.id) return openNote(a.dataset.id, false);
-  const hit = findByTitle(a.dataset.wiki);
+  followWiki(a.dataset.wiki);
+}
+/* A [[link]] opens its note, or makes it when there is none yet. */
+function followWiki(title) {
+  const hit = findByTitle(title);
   if (hit) return openNote(hit.id, false);
-  const made = createNote({ title: a.dataset.wiki.slice(0, 300), parent: T.parent[currentId] || null });
+  const made = createNote({ title: title.slice(0, 300), parent: T.parent[currentId] || null });
   changed();
   openNote(made.id, true);
+}
+
+/* ---------- the note editor ----------
+   A note's text is edited formatted, the way a word processor shows it, and kept as markup (md reads it, toMarkup
+   writes it). The browser's own editing commands do the work, so Ctrl+Z undoes formatting along with typing. */
+const KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+const FMT = [
+  ['undo', 'undo', 'Undo', 'Z'], ['redo', 'redo', 'Redo', 'Y'], '|', 'style', '|',
+  ['bold', 'bold', 'Bold', 'B'], ['italic', 'italic', 'Italic', 'I'], ['underline', 'underline', 'Underline', 'U'],
+  ['strike', 'strike', 'Strikethrough', 'Shift+X'], 'color', ['hl', 'highlight', 'Highlight', 'Shift+H'], '|',
+  ['link', 'link', 'Link', 'K'], '|',
+  ['ul', 'list', 'Bulleted list', 'Shift+8'], ['ol', 'listNum', 'Numbered list', 'Shift+7'], ['task', 'listCheck', 'Checklist', 'Shift+9'],
+  ['outdent', 'outdent', 'Less indent', '-Shift+Tab'], ['indent', 'indent', 'More indent', '-Tab'], '|',
+  ['quote', 'quote', 'Quote'], ['rule', 'rule', 'Divider'], ['clear', 'clearFmt', 'Clear formatting', '\\']
+];
+const STYLES = [['p', 'Normal text', '0'], ['h2', 'Heading 1', '1'], ['h3', 'Heading 2', '2'], ['h4', 'Heading 3', '3']];
+function buildToolbar() {
+  const keyName = k => k[0] === '-' ? k.slice(1) : KEY + k;
+  $('fmtBar').innerHTML = FMT.map(f => {
+    if (f === '|') return '<span class="sep"></span>';
+    if (f === 'style') return '<select id="fStyle" aria-label="Text style" title="Text style">' +
+      STYLES.map(([v, name, k]) => `<option value="${v}">${name}</option>`).join('') + '</select>';
+    if (f === 'color') return `<button class="icon" id="fColor" data-f="color" aria-haspopup="menu" aria-expanded="false" aria-label="Text color" title="Text color">${icon('textColor')}<span class="tcline"></span></button>`;
+    const [cmd, ic, name, k] = f, tip = name + (k ? ` (${keyName(k)})` : '');
+    const press = ['bold', 'italic', 'underline', 'strike', 'hl', 'ul', 'ol', 'task', 'quote'].includes(cmd);
+    return `<button class="icon" data-f="${cmd}"${press ? ' aria-pressed="false"' : ''} aria-label="${name}" title="${tip}">${icon(ic)}</button>`;
+  }).join('');
+  $('colorMenu').innerHTML = `<button data-color="" title="Default color" aria-label="Default color" class="none"></button>` +
+    PALETTE.map((c, i) => `<button data-color="${i}" title="${PALETTE_NAMES[i]}" aria-label="${PALETTE_NAMES[i]}" style="--sw:${c}"></button>`).join('');
+  $('fmtBar').append($('colorMenu'));   // inside the toolbar, so it stays with it while the page scrolls
+}
+
+/* putting text in and reading it back */
+function setBody(text) {
+  const b = $('body');
+  b.innerHTML = md(text) || '<p><br></p>';
+  edEmpty();
+}
+const bodyMarkup = () => toMarkup($('body'));
+function edEmpty() { const b = $('body'); b.classList.toggle('empty', !b.textContent.trim() && !b.querySelector('li, hr')); }
+
+/* where the caret is */
+let edRange = null;
+function edNode() {
+  const s = getSelection();
+  if (!s.rangeCount || !$('body').contains(s.anchorNode)) return null;
+  const n = s.anchorNode;
+  return n.nodeType === 1 ? n : n.parentElement;
+}
+function inEd(sel) { const n = edNode(), hit = n && n.closest(sel); return hit && $('body').contains(hit) ? hit : null; }
+function edFocus() {
+  const b = $('body');
+  if (document.activeElement === b) return;
+  b.focus();
+  if (edRange) { const s = getSelection(); s.removeAllRanges(); s.addRange(edRange); }
+}
+/* The list items the selection touches. An item counts when the selection reaches its own line, not only a list inside it. */
+function selectedItems() {
+  const s = getSelection();
+  if (!s.rangeCount) return [];
+  const r = s.getRangeAt(0);
+  return [...$('body').querySelectorAll('li')].filter(li => r.intersectsNode(li) &&
+    ![...li.children].some(k => /^(UL|OL)$/.test(k.tagName) && k.contains(r.startContainer) && k.contains(r.endContainer)));
+}
+function exec(cmd, val) { edFocus(); document.execCommand(cmd, false, val); }
+/* Puts the selection back where it was before a dialog took the focus. */
+function restoreRange(r) { const b = $('body'); b.focus(); const s = getSelection(); s.removeAllRanges(); s.addRange(r); edRange = r; }
+function withCss(cmd, val) { edFocus(); document.execCommand('styleWithCSS', false, true); document.execCommand(cmd, false, val); document.execCommand('styleWithCSS', false, false); }
+/* A change made to the page directly rather than through a command still has to reach the note. */
+function edChanged() { edEmpty(); onEdit(); edState(); }
+
+/* the commands */
+function setStyle(tag) {
+  const li = inEd('li');
+  if (li && tag === 'p') return;
+  if (li) exec(li.parentElement.tagName === 'OL' ? 'insertOrderedList' : 'insertUnorderedList');
+  exec('formatBlock', tag);
+}
+function setList(kind) {
+  const li = inEd('li'), list = li && li.parentElement, items = selectedItems();
+  if (kind === 'task') {
+    if (li && list.tagName === 'UL' && items.length && items.every(x => x.classList.contains('task'))) return exec('insertUnorderedList');
+    if (!li || list.tagName !== 'UL') exec('insertUnorderedList');
+    for (const x of selectedItems()) x.classList.add('task');
+    return edChanged();
+  }
+  if (kind === 'ul' && li && list.tagName === 'UL' && items.some(x => x.classList.contains('task'))) {
+    for (const x of items) x.classList.remove('task', 'done');
+    return edChanged();
+  }
+  exec(kind === 'ol' ? 'insertOrderedList' : 'insertUnorderedList');
+}
+/* A quote goes on and comes off one paragraph at a time. */
+function setQuote() { exec(inEd('blockquote') ? 'outdent' : 'formatBlock', 'blockquote'); }
+const isHighlighted = () => cssColor(document.queryCommandValue('backColor')) === cssColor(HIGHLIGHT);
+function clearFormat() {
+  exec('removeFormat');
+  if (inEd('h2, h3, h4, h5, h6')) exec('formatBlock', 'p');
+}
+async function edLink() {
+  const s = getSelection();
+  if (!s.rangeCount || !$('body').contains(s.anchorNode)) $('body').focus();
+  const a = inEd('a');
+  if (a) { const r = document.createRange(); r.selectNode(a); s.removeAllRanges(); s.addRange(r); }
+  const keep = s.rangeCount ? s.getRangeAt(0).cloneRange() : null;
+  if (!keep) return;
+  const shown = keep.toString();
+  const v = await ask({ title: a ? 'Change link' : 'Link', input: a ? a.dataset.wiki || a.getAttribute('href') || '' : '',
+    placeholder: 'Note name or web address', ok: a ? 'Save' : 'Link', alt: a ? 'Remove link' : undefined });
+  restoreRange(keep);
+  if (v === null) return;
+  if (v === 'alt' || !v) { if (a) exec('unlink'); return; }
+  const note = findByTitle(v);
+  const web = note ? null : /^(https?:\/\/|mailto:)\S+$/i.test(v) ? v : /^(www\.|[\w-]+(\.[\w-]+)+(\/\S*)?$)/i.test(v) && !/\s/.test(v) ? 'https://' + v : null;
+  const target = note ? note.title : v.replace(/[\[\]|\n]/g, ' ').trim();
+  if (shown && !a) {
+    // linking selected text keeps its formatting: the browser makes the link, then a note link is made of it
+    exec('createLink', web || '#lorebook-note');
+    if (!web) for (const x of $('body').querySelectorAll('a[href="#lorebook-note"]')) { x.removeAttribute('href'); x.className = 'wiki'; x.dataset.wiki = target; }
+    return edChanged();
+  }
+  const label = shown || (web ? v : target);
+  exec('insertHTML', web ? `<a href="${esc(web)}">${esc(label)}</a>` : `<a class="wiki" data-wiki="${esc(target)}">${esc(label)}</a>`);
+}
+function fmt(cmd) {
+  closeColorMenu();
+  switch (cmd) {
+    case 'undo': case 'redo': case 'bold': case 'italic': case 'underline': case 'indent': case 'outdent': return exec(cmd);
+    case 'strike': return exec('strikeThrough');
+    case 'hl': return withCss('hiliteColor', isHighlighted() ? 'transparent' : HIGHLIGHT);
+    case 'link': return edLink();
+    case 'ul': case 'ol': case 'task': return setList(cmd);
+    case 'quote': return setQuote();
+    case 'rule': return exec('insertHorizontalRule');
+    case 'clear': return clearFormat();
+    case 'color': return toggleColorMenu();
+  }
+}
+function toggleColorMenu() {
+  const m = $('colorMenu'), open = m.hidden;
+  closeColorMenu();
+  if (!open) return;
+  const b = $('fColor');
+  m.style.left = b.offsetLeft + 'px';
+  m.hidden = false; b.setAttribute('aria-expanded', 'true');
+}
+function closeColorMenu() { $('colorMenu').hidden = true; if ($('fColor')) $('fColor').setAttribute('aria-expanded', 'false'); }
+function setColor(i) {
+  closeColorMenu();
+  withCss('foreColor', i === '' ? getComputedStyle($('body')).color : PALETTE[+i]);
+}
+
+/* The toolbar shows what the caret sits in. */
+function edState() {
+  if (!editing || !edNode()) return;
+  const press = (f, on) => { const b = $('fmtBar').querySelector(`[data-f="${f}"]`); if (b) b.setAttribute('aria-pressed', !!on); };
+  press('bold', document.queryCommandState('bold'));
+  press('italic', document.queryCommandState('italic'));
+  press('underline', document.queryCommandState('underline'));
+  press('strike', document.queryCommandState('strikeThrough'));
+  press('hl', isHighlighted());
+  const li = inEd('li'), task = li && li.classList.contains('task');
+  press('ul', li && li.parentElement.tagName === 'UL' && !task);
+  press('ol', li && li.parentElement.tagName === 'OL');
+  press('task', task);
+  press('quote', inEd('blockquote'));
+  for (const f of ['indent', 'outdent']) $('fmtBar').querySelector(`[data-f="${f}"]`).disabled = !li;
+  const h = inEd('h1, h2, h3, h4, h5, h6');
+  $('fStyle').value = !h ? 'p' : h.tagName === 'H1' ? 'h2' : h.tagName > 'H4' ? 'h4' : h.tagName.toLowerCase();
+  const c = colorName(document.queryCommandValue('foreColor'));
+  $('fColor').style.setProperty('--tc', c ? PALETTE[TEXT_COLORS.indexOf(c)] : 'var(--ink2)');
+}
+
+/* typing */
+function edKey(e) {
+  const code = e.code, mod = e.ctrlKey || e.metaKey;
+  if (e.key === 'Tab' && !mod && !e.altKey && inEd('li')) { e.preventDefault(); return fmt(e.shiftKey ? 'outdent' : 'indent'); }
+  if (!mod || e.getModifierState('AltGraph')) return;
+  let cmd = null;
+  if (e.shiftKey && !e.altKey) cmd = { Digit7: 'ol', Digit8: 'ul', Digit9: 'task', KeyX: 'strike', KeyH: 'hl' }[code];
+  else if (e.altKey && !e.shiftKey) {
+    const st = STYLES.find(s => code === 'Digit' + s[2]);
+    if (st) { e.preventDefault(); return setStyle(st[0]); }
+  } else if (!e.altKey) cmd = { KeyB: 'bold', KeyI: 'italic', KeyU: 'underline', KeyK: 'link', Backslash: 'clear' }[code];
+  if (cmd) { e.preventDefault(); fmt(cmd); }
+}
+/* Markup typed at the start of a line turns into what it means: "- " a list, "1. " a numbered one, "# " a heading. */
+const AUTO = [[/^[-*]\s$/, 'ul'], [/^1[.)]\s$/, 'ol'], [/^\[\s?\]\s$/, 'task'], [/^#\s$/, 'h2'], [/^##\s$/, 'h3'], [/^###\s$/, 'h4'], [/^>\s$/, 'quote']];
+function autoFormat() {
+  const s = getSelection();
+  if (!s.isCollapsed) return;
+  const blk = inEd('p, li, div');
+  if (!blk || blk === $('body')) return;
+  const r = document.createRange();
+  r.setStart(blk, 0); r.setEnd(s.anchorNode, s.anchorOffset);
+  const before = r.toString().replace(/ /g, ' ');
+  const hit = AUTO.find(([re]) => re.test(before));
+  if (!hit || (blk.tagName === 'LI' && hit[1] !== 'task')) return;
+  s.removeAllRanges(); s.addRange(r);
+  document.execCommand('delete');
+  const what = hit[1];
+  if (what === 'quote') setQuote();
+  else if (what[0] === 'h') setStyle(what);
+  else if (what === 'task' && blk.tagName === 'LI') { blk.classList.add('task'); edChanged(); }
+  else setList(what);
+}
+function edInput(e) {
+  if (e.inputType === 'insertText' && e.data === ' ') autoFormat();
+  if (e.inputType === 'insertParagraph') {
+    // a new item in a checklist is a box to tick, not one already ticked
+    const li = inEd('li');
+    if (li) { const prev = li.previousElementSibling; if (prev && prev.classList.contains('task')) li.classList.add('task'); li.classList.remove('done'); }
+  }
+  edEmpty(); onEdit();
+}
+/* Pasted pages keep the formatting the markup can hold and nothing else. */
+function edPaste(e) {
+  const d = e.clipboardData;
+  if (!d) return;
+  const html = d.getData('text/html'), text = d.getData('text/plain');
+  if (!html && !text) return;
+  e.preventDefault();
+  if (!html) return exec('insertText', text);
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const m = toMarkup(doc.body);
+  if (m) exec('insertHTML', md(m).replace(/ data-line="\d+"/g, ''));
+}
+/* A click on a checklist box ticks it; Ctrl+click on a link follows it. */
+function edClick(e) {
+  const li = e.target.closest('li.task');
+  if (li && e.target === li && e.clientX < li.getBoundingClientRect().left) { li.classList.toggle('done'); return edChanged(); }
+  const a = e.target.closest('a');
+  if (!a || !(e.ctrlKey || e.metaKey)) return;
+  e.preventDefault();
+  if (a.dataset.wiki) followWiki(a.dataset.wiki);
+  else if (/^(https?:\/\/|mailto:)/i.test(a.getAttribute('href') || '')) window.open(a.getAttribute('href'), '_blank', 'noopener');
+}
+/* In the finished note, a click on a checklist box ticks that line of the text. */
+function toggleTask(line) {
+  const n = state.notes[currentId];
+  if (!n) return;
+  const lines = n.body.split('\n');
+  const l = lines[line] || '', t = l.replace(/^((?:>\s?)*\s*(?:[-*+]|\d{1,9}[.)])\s+\[)([ xX])\]/, (m, a, x) => a + (x === ' ' ? 'x' : ' ') + ']');
+  if (t === l) return;
+  lines[line] = t;
+  edit(n, () => { n.body = lines.join('\n'); });
+  changed(); renderNote();
 }
 
 /* ---------- export ---------- */
@@ -3260,7 +3839,7 @@ document.addEventListener('click', e => {
   if (!e.target.closest('.gamebox, #keysBtn, #graphKeys')) closeMenus();
   if (W.pick && !e.target.closest('#pinPick, #markBar, #world')) closePinPick();
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenus(); closePinPick(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenus(); closePinPick(); closeColorMenu(); } });
 $('search').oninput = e => { query = e.target.value; renderSide(); if (meta.view === 'graph') markGraph(); };
 $('newNote').onclick = () => addNote(newNoteTarget());
 $('homeTitle').oninput = e => setGameTitle(e.target.value);
@@ -3312,14 +3891,32 @@ tree.addEventListener('drop', e => {
 tree.addEventListener('dragend', () => { dragId = null; clearDrop(); });
 
 /* the notes view */
-for (const id of ['title', 'tags', 'body']) $(id).oninput = onEdit;
+for (const id of ['title', 'tags']) $(id).oninput = onEdit;
+
+/* the note editor */
+buildToolbar();
+document.execCommand('defaultParagraphSeparator', false, 'p');
+$('body').addEventListener('input', edInput);
+$('body').addEventListener('keydown', edKey);
+$('body').addEventListener('paste', edPaste);
+$('body').addEventListener('click', edClick);
+document.addEventListener('selectionchange', () => {
+  const s = getSelection();
+  if (s.rangeCount && $('body').contains(s.anchorNode)) { edRange = s.getRangeAt(0).cloneRange(); edState(); }
+});
+$('fmtBar').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });   // keep the caret in the text
+$('fmtBar').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b && !b.disabled) fmt(b.dataset.f); });
+$('fmtBar').addEventListener('change', e => { if (e.target.id === 'fStyle') setStyle(e.target.value); });
+$('colorMenu').addEventListener('mousedown', e => e.preventDefault());
+$('colorMenu').addEventListener('click', e => { const b = e.target.closest('button[data-color]'); if (b) setColor(b.dataset.color); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#colorMenu, #fColor')) closeColorMenu(); });
 let titleBefore = '';
 $('title').addEventListener('focus', () => { titleBefore = $('title').value; });
 $('title').addEventListener('keydown', e => { if (e.key === 'Enter' && editing) { e.preventDefault(); $('body').focus(); } });
 $('title').addEventListener('change', () => {
   const n = state.notes[currentId];
   if (!n) return;
-  if (renameLinks(titleBefore, n.title)) { $('body').value = n.body; changed(); renderNote(); }
+  if (renameLinks(titleBefore, n.title)) { setBody(n.body); changed(); renderNote(); }
   titleBefore = n.title;
 });
 $('parent').onchange = e => moveNote(currentId, e.target.value || null);
@@ -3442,7 +4039,7 @@ $('pinInput').oninput = () => { if (W.pick) { W.pick.i = 0; renderPinList(); } }
 $('pinInput').onkeydown = pinKey;
 $('pinList').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) choosePin(+b.dataset.i); };
 document.addEventListener('paste', e => {          // a copied picture pasted while the map is showing
-  if (meta.view !== 'map' || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+  if (meta.view !== 'map' || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) return;
   const f = [...(e.clipboardData ? e.clipboardData.files : [])].find(isPicture);
   if (f) { e.preventDefault(); imageToMap(f, null); }
 });

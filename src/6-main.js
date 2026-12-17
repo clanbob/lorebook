@@ -17,7 +17,7 @@ document.addEventListener('click', e => {
   if (!e.target.closest('.gamebox, #keysBtn, #graphKeys')) closeMenus();
   if (W.pick && !e.target.closest('#pinPick, #markBar, #world')) closePinPick();
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenus(); closePinPick(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenus(); closePinPick(); closeColorMenu(); } });
 $('search').oninput = e => { query = e.target.value; renderSide(); if (meta.view === 'graph') markGraph(); };
 $('newNote').onclick = () => addNote(newNoteTarget());
 $('homeTitle').oninput = e => setGameTitle(e.target.value);
@@ -69,14 +69,32 @@ tree.addEventListener('drop', e => {
 tree.addEventListener('dragend', () => { dragId = null; clearDrop(); });
 
 /* the notes view */
-for (const id of ['title', 'tags', 'body']) $(id).oninput = onEdit;
+for (const id of ['title', 'tags']) $(id).oninput = onEdit;
+
+/* the note editor */
+buildToolbar();
+document.execCommand('defaultParagraphSeparator', false, 'p');
+$('body').addEventListener('input', edInput);
+$('body').addEventListener('keydown', edKey);
+$('body').addEventListener('paste', edPaste);
+$('body').addEventListener('click', edClick);
+document.addEventListener('selectionchange', () => {
+  const s = getSelection();
+  if (s.rangeCount && $('body').contains(s.anchorNode)) { edRange = s.getRangeAt(0).cloneRange(); edState(); }
+});
+$('fmtBar').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });   // keep the caret in the text
+$('fmtBar').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b && !b.disabled) fmt(b.dataset.f); });
+$('fmtBar').addEventListener('change', e => { if (e.target.id === 'fStyle') setStyle(e.target.value); });
+$('colorMenu').addEventListener('mousedown', e => e.preventDefault());
+$('colorMenu').addEventListener('click', e => { const b = e.target.closest('button[data-color]'); if (b) setColor(b.dataset.color); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#colorMenu, #fColor')) closeColorMenu(); });
 let titleBefore = '';
 $('title').addEventListener('focus', () => { titleBefore = $('title').value; });
 $('title').addEventListener('keydown', e => { if (e.key === 'Enter' && editing) { e.preventDefault(); $('body').focus(); } });
 $('title').addEventListener('change', () => {
   const n = state.notes[currentId];
   if (!n) return;
-  if (renameLinks(titleBefore, n.title)) { $('body').value = n.body; changed(); renderNote(); }
+  if (renameLinks(titleBefore, n.title)) { setBody(n.body); changed(); renderNote(); }
   titleBefore = n.title;
 });
 $('parent').onchange = e => moveNote(currentId, e.target.value || null);
@@ -199,7 +217,7 @@ $('pinInput').oninput = () => { if (W.pick) { W.pick.i = 0; renderPinList(); } }
 $('pinInput').onkeydown = pinKey;
 $('pinList').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) choosePin(+b.dataset.i); };
 document.addEventListener('paste', e => {          // a copied picture pasted while the map is showing
-  if (meta.view !== 'map' || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+  if (meta.view !== 'map' || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) return;
   const f = [...(e.clipboardData ? e.clipboardData.files : [])].find(isPicture);
   if (f) { e.preventDefault(); imageToMap(f, null); }
 });

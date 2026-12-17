@@ -164,7 +164,7 @@ function setView(v, keep) {
 function fillEditor() {
   const n = state.notes[currentId];
   if (!n) return;
-  $('title').value = n.title; $('tags').value = n.tags.join(', '); $('body').value = n.body;
+  $('title').value = n.title; $('tags').value = n.tags.join(', '); setBody(n.body);
 }
 function openNote(id, startEditing) {
   const prev = currentId;
@@ -191,9 +191,10 @@ function treeOptions(first, skip, selected) {
   return o;
 }
 /* The first line or two of a note's text, without the markup. */
+const snipBox = document.createElement('div');
 function snippet(body) {
-  return body.replace(/\[\[([^\[\]\n|]+)(?:\|([^\[\]\n]*))?\]\]/g, (m, t, l) => l || t).replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, '$1')
-    .replace(/^\s*(#{1,4}|>|[-*+]|\d+[.)])\s+/gm, '').replace(/[*`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  snipBox.innerHTML = md(body.slice(0, 600)).replace(/<\/(p|h\d|li|blockquote|pre)>|<br>|<hr>/g, ' $&');
+  return snipBox.textContent.replace(/\s+/g, ' ').trim().slice(0, 160);
 }
 /* A note shown as a card: its name, a line of its text (or the names of what is inside), and how many notes it holds. */
 function cardHtml(id) {
@@ -245,29 +246,282 @@ function onEdit() {
   const n = state.notes[currentId];
   if (!n) return;
   edit(n, () => {
-    n.title = $('title').value; n.body = $('body').value;
+    n.title = $('title').value; n.body = bodyMarkup();
     n.tags = [...new Set($('tags').value.split(',').map(s => s.trim().slice(0, 60)).filter(Boolean))].slice(0, 50);
   });
   changed();
 }
 /* Clicks inside the notes view: cards, crumbs, [[links]], the dashed "New note" card. A link to a note that does not exist creates it. */
 function pageClick(e) {
+  if (e.target.closest('#body, #fmtBar, #colorMenu')) return;          // the editor handles its own clicks and keys
   if (e.type === 'keydown' && e.key !== 'Enter') return;
   if (e.type === 'click') {
-    const add = e.target.closest('[data-add]'), un = e.target.closest('[data-unlink]');
+    const add = e.target.closest('[data-add]'), un = e.target.closest('[data-unlink]'), box = e.target.closest('#view li.task');
     if (add) return addNote(add.dataset.add || null);
     if (un) return removeLink(currentId, un.dataset.unlink);
+    if (box && e.target === box && e.clientX < box.getBoundingClientRect().left) return toggleTask(+box.dataset.line);
   }
   const a = e.target.closest('a[data-id], a[data-wiki], a[data-home]');
   if (!a) return;
   e.preventDefault();
   if (a.dataset.home) return goHome();
   if (a.dataset.id) return openNote(a.dataset.id, false);
-  const hit = findByTitle(a.dataset.wiki);
+  followWiki(a.dataset.wiki);
+}
+/* A [[link]] opens its note, or makes it when there is none yet. */
+function followWiki(title) {
+  const hit = findByTitle(title);
   if (hit) return openNote(hit.id, false);
-  const made = createNote({ title: a.dataset.wiki.slice(0, 300), parent: T.parent[currentId] || null });
+  const made = createNote({ title: title.slice(0, 300), parent: T.parent[currentId] || null });
   changed();
   openNote(made.id, true);
+}
+
+/* ---------- the note editor ----------
+   A note's text is edited formatted, the way a word processor shows it, and kept as markup (md reads it, toMarkup
+   writes it). The browser's own editing commands do the work, so Ctrl+Z undoes formatting along with typing. */
+const KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+const FMT = [
+  ['undo', 'undo', 'Undo', 'Z'], ['redo', 'redo', 'Redo', 'Y'], '|', 'style', '|',
+  ['bold', 'bold', 'Bold', 'B'], ['italic', 'italic', 'Italic', 'I'], ['underline', 'underline', 'Underline', 'U'],
+  ['strike', 'strike', 'Strikethrough', 'Shift+X'], 'color', ['hl', 'highlight', 'Highlight', 'Shift+H'], '|',
+  ['link', 'link', 'Link', 'K'], '|',
+  ['ul', 'list', 'Bulleted list', 'Shift+8'], ['ol', 'listNum', 'Numbered list', 'Shift+7'], ['task', 'listCheck', 'Checklist', 'Shift+9'],
+  ['outdent', 'outdent', 'Less indent', '-Shift+Tab'], ['indent', 'indent', 'More indent', '-Tab'], '|',
+  ['quote', 'quote', 'Quote'], ['rule', 'rule', 'Divider'], ['clear', 'clearFmt', 'Clear formatting', '\\']
+];
+const STYLES = [['p', 'Normal text', '0'], ['h2', 'Heading 1', '1'], ['h3', 'Heading 2', '2'], ['h4', 'Heading 3', '3']];
+function buildToolbar() {
+  const keyName = k => k[0] === '-' ? k.slice(1) : KEY + k;
+  $('fmtBar').innerHTML = FMT.map(f => {
+    if (f === '|') return '<span class="sep"></span>';
+    if (f === 'style') return '<select id="fStyle" aria-label="Text style" title="Text style">' +
+      STYLES.map(([v, name, k]) => `<option value="${v}">${name}</option>`).join('') + '</select>';
+    if (f === 'color') return `<button class="icon" id="fColor" data-f="color" aria-haspopup="menu" aria-expanded="false" aria-label="Text color" title="Text color">${icon('textColor')}<span class="tcline"></span></button>`;
+    const [cmd, ic, name, k] = f, tip = name + (k ? ` (${keyName(k)})` : '');
+    const press = ['bold', 'italic', 'underline', 'strike', 'hl', 'ul', 'ol', 'task', 'quote'].includes(cmd);
+    return `<button class="icon" data-f="${cmd}"${press ? ' aria-pressed="false"' : ''} aria-label="${name}" title="${tip}">${icon(ic)}</button>`;
+  }).join('');
+  $('colorMenu').innerHTML = `<button data-color="" title="Default color" aria-label="Default color" class="none"></button>` +
+    PALETTE.map((c, i) => `<button data-color="${i}" title="${PALETTE_NAMES[i]}" aria-label="${PALETTE_NAMES[i]}" style="--sw:${c}"></button>`).join('');
+  $('fmtBar').append($('colorMenu'));   // inside the toolbar, so it stays with it while the page scrolls
+}
+
+/* putting text in and reading it back */
+function setBody(text) {
+  const b = $('body');
+  b.innerHTML = md(text) || '<p><br></p>';
+  edEmpty();
+}
+const bodyMarkup = () => toMarkup($('body'));
+function edEmpty() { const b = $('body'); b.classList.toggle('empty', !b.textContent.trim() && !b.querySelector('li, hr')); }
+
+/* where the caret is */
+let edRange = null;
+function edNode() {
+  const s = getSelection();
+  if (!s.rangeCount || !$('body').contains(s.anchorNode)) return null;
+  const n = s.anchorNode;
+  return n.nodeType === 1 ? n : n.parentElement;
+}
+function inEd(sel) { const n = edNode(), hit = n && n.closest(sel); return hit && $('body').contains(hit) ? hit : null; }
+function edFocus() {
+  const b = $('body');
+  if (document.activeElement === b) return;
+  b.focus();
+  if (edRange) { const s = getSelection(); s.removeAllRanges(); s.addRange(edRange); }
+}
+/* The list items the selection touches. An item counts when the selection reaches its own line, not only a list inside it. */
+function selectedItems() {
+  const s = getSelection();
+  if (!s.rangeCount) return [];
+  const r = s.getRangeAt(0);
+  return [...$('body').querySelectorAll('li')].filter(li => r.intersectsNode(li) &&
+    ![...li.children].some(k => /^(UL|OL)$/.test(k.tagName) && k.contains(r.startContainer) && k.contains(r.endContainer)));
+}
+function exec(cmd, val) { edFocus(); document.execCommand(cmd, false, val); }
+/* Puts the selection back where it was before a dialog took the focus. */
+function restoreRange(r) { const b = $('body'); b.focus(); const s = getSelection(); s.removeAllRanges(); s.addRange(r); edRange = r; }
+function withCss(cmd, val) { edFocus(); document.execCommand('styleWithCSS', false, true); document.execCommand(cmd, false, val); document.execCommand('styleWithCSS', false, false); }
+/* A change made to the page directly rather than through a command still has to reach the note. */
+function edChanged() { edEmpty(); onEdit(); edState(); }
+
+/* the commands */
+function setStyle(tag) {
+  const li = inEd('li');
+  if (li && tag === 'p') return;
+  if (li) exec(li.parentElement.tagName === 'OL' ? 'insertOrderedList' : 'insertUnorderedList');
+  exec('formatBlock', tag);
+}
+function setList(kind) {
+  const li = inEd('li'), list = li && li.parentElement, items = selectedItems();
+  if (kind === 'task') {
+    if (li && list.tagName === 'UL' && items.length && items.every(x => x.classList.contains('task'))) return exec('insertUnorderedList');
+    if (!li || list.tagName !== 'UL') exec('insertUnorderedList');
+    for (const x of selectedItems()) x.classList.add('task');
+    return edChanged();
+  }
+  if (kind === 'ul' && li && list.tagName === 'UL' && items.some(x => x.classList.contains('task'))) {
+    for (const x of items) x.classList.remove('task', 'done');
+    return edChanged();
+  }
+  exec(kind === 'ol' ? 'insertOrderedList' : 'insertUnorderedList');
+}
+/* A quote goes on and comes off one paragraph at a time. */
+function setQuote() { exec(inEd('blockquote') ? 'outdent' : 'formatBlock', 'blockquote'); }
+const isHighlighted = () => cssColor(document.queryCommandValue('backColor')) === cssColor(HIGHLIGHT);
+function clearFormat() {
+  exec('removeFormat');
+  if (inEd('h2, h3, h4, h5, h6')) exec('formatBlock', 'p');
+}
+async function edLink() {
+  const s = getSelection();
+  if (!s.rangeCount || !$('body').contains(s.anchorNode)) $('body').focus();
+  const a = inEd('a');
+  if (a) { const r = document.createRange(); r.selectNode(a); s.removeAllRanges(); s.addRange(r); }
+  const keep = s.rangeCount ? s.getRangeAt(0).cloneRange() : null;
+  if (!keep) return;
+  const shown = keep.toString();
+  const v = await ask({ title: a ? 'Change link' : 'Link', input: a ? a.dataset.wiki || a.getAttribute('href') || '' : '',
+    placeholder: 'Note name or web address', ok: a ? 'Save' : 'Link', alt: a ? 'Remove link' : undefined });
+  restoreRange(keep);
+  if (v === null) return;
+  if (v === 'alt' || !v) { if (a) exec('unlink'); return; }
+  const note = findByTitle(v);
+  const web = note ? null : /^(https?:\/\/|mailto:)\S+$/i.test(v) ? v : /^(www\.|[\w-]+(\.[\w-]+)+(\/\S*)?$)/i.test(v) && !/\s/.test(v) ? 'https://' + v : null;
+  const target = note ? note.title : v.replace(/[\[\]|\n]/g, ' ').trim();
+  if (shown && !a) {
+    // linking selected text keeps its formatting: the browser makes the link, then a note link is made of it
+    exec('createLink', web || '#lorebook-note');
+    if (!web) for (const x of $('body').querySelectorAll('a[href="#lorebook-note"]')) { x.removeAttribute('href'); x.className = 'wiki'; x.dataset.wiki = target; }
+    return edChanged();
+  }
+  const label = shown || (web ? v : target);
+  exec('insertHTML', web ? `<a href="${esc(web)}">${esc(label)}</a>` : `<a class="wiki" data-wiki="${esc(target)}">${esc(label)}</a>`);
+}
+function fmt(cmd) {
+  closeColorMenu();
+  switch (cmd) {
+    case 'undo': case 'redo': case 'bold': case 'italic': case 'underline': case 'indent': case 'outdent': return exec(cmd);
+    case 'strike': return exec('strikeThrough');
+    case 'hl': return withCss('hiliteColor', isHighlighted() ? 'transparent' : HIGHLIGHT);
+    case 'link': return edLink();
+    case 'ul': case 'ol': case 'task': return setList(cmd);
+    case 'quote': return setQuote();
+    case 'rule': return exec('insertHorizontalRule');
+    case 'clear': return clearFormat();
+    case 'color': return toggleColorMenu();
+  }
+}
+function toggleColorMenu() {
+  const m = $('colorMenu'), open = m.hidden;
+  closeColorMenu();
+  if (!open) return;
+  const b = $('fColor');
+  m.style.left = b.offsetLeft + 'px';
+  m.hidden = false; b.setAttribute('aria-expanded', 'true');
+}
+function closeColorMenu() { $('colorMenu').hidden = true; if ($('fColor')) $('fColor').setAttribute('aria-expanded', 'false'); }
+function setColor(i) {
+  closeColorMenu();
+  withCss('foreColor', i === '' ? getComputedStyle($('body')).color : PALETTE[+i]);
+}
+
+/* The toolbar shows what the caret sits in. */
+function edState() {
+  if (!editing || !edNode()) return;
+  const press = (f, on) => { const b = $('fmtBar').querySelector(`[data-f="${f}"]`); if (b) b.setAttribute('aria-pressed', !!on); };
+  press('bold', document.queryCommandState('bold'));
+  press('italic', document.queryCommandState('italic'));
+  press('underline', document.queryCommandState('underline'));
+  press('strike', document.queryCommandState('strikeThrough'));
+  press('hl', isHighlighted());
+  const li = inEd('li'), task = li && li.classList.contains('task');
+  press('ul', li && li.parentElement.tagName === 'UL' && !task);
+  press('ol', li && li.parentElement.tagName === 'OL');
+  press('task', task);
+  press('quote', inEd('blockquote'));
+  for (const f of ['indent', 'outdent']) $('fmtBar').querySelector(`[data-f="${f}"]`).disabled = !li;
+  const h = inEd('h1, h2, h3, h4, h5, h6');
+  $('fStyle').value = !h ? 'p' : h.tagName === 'H1' ? 'h2' : h.tagName > 'H4' ? 'h4' : h.tagName.toLowerCase();
+  const c = colorName(document.queryCommandValue('foreColor'));
+  $('fColor').style.setProperty('--tc', c ? PALETTE[TEXT_COLORS.indexOf(c)] : 'var(--ink2)');
+}
+
+/* typing */
+function edKey(e) {
+  const code = e.code, mod = e.ctrlKey || e.metaKey;
+  if (e.key === 'Tab' && !mod && !e.altKey && inEd('li')) { e.preventDefault(); return fmt(e.shiftKey ? 'outdent' : 'indent'); }
+  if (!mod || e.getModifierState('AltGraph')) return;
+  let cmd = null;
+  if (e.shiftKey && !e.altKey) cmd = { Digit7: 'ol', Digit8: 'ul', Digit9: 'task', KeyX: 'strike', KeyH: 'hl' }[code];
+  else if (e.altKey && !e.shiftKey) {
+    const st = STYLES.find(s => code === 'Digit' + s[2]);
+    if (st) { e.preventDefault(); return setStyle(st[0]); }
+  } else if (!e.altKey) cmd = { KeyB: 'bold', KeyI: 'italic', KeyU: 'underline', KeyK: 'link', Backslash: 'clear' }[code];
+  if (cmd) { e.preventDefault(); fmt(cmd); }
+}
+/* Markup typed at the start of a line turns into what it means: "- " a list, "1. " a numbered one, "# " a heading. */
+const AUTO = [[/^[-*]\s$/, 'ul'], [/^1[.)]\s$/, 'ol'], [/^\[\s?\]\s$/, 'task'], [/^#\s$/, 'h2'], [/^##\s$/, 'h3'], [/^###\s$/, 'h4'], [/^>\s$/, 'quote']];
+function autoFormat() {
+  const s = getSelection();
+  if (!s.isCollapsed) return;
+  const blk = inEd('p, li, div');
+  if (!blk || blk === $('body')) return;
+  const r = document.createRange();
+  r.setStart(blk, 0); r.setEnd(s.anchorNode, s.anchorOffset);
+  const before = r.toString().replace(/ /g, ' ');
+  const hit = AUTO.find(([re]) => re.test(before));
+  if (!hit || (blk.tagName === 'LI' && hit[1] !== 'task')) return;
+  s.removeAllRanges(); s.addRange(r);
+  document.execCommand('delete');
+  const what = hit[1];
+  if (what === 'quote') setQuote();
+  else if (what[0] === 'h') setStyle(what);
+  else if (what === 'task' && blk.tagName === 'LI') { blk.classList.add('task'); edChanged(); }
+  else setList(what);
+}
+function edInput(e) {
+  if (e.inputType === 'insertText' && e.data === ' ') autoFormat();
+  if (e.inputType === 'insertParagraph') {
+    // a new item in a checklist is a box to tick, not one already ticked
+    const li = inEd('li');
+    if (li) { const prev = li.previousElementSibling; if (prev && prev.classList.contains('task')) li.classList.add('task'); li.classList.remove('done'); }
+  }
+  edEmpty(); onEdit();
+}
+/* Pasted pages keep the formatting the markup can hold and nothing else. */
+function edPaste(e) {
+  const d = e.clipboardData;
+  if (!d) return;
+  const html = d.getData('text/html'), text = d.getData('text/plain');
+  if (!html && !text) return;
+  e.preventDefault();
+  if (!html) return exec('insertText', text);
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const m = toMarkup(doc.body);
+  if (m) exec('insertHTML', md(m).replace(/ data-line="\d+"/g, ''));
+}
+/* A click on a checklist box ticks it; Ctrl+click on a link follows it. */
+function edClick(e) {
+  const li = e.target.closest('li.task');
+  if (li && e.target === li && e.clientX < li.getBoundingClientRect().left) { li.classList.toggle('done'); return edChanged(); }
+  const a = e.target.closest('a');
+  if (!a || !(e.ctrlKey || e.metaKey)) return;
+  e.preventDefault();
+  if (a.dataset.wiki) followWiki(a.dataset.wiki);
+  else if (/^(https?:\/\/|mailto:)/i.test(a.getAttribute('href') || '')) window.open(a.getAttribute('href'), '_blank', 'noopener');
+}
+/* In the finished note, a click on a checklist box ticks that line of the text. */
+function toggleTask(line) {
+  const n = state.notes[currentId];
+  if (!n) return;
+  const lines = n.body.split('\n');
+  const l = lines[line] || '', t = l.replace(/^((?:>\s?)*\s*(?:[-*+]|\d{1,9}[.)])\s+\[)([ xX])\]/, (m, a, x) => a + (x === ' ' ? 'x' : ' ') + ']');
+  if (t === l) return;
+  lines[line] = t;
+  edit(n, () => { n.body = lines.join('\n'); });
+  changed(); renderNote();
 }
 
 /* ---------- export ---------- */
