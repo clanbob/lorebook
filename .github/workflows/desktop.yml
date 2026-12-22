@@ -19,13 +19,18 @@ jobs:
         include:
           - os: windows-latest
             target: win
-            files: dist/*.exe
+            files: |                         # latest*.yml and the blockmap are what installed copies read to update themselves
+              dist/*.exe
+              dist/*.exe.blockmap
+              dist/latest.yml
           - os: macos-latest
             target: mac
             files: dist/*.dmg
           - os: ubuntu-latest
             target: linux
-            files: dist/*.AppImage
+            files: |
+              dist/*.AppImage
+              dist/latest-linux.yml
     runs-on: ${{ matrix.os }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: false   # no signing certificate: the builds are unsigned

@@ -644,7 +644,7 @@ function buildExport(notes, scope, withMaps) {
   const layout = {};
   for (const n of notes) {
     const h = hashOf(n);
-    if (n.syncedHash !== h || !n.history.length) { n.history.push(newRev()); if (n.history.length > 60) n.history = n.history.slice(-60); keepRev(last(n.history), n); }
+    if (n.syncedHash !== h || !n.history.length) { n.history.push(newRev()); if (n.history.length > HIST_MAX) n.history = n.history.slice(-HIST_MAX); keepRev(last(n.history), n, n.history); }
     n.syncedHash = h; delete n.base;
     if (state.layout[n.id]) layout[n.id] = state.layout[n.id];
   }

@@ -376,10 +376,11 @@ dialog label.opt.gap { margin-top: 8px; padding-top: 12px; border-top: 1px solid
 dialog .opts { margin-top: 12px; accent-color: var(--accent); }
 dialog .fld { margin-top: 16px; }
 dialog .pass { display: flex; gap: 8px; }
+dialog .pass > input, dialog .pass > select { flex: 1; min-width: 0; }
 dialog .pass button { flex: none; font-size: 14px; color: var(--ink); }
 dialog label.opt.save { margin-top: 8px; accent-color: var(--accent); }
 .fld select { font-size: 14px; color: var(--ink); }
-#shareBox { display: grid; gap: 8px; justify-items: start; }
+#shareBox { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: start; }
 #shareBox > button:not(.link) { font-size: 14px; color: var(--ink); }
 #shareBox .pass { width: 100%; }
 #shareBox .path { display: flex; align-items: center; gap: 6px; max-width: 100%; }

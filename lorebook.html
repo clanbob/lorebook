@@ -387,10 +387,11 @@ dialog label.opt.gap { margin-top: 8px; padding-top: 12px; border-top: 1px solid
 dialog .opts { margin-top: 12px; accent-color: var(--accent); }
 dialog .fld { margin-top: 16px; }
 dialog .pass { display: flex; gap: 8px; }
+dialog .pass > input, dialog .pass > select { flex: 1; min-width: 0; }
 dialog .pass button { flex: none; font-size: 14px; color: var(--ink); }
 dialog label.opt.save { margin-top: 8px; accent-color: var(--accent); }
 .fld select { font-size: 14px; color: var(--ink); }
-#shareBox { display: grid; gap: 8px; justify-items: start; }
+#shareBox { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: start; }
 #shareBox > button:not(.link) { font-size: 14px; color: var(--ink); }
 #shareBox .pass { width: 100%; }
 #shareBox .path { display: flex; align-items: center; gap: 6px; max-width: 100%; }
@@ -830,6 +831,7 @@ function uid() {
   return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
 }
 const newRev = () => uid().slice(0, 12);
+const HIST_MAX = 120;                             // how many shared versions a note remembers having been through
 /* Bytes as text and back. toB64 gives '' if they could not be read; fromB64 throws on text that is not base64. */
 const toB64 = blob => new Promise(res => {
   const fr = new FileReader();
@@ -1427,7 +1429,7 @@ function removeNote(id, tomb) {
   const n = state.notes[id];
   if (!n) return;
   if (tomb) state.deleted[id] = tomb;
-  else if (n.history.length) state.deleted[id] = { t: Date.now(), h: hashOf(n), hist: n.history.slice(-60) };
+  else if (n.history.length) state.deleted[id] = { t: Date.now(), h: hashOf(n), hist: n.history.slice(-HIST_MAX) };
   delete state.notes[id]; delete state.layout[id]; delete state.collapsed[id];
 }
 async function deleteNote(id) {
@@ -2133,7 +2135,7 @@ function buildExport(notes, scope, withMaps) {
   const layout = {};
   for (const n of notes) {
     const h = hashOf(n);
-    if (n.syncedHash !== h || !n.history.length) { n.history.push(newRev()); if (n.history.length > 60) n.history = n.history.slice(-60); keepRev(last(n.history), n); }
+    if (n.syncedHash !== h || !n.history.length) { n.history.push(newRev()); if (n.history.length > HIST_MAX) n.history = n.history.slice(-HIST_MAX); keepRev(last(n.history), n, n.history); }
     n.syncedHash = h; delete n.base;
     if (state.layout[n.id]) layout[n.id] = state.layout[n.id];
   }
@@ -2347,7 +2349,7 @@ function finalContent(it) {
   if (it.body) M.body = it.body.manual != null ? it.body.manual : assemble(it.body.chunks);
   return M;
 }
-const mergeHist = (a, b) => { const out = a.slice(); for (const h of b) if (!out.includes(h)) out.push(h); return out.slice(-60); };
+const mergeHist = (a, b) => { const out = a.slice(); for (const h of b) if (!out.includes(h)) out.push(h); return out.slice(-HIST_MAX); };
 
 /* ---------- reading a file ---------- */
 function cleanNote(raw) {
@@ -2361,7 +2363,7 @@ function cleanNote(raw) {
     color: Number.isInteger(raw.color) && raw.color >= 0 && raw.color < PALETTE.length ? raw.color : null,
     body: str(raw.body, 2000000).replace(/\r\n?/g, '\n'),
     createdAt: num(raw.createdAt), updatedAt: num(raw.updatedAt), editedBy: str(raw.editedBy, 60),
-    history: Array.isArray(raw.history) ? raw.history.filter(h => typeof h === 'string' && REV_RE.test(h)).slice(-60) : []
+    history: Array.isArray(raw.history) ? raw.history.filter(h => typeof h === 'string' && REV_RE.test(h)).slice(-HIST_MAX) : []
   };
   if (num(raw.undeleted) > 0) n.undeleted = raw.undeleted;    // when it was brought back after being deleted
   if (isId(raw.parent) && raw.parent !== raw.id) n.parent = raw.parent;
@@ -2375,23 +2377,54 @@ function cleanTomb(raw) {
   return {
     t: typeof raw.t === 'number' && isFinite(raw.t) ? raw.t : 0,
     h: typeof raw.h === 'string' && REV_RE.test(raw.h) ? raw.h : null,
-    hist: Array.isArray(raw.hist) ? raw.hist.filter(x => typeof x === 'string' && REV_RE.test(x)).slice(-60) : []
+    hist: Array.isArray(raw.hist) ? raw.hist.filter(x => typeof x === 'string' && REV_RE.test(x)).slice(-HIST_MAX) : []
   };
 }
 /* Works out what merging a file would do, without changing anything yet.
    Each note carries the list of shared versions it has been through, so the two copies can tell
    "theirs is just older", "theirs is newer" and "we both moved on" apart, the way Git does with commits.
-   bases holds the text of versions both copies have had, from basesFor. */
-const sharedRev = (mine, theirs) => mine.findLast(h => theirs.includes(h));
+   bases holds, for each note both copies changed, the text they both started from. basesFor finds it. */
 async function basesFor(data) {
   const out = new Map();
+  await keepTexts(data.texts);
   for (const raw of data.notes) {
     const L = raw && isId(raw.id) && state.notes[raw.id];
     if (!L || !Array.isArray(raw.history) || L.history.includes(last(raw.history))) continue;
-    const rev = sharedRev(L.history, raw.history), kept = rev && !out.has(rev) ? await idb('readonly', s => s.get(rev), 'revs') : null;
-    if (kept && kept.c) out.set(rev, kept.c);
+    const S = last(L.history), mine = L.base || (L.syncedHash === hashOf(L) ? content(L) : null), h = L.history.slice();
+    const base = await commonBase(h, raw.history, async rev => rev === S && mine ? { c: mine, h } : idb('readonly', s => s.get(rev), 'revs'));
+    if (base) out.set(raw.id, base);
   }
   return out;
+}
+/* The text two histories have in common. Two people who took in each other's changes at the same moment have more than one
+   newest version in common; those are merged into one first, as Git does. null when a text is missing or they do not merge
+   cleanly, since guessing could quietly bring back or drop somebody's words. */
+async function commonBase(mine, theirs, get, depth = 0) {
+  const inside = new Set(), tops = [];
+  for (const rev of mine.filter(h => theirs.includes(h)).reverse()) {          // newest first; whatever a newer one contains is skipped
+    if (inside.has(rev)) continue;
+    const kept = await get(rev);
+    if (!kept || !kept.c || !kept.h) return null;
+    for (const h of kept.h) inside.add(h);
+    tops.push(kept);
+    if (tops.length > 4) return null;
+  }
+  if (!tops.length) return null;
+  let { c, h } = tops[0];
+  for (const t of tops.slice(1)) {
+    const under = depth < 4 ? await commonBase(h, t.h, get, depth + 1) : null, m = merge3(under, c, t.c);
+    if (!m.clean) return null;
+    c = m.merged; h = mergeHist(h, t.h);
+  }
+  return c;
+}
+/* A file in a shared folder also brings the last few texts of its freshly changed notes, for versions this copy never saw. */
+async function keepTexts(texts) {
+  if (!texts || typeof texts !== 'object') return;
+  for (const [rev, t] of Object.entries(texts).slice(0, 5000)) {
+    const n = REV_RE.test(rev) && t ? cleanNote(Object.assign({}, t.c, { id: 'shared-text', history: t.h })) : null;
+    if (n && last(n.history) === rev && !(await idb('readonly', s => s.getKey(rev), 'revs'))) await keepRev(rev, n, n.history);
+  }
 }
 function planMerge(data, fileName, bases = new Map()) {
   const plan = {
@@ -2422,7 +2455,7 @@ function planMerge(data, fileName, bases = new Map()) {
     else if (knew) plan.older++;                                   // theirs is a version you already had
     else if (S && R.history.includes(S) && L.syncedHash === hL) plan.items.push({ id: R.id, kind: 'update', L: content(L), R });
     else {                                                         // both moved on
-      const at = sharedRev(L.history, R.history), B = !at ? null : (at === S && L.base) || bases.get(at) || null;
+      const B = bases.get(R.id) || null;
       const m = merge3(B, content(L), content(R));
       if (m.clean && hashOf(m.merged) === hL) plan.absorb.push({ id: R.id, R, merged: m.merged });
       else plan.items.push(Object.assign({ id: R.id, kind: m.clean ? 'merge' : 'conflict', L: content(L), R, B }, m));
@@ -2464,7 +2497,7 @@ function applyMerge(plan, how) {
   const bySelf = how === 'sync', snap = how ? '' : JSON.stringify(state), count = { add: 0, update: 0, merge: 0, settled: 0, delete: 0, maps: 0 };
   for (const R of Object.values(plan.incoming)) {
     const L = state.notes[R.id];
-    if (!L || !L.history.includes(last(R.history))) keepRev(last(R.history), R);
+    if (!L || !L.history.includes(last(R.history))) keepRev(last(R.history), R, R.history);
     if (L && R.undeleted > (L.undeleted || 0)) L.undeleted = R.undeleted;
   }
   for (const it of plan.items) if (it.L && state.notes[it.id]) keepVersion(state.notes[it.id], true);
@@ -3401,8 +3434,9 @@ async function assetGC() {
     for (const n of Object.values(s.notes)) {
       notes.add(n.id);
       for (const id of picsIn(n.body)) keep.add(id);
-      for (const r of n.history.slice(-20)) revs.set(r, null);
-      if (n.history.length) revs.set(last(n.history), n.base || (n.syncedHash === hashOf(n) ? n : null));
+      for (const r of n.history.slice(-40)) revs.set(r, null);
+      const c = n.base || (n.syncedHash === hashOf(n) ? n : null);
+      if (n.history.length && c) revs.set(last(n.history), { c, h: n.history });
     }
   }
   const month = Date.now() - 30 * 864e5;
@@ -3411,7 +3445,7 @@ async function assetGC() {
     if (!keep.has(k) && !AS.blobs.has(k) && !(await idb('readonly', s => s.index('pics').getKey(k), 'versions'))) await idb('readwrite', s => s.delete(k));
   const have = new Set(await idb('readonly', s => s.getAllKeys(), 'revs') || []);
   for (const r of have) if (!revs.has(r)) await idb('readwrite', s => s.delete(r), 'revs');
-  for (const [r, n] of revs) if (n && !have.has(r)) await keepRev(r, n);
+  for (const [r, k] of revs) if (k && !have.has(r)) await keepRev(r, k.c, k.h);
 }
 
 /* ---------- older versions of notes ---------- */
@@ -3428,7 +3462,8 @@ async function keepVersion(n, always) {
   const keys = await idb('readonly', s => s.getAllKeys(versionsOf(v.note)), 'versions') || [];
   for (const k of keys.slice(0, -VERSIONS_MAX)) await idb('readwrite', s => s.delete(k), 'versions');
 }
-const keepRev = (rev, n) => rev ? idb('readwrite', (c => s => s.put({ c }, rev))(content(n)), 'revs') : null;
+/* What a shared version said (c) and the versions it contains (h). */
+const keepRev = (rev, n, history) => rev ? idb('readwrite', (k => s => s.put(k, rev))({ c: content(n), h: history.slice() }), 'revs') : null;
 let HS = null;
 async function openHistory(id) {
   const n = state.notes[id];
@@ -4400,6 +4435,12 @@ async function publish(gid, files, flush) {
   }
   const data = buildExport(allNotes().filter(n => !isBlank(n.id)), 'all', true);
   sig = shareSig();
+  data.texts = {};
+  for (const n of data.notes) if (n.updatedAt > now - 14 * 864e5) for (const rev of n.history.slice(-6)) {
+    const k = data.texts[rev] ? null : await idb('readonly', s => s.get(rev), 'revs');
+    if (k && k.h) data.texts[rev] = k;
+  }
+  if (meta.current !== gid) return;
   await desk.writeFolder(gid, myFile(), await encryptText(JSON.stringify(data), g.password));
   g.sent = sig; g.sentFor = lock; SY.since = 0;
   save();
@@ -4469,7 +4510,7 @@ async function renderDesk() {
   if (!desk) return;
   const g = currentGame(), [path, days, version] = await Promise.all([desk.folder(g.id), desk.backups(g.id), desk.version()]);
   $('shareBox').innerHTML = path
-    ? `<button type="button" class="path" data-share="show" title="Open the folder">${icon('folder', 14)}<span>${esc(path)}</span></button>` +
+    ? `<button type="button" class="path" data-share="show" title="${esc(path)}">${icon('folder', 14)}<span>${esc(path.split(/[\\/]/).filter(Boolean).pop() || path)}</span></button>` +
       `<div class="pass"><input type="text" id="sharePass" readonly aria-label="Password for the shared folder" value="${esc(g.password || '')}"><button type="button" data-share="copy">Copy password</button></div>` +
       '<button type="button" class="link" data-share="stop">Stop sharing</button>'
     : '<button type="button" data-share="pick">Choose a folder</button>';

@@ -92,8 +92,9 @@ async function assetGC() {
     for (const n of Object.values(s.notes)) {
       notes.add(n.id);
       for (const id of picsIn(n.body)) keep.add(id);
-      for (const r of n.history.slice(-20)) revs.set(r, null);
-      if (n.history.length) revs.set(last(n.history), n.base || (n.syncedHash === hashOf(n) ? n : null));
+      for (const r of n.history.slice(-40)) revs.set(r, null);
+      const c = n.base || (n.syncedHash === hashOf(n) ? n : null);
+      if (n.history.length && c) revs.set(last(n.history), { c, h: n.history });
     }
   }
   const month = Date.now() - 30 * 864e5;
@@ -102,7 +103,7 @@ async function assetGC() {
     if (!keep.has(k) && !AS.blobs.has(k) && !(await idb('readonly', s => s.index('pics').getKey(k), 'versions'))) await idb('readwrite', s => s.delete(k));
   const have = new Set(await idb('readonly', s => s.getAllKeys(), 'revs') || []);
   for (const r of have) if (!revs.has(r)) await idb('readwrite', s => s.delete(r), 'revs');
-  for (const [r, n] of revs) if (n && !have.has(r)) await keepRev(r, n);
+  for (const [r, k] of revs) if (k && !have.has(r)) await keepRev(r, k.c, k.h);
 }
 
 /* ---------- older versions of notes ---------- */
@@ -119,7 +120,8 @@ async function keepVersion(n, always) {
   const keys = await idb('readonly', s => s.getAllKeys(versionsOf(v.note)), 'versions') || [];
   for (const k of keys.slice(0, -VERSIONS_MAX)) await idb('readwrite', s => s.delete(k), 'versions');
 }
-const keepRev = (rev, n) => rev ? idb('readwrite', (c => s => s.put({ c }, rev))(content(n)), 'revs') : null;
+/* What a shared version said (c) and the versions it contains (h). */
+const keepRev = (rev, n, history) => rev ? idb('readwrite', (k => s => s.put(k, rev))({ c: content(n), h: history.slice() }), 'revs') : null;
 let HS = null;
 async function openHistory(id) {
   const n = state.notes[id];

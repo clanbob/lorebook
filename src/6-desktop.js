@@ -193,6 +193,12 @@ async function publish(gid, files, flush) {
   }
   const data = buildExport(allNotes().filter(n => !isBlank(n.id)), 'all', true);
   sig = shareSig();
+  data.texts = {};
+  for (const n of data.notes) if (n.updatedAt > now - 14 * 864e5) for (const rev of n.history.slice(-6)) {
+    const k = data.texts[rev] ? null : await idb('readonly', s => s.get(rev), 'revs');
+    if (k && k.h) data.texts[rev] = k;
+  }
+  if (meta.current !== gid) return;
   await desk.writeFolder(gid, myFile(), await encryptText(JSON.stringify(data), g.password));
   g.sent = sig; g.sentFor = lock; SY.since = 0;
   save();
@@ -262,7 +268,7 @@ async function renderDesk() {
   if (!desk) return;
   const g = currentGame(), [path, days, version] = await Promise.all([desk.folder(g.id), desk.backups(g.id), desk.version()]);
   $('shareBox').innerHTML = path
-    ? `<button type="button" class="path" data-share="show" title="Open the folder">${icon('folder', 14)}<span>${esc(path)}</span></button>` +
+    ? `<button type="button" class="path" data-share="show" title="${esc(path)}">${icon('folder', 14)}<span>${esc(path.split(/[\\/]/).filter(Boolean).pop() || path)}</span></button>` +
       `<div class="pass"><input type="text" id="sharePass" readonly aria-label="Password for the shared folder" value="${esc(g.password || '')}"><button type="button" data-share="copy">Copy password</button></div>` +
       '<button type="button" class="link" data-share="stop">Stop sharing</button>'
     : '<button type="button" data-share="pick">Choose a folder</button>';

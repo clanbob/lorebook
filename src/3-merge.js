@@ -143,7 +143,7 @@ function finalContent(it) {
   if (it.body) M.body = it.body.manual != null ? it.body.manual : assemble(it.body.chunks);
   return M;
 }
-const mergeHist = (a, b) => { const out = a.slice(); for (const h of b) if (!out.includes(h)) out.push(h); return out.slice(-60); };
+const mergeHist = (a, b) => { const out = a.slice(); for (const h of b) if (!out.includes(h)) out.push(h); return out.slice(-HIST_MAX); };
 
 /* ---------- reading a file ---------- */
 function cleanNote(raw) {
@@ -157,7 +157,7 @@ function cleanNote(raw) {
     color: Number.isInteger(raw.color) && raw.color >= 0 && raw.color < PALETTE.length ? raw.color : null,
     body: str(raw.body, 2000000).replace(/\r\n?/g, '\n'),
     createdAt: num(raw.createdAt), updatedAt: num(raw.updatedAt), editedBy: str(raw.editedBy, 60),
-    history: Array.isArray(raw.history) ? raw.history.filter(h => typeof h === 'string' && REV_RE.test(h)).slice(-60) : []
+    history: Array.isArray(raw.history) ? raw.history.filter(h => typeof h === 'string' && REV_RE.test(h)).slice(-HIST_MAX) : []
   };
   if (num(raw.undeleted) > 0) n.undeleted = raw.undeleted;    // when it was brought back after being deleted
   if (isId(raw.parent) && raw.parent !== raw.id) n.parent = raw.parent;
@@ -171,23 +171,54 @@ function cleanTomb(raw) {
   return {
     t: typeof raw.t === 'number' && isFinite(raw.t) ? raw.t : 0,
     h: typeof raw.h === 'string' && REV_RE.test(raw.h) ? raw.h : null,
-    hist: Array.isArray(raw.hist) ? raw.hist.filter(x => typeof x === 'string' && REV_RE.test(x)).slice(-60) : []
+    hist: Array.isArray(raw.hist) ? raw.hist.filter(x => typeof x === 'string' && REV_RE.test(x)).slice(-HIST_MAX) : []
   };
 }
 /* Works out what merging a file would do, without changing anything yet.
    Each note carries the list of shared versions it has been through, so the two copies can tell
    "theirs is just older", "theirs is newer" and "we both moved on" apart, the way Git does with commits.
-   bases holds the text of versions both copies have had, from basesFor. */
-const sharedRev = (mine, theirs) => mine.findLast(h => theirs.includes(h));
+   bases holds, for each note both copies changed, the text they both started from. basesFor finds it. */
 async function basesFor(data) {
   const out = new Map();
+  await keepTexts(data.texts);
   for (const raw of data.notes) {
     const L = raw && isId(raw.id) && state.notes[raw.id];
     if (!L || !Array.isArray(raw.history) || L.history.includes(last(raw.history))) continue;
-    const rev = sharedRev(L.history, raw.history), kept = rev && !out.has(rev) ? await idb('readonly', s => s.get(rev), 'revs') : null;
-    if (kept && kept.c) out.set(rev, kept.c);
+    const S = last(L.history), mine = L.base || (L.syncedHash === hashOf(L) ? content(L) : null), h = L.history.slice();
+    const base = await commonBase(h, raw.history, async rev => rev === S && mine ? { c: mine, h } : idb('readonly', s => s.get(rev), 'revs'));
+    if (base) out.set(raw.id, base);
   }
   return out;
+}
+/* The text two histories have in common. Two people who took in each other's changes at the same moment have more than one
+   newest version in common; those are merged into one first, as Git does. null when a text is missing or they do not merge
+   cleanly, since guessing could quietly bring back or drop somebody's words. */
+async function commonBase(mine, theirs, get, depth = 0) {
+  const inside = new Set(), tops = [];
+  for (const rev of mine.filter(h => theirs.includes(h)).reverse()) {          // newest first; whatever a newer one contains is skipped
+    if (inside.has(rev)) continue;
+    const kept = await get(rev);
+    if (!kept || !kept.c || !kept.h) return null;
+    for (const h of kept.h) inside.add(h);
+    tops.push(kept);
+    if (tops.length > 4) return null;
+  }
+  if (!tops.length) return null;
+  let { c, h } = tops[0];
+  for (const t of tops.slice(1)) {
+    const under = depth < 4 ? await commonBase(h, t.h, get, depth + 1) : null, m = merge3(under, c, t.c);
+    if (!m.clean) return null;
+    c = m.merged; h = mergeHist(h, t.h);
+  }
+  return c;
+}
+/* A file in a shared folder also brings the last few texts of its freshly changed notes, for versions this copy never saw. */
+async function keepTexts(texts) {
+  if (!texts || typeof texts !== 'object') return;
+  for (const [rev, t] of Object.entries(texts).slice(0, 5000)) {
+    const n = REV_RE.test(rev) && t ? cleanNote(Object.assign({}, t.c, { id: 'shared-text', history: t.h })) : null;
+    if (n && last(n.history) === rev && !(await idb('readonly', s => s.getKey(rev), 'revs'))) await keepRev(rev, n, n.history);
+  }
 }
 function planMerge(data, fileName, bases = new Map()) {
   const plan = {
@@ -218,7 +249,7 @@ function planMerge(data, fileName, bases = new Map()) {
     else if (knew) plan.older++;                                   // theirs is a version you already had
     else if (S && R.history.includes(S) && L.syncedHash === hL) plan.items.push({ id: R.id, kind: 'update', L: content(L), R });
     else {                                                         // both moved on
-      const at = sharedRev(L.history, R.history), B = !at ? null : (at === S && L.base) || bases.get(at) || null;
+      const B = bases.get(R.id) || null;
       const m = merge3(B, content(L), content(R));
       if (m.clean && hashOf(m.merged) === hL) plan.absorb.push({ id: R.id, R, merged: m.merged });
       else plan.items.push(Object.assign({ id: R.id, kind: m.clean ? 'merge' : 'conflict', L: content(L), R, B }, m));
@@ -260,7 +291,7 @@ function applyMerge(plan, how) {
   const bySelf = how === 'sync', snap = how ? '' : JSON.stringify(state), count = { add: 0, update: 0, merge: 0, settled: 0, delete: 0, maps: 0 };
   for (const R of Object.values(plan.incoming)) {
     const L = state.notes[R.id];
-    if (!L || !L.history.includes(last(R.history))) keepRev(last(R.history), R);
+    if (!L || !L.history.includes(last(R.history))) keepRev(last(R.history), R, R.history);
     if (L && R.undeleted > (L.undeleted || 0)) L.undeleted = R.undeleted;
   }
   for (const it of plan.items) if (it.L && state.notes[it.id]) keepVersion(state.notes[it.id], true);

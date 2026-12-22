@@ -102,6 +102,7 @@ function uid() {
   return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
 }
 const newRev = () => uid().slice(0, 12);
+const HIST_MAX = 120;                             // how many shared versions a note remembers having been through
 /* Bytes as text and back. toB64 gives '' if they could not be read; fromB64 throws on text that is not base64. */
 const toB64 = blob => new Promise(res => {
   const fr = new FileReader();
@@ -699,7 +700,7 @@ function removeNote(id, tomb) {
   const n = state.notes[id];
   if (!n) return;
   if (tomb) state.deleted[id] = tomb;
-  else if (n.history.length) state.deleted[id] = { t: Date.now(), h: hashOf(n), hist: n.history.slice(-60) };
+  else if (n.history.length) state.deleted[id] = { t: Date.now(), h: hashOf(n), hist: n.history.slice(-HIST_MAX) };
   delete state.notes[id]; delete state.layout[id]; delete state.collapsed[id];
 }
 async function deleteNote(id) {
