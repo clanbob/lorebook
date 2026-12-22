@@ -2,13 +2,14 @@
 // The page keeps everything in its own storage (localStorage and IndexedDB), so it is served from a fixed
 // address (app://lorebook/) that stays the same wherever the app is installed and across updates.
 // files.js keeps backups and reads and writes shared folders, update.js gets new versions, move.js swaps the storage for an encrypted copy
-// when an app password is set, and preload.js is how the page asks for any of it.
+// when an app password is set, mcp.js passes on what AI programs ask, and preload.js is how the page asks for any of it.
 const { app, BrowserWindow, Menu, protocol, shell, screen, ipcMain, dialog } = require('electron');
 const path = require('path'), fs = require('fs');
 const files = require('./files')(app.getPath('userData'));
 const move = require('./move')(app.getPath('userData'));
 const tellPage = (name, ...a) => { if (win && !win.isDestroyed()) win.webContents.send('lorebook:' + name, ...a); };
 const update = require('./update')(u => tellPage('update', u));
+const mcp = require('./mcp')(app.getPath('userData'), app.getVersion(), tellPage);
 
 const ORIGIN = 'app://lorebook';
 const PAGE = path.join(__dirname, '..', 'lorebook.html');
@@ -100,6 +101,8 @@ const API = {
     await new Promise(r => setTimeout(r, 2000));
     move.done(); moved = '';
   },
+  aiStart: mcp.start, aiStop: mcp.stop, aiAnswer: mcp.answer, aiDrop: mcp.drop, aiTrust: mcp.trust, aiSetup: mcp.setup,
+  aiNotice: () => { if (win && !win.isDestroyed() && !win.isFocused()) { win.flashFrame(true); win.once('focus', () => win.flashFrame(false)); } },
   restart: () => { setTimeout(restart, 50); },
   version: () => app.getVersion(), checkUpdate: update.check,
   takeUpdate: async () => {
@@ -128,6 +131,11 @@ function createWindow() {
   win.once('ready-to-show', () => win.show());
   win.on('close', closing);
   win.webContents.on('will-prevent-unload', e => { if (leaving === 'now') e.preventDefault(); });      // everything was written; nothing holds the window open
+
+  // A page that goes away, as when it is locked, takes every AI connection with it. The next one starts again once it is unlocked.
+  win.webContents.on('did-start-navigation', e => { if (e.isMainFrame && !e.isSameDocument) mcp.stop(); });
+  win.webContents.on('render-process-gone', mcp.stop);
+  win.on('closed', mcp.stop);
 
   // Links in notes open in the normal browser; the window itself never leaves the page.
   win.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });

@@ -140,14 +140,18 @@ async function keepVersion(n, always) {
 /* What a shared version said (c) and the versions it contains (h). Kept per note: notes shared at the same moment have versions of the same name. */
 const revKey = (id, rev) => id + ':' + rev;
 const keepRev = (id, rev, n, history) => rev ? dbPut('revs', revKey(id, rev), { c: content(n), h: history.slice() }) : null;
+/* The versions of a note that say something else than it does now, newest first. */
+async function olderVersions(n) {
+  await AS.writing;
+  const found = await idb('readonly', s => s.getAll(versionsOf(n.id)), 'versions') || [];
+  const all = (await Promise.all(found.map(v => openRec(recName('versions', [v.note, v.t]), v)))).filter(Boolean), seen = new Set([hashOf(n)]);
+  return all.reverse().filter(v => { const h = hashOf(v.c); return !seen.has(h) && seen.add(h); });
+}
 let HS = null;
 async function openHistory(id) {
   const n = state.notes[id];
   if (!n) return;
-  await AS.writing;
-  const found = await idb('readonly', s => s.getAll(versionsOf(id)), 'versions') || [];
-  const all = (await Promise.all(found.map(v => openRec(recName('versions', [v.note, v.t]), v)))).filter(Boolean), now = hashOf(n), seen = new Set([now]);
-  const list = all.reverse().filter(v => { const h = hashOf(v.c); return !seen.has(h) && seen.add(h); });
+  const list = await olderVersions(n);
   if (state.notes[id] !== n || document.querySelector('dialog[open]')) return;
   if (!list.length) return ask({ title: 'No older versions yet', only: true });
   HS = { id, list, sel: 0 };
@@ -163,15 +167,16 @@ function renderHistory() {
   $('hsDetail').scrollTop = 0;
 }
 /* A version comes back with everything but where the note sits, which may be gone by now. */
+function putVersion(n, c) {
+  const from = n.title;
+  edit(n, () => Object.assign(n, { title: c.title, tags: c.tags.slice(), links: c.links.filter(l => state.notes[l]), color: c.color, body: c.body }));
+  changed(); renameLinks(from, n.title);
+}
 function bringBack() {
   const n = HS && state.notes[HS.id], v = HS && HS.list[HS.sel];
   $('histDlg').close();
   if (!n) return;
-  const was = content(n), put = c => {
-    const from = n.title;
-    edit(n, () => Object.assign(n, { title: c.title, tags: c.tags.slice(), links: c.links.filter(l => state.notes[l]), color: c.color, body: c.body }));
-    changed(); renameLinks(from, n.title); fillEditor(); renderNote();
-  };
+  const was = content(n), put = c => { putVersion(n, c); fillEditor(); renderNote(); };
   keepVersion(n, true);
   put(v.c);
   toast('Brought back', () => { if (state.notes[n.id] === n) put(was); }, 15000);
@@ -392,13 +397,14 @@ function nextMapName() {
   while (names.has('Map ' + i)) i++;
   return 'Map ' + i;
 }
-function createMap(name, a) {
+/* quiet: the map you are on stays the open one. */
+function createMap(name, a, quiet) {
   const now = Date.now();
   const m = { id: uid(), name: clip((name || '').replace(/\s+/g, ' ').trim() || nextMapName(), 60), c: now, t: now,
     img: a ? a.id : null, w: a ? a.w : 2400, h: a ? a.h : 1600, items: {}, gone: {} };
   state.maps[m.id] = m;
   forgetMerge();
-  openMap(m.id);
+  if (quiet && curMap()) save(); else openMap(m.id);
   return m;
 }
 function openMap(id) {
@@ -450,15 +456,18 @@ async function renameMap() {
   forgetMerge(); save();
   $('mapName').textContent = m.name;
 }
-async function deleteMap() {
-  const m = curMap();
-  if (!m || !(await ask({ title: `Delete “${m.name}”?`, ok: 'Delete', danger: true })) || !state.maps[m.id]) return;
+function dropMap(m) {
   delete state.maps[m.id];
   state.mapsGone[m.id] = later(mapNewest(m));
   forgetMerge();
-  const next = mapList()[0];
-  openMap(next ? next.id : null);
+  const next = curMap() || mapList()[0];
+  if (!curMap()) openMap(next ? next.id : null); else save();
   if (meta.view === 'pages') renderNote();
+}
+async function deleteMap() {
+  const m = curMap();
+  if (!m || !(await ask({ title: `Delete “${m.name}”?`, ok: 'Delete', danger: true })) || !state.maps[m.id]) return;
+  dropMap(m);
   toast(`Deleted “${clip(m.name, 40)}”`, () => {
     m.t = later(state.mapsGone[m.id]);      // newer than the deletion, in case that already reached another copy
     state.maps[m.id] = m; delete state.mapsGone[m.id];

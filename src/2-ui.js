@@ -162,7 +162,7 @@ function switchGame(id, dropOld) {
   index(); renderGame();
   setView(meta.view, true);
   renderNote(); saveNow();
-  renderSync(); sync();
+  renderSync(); sync(); renderAi();
 }
 async function newGame() {
   const t = await ask({ title: 'New game', input: '', placeholder: 'Name', ok: 'Create' });
@@ -182,15 +182,17 @@ async function renameGame() {
   const t = await ask({ title: 'Rename', input: g.title === NO_NAME ? '' : g.title, placeholder: 'Name', ok: 'Rename' });
   if (t) setGameTitle(t);
 }
-async function deleteGame() {
+/* by: the AI that asked for it, if one did. */
+async function deleteGame(by) {
   const g = currentGame(), n = Object.keys(state.notes).length, m = Object.keys(state.maps).length, l = Object.keys(state.timelines).length;
   const what = [n ? plural(n, 'note') : '', m ? plural(m, 'map') : '', l ? plural(l, 'timeline') : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1');
-  const ok = await ask({ title: `Delete “${g.title}”?`, text: what ? `Its ${what} will be removed from this computer.` : '', ok: 'Delete', danger: true });
-  if (!ok) return;
+  const ok = await ask({ title: by ? `${by} wants to delete “${g.title}”` : `Delete “${g.title}”?`, text: what ? `Its ${what} will be removed from this computer.` : '', ok: 'Delete', danger: true });
+  if (!ok || meta.current !== g.id) return false;
   meta.games = meta.games.filter(x => x.id !== g.id);
   if (!meta.games.length) meta.games.push({ id: uid(), title: NO_NAME });
   switchGame(meta.games[0].id, true);
   try { storeDrop(GAME_KEY + g.id); } catch (e) {}
+  return true;
 }
 
 /* ---------- sidebar ---------- */

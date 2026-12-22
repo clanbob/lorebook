@@ -69,7 +69,7 @@ Download it from the releases page:
 
 Links in notes open in your usual browser. Export asks where to save the file.
 
-The app can do four things a browser page cannot. All of them are under Settings.
+The app can do five things a browser page cannot. All of them are under Settings.
 
 ### App password
 
@@ -83,6 +83,46 @@ What it cannot do:
 - **A forgotten password cannot be reset.** The notes and the encrypted backups are then lost.
 - **It covers what the app keeps, not what you take out.** A file exported without a password can be read by anyone, and so can text you copy somewhere else. Words added to the spelling dictionary, and where a shared folder is, are not encrypted either.
 - **It is only in the desktop app.** Notes kept in a browser are not encrypted.
+
+### AI access
+
+Lorebook has an MCP server, so an AI program on your computer such as Claude Code can work in the open game with you. It is off until you turn it on, and it needs an app password.
+
+1. Under Settings, set an app password, then tick **Let AI programs ask to come in**.
+2. **Copy for Claude Code** gives a command to run in a terminal. **Copy for other apps** gives the settings most other AI programs take.
+3. Ask the AI something about your lore. It shows you a code, and "wants to come in" appears at the bottom left of Lorebook.
+4. Click that line and check that the code is the same. Choose whether it may change things or only read, and whether it may open your other games. Then type your app password.
+
+An AI you did not let in gets nothing, not even the name of the game. The yes is for that one connection. No key is kept anywhere, so there is none for another program to find and use. It ends when the AI program closes, when you lock or close Lorebook, or after an hour without a question. **Disconnect** in Settings ends it at once, and **Don't allow** keeps that connection from asking again.
+
+- **An AI makes up its own name.** The code is what tells yours from another one. If something wants to come in and no AI of yours shows that code, choose Don't allow.
+- **Never type the app password into an AI chat.** It only goes into Lorebook.
+- **What an AI you let in reads goes to the company that runs it**, like anything else you show it.
+- **It does not guard against a program that can change Lorebook's own files, watch what you type or read the computer's memory.**
+
+#### What it can do
+
+| | Tools |
+| --- | --- |
+| Look | `list_notes` `read_notes` `search_notes` `list_note_versions` `read_note_version` `read_timeline` `read_map` `read_graph` `see_picture` `read_history` `list_backups` `list_games` |
+| Notes | `create_notes` `write_note` `edit_note` `append_to_note` `rename_note` `tag_notes` `color_notes` `move_notes` `sort_notes` `link_notes` `unlink_notes` `delete_notes` `restore_note_version` `add_picture_to_note` |
+| Graph | `place_in_graph` `tidy_graph` |
+| Maps | `create_map` `change_map` `delete_map` `put_on_map` `change_on_map` `draw_on_map` `remove_from_map` |
+| Timelines | `create_timeline` `change_timeline` `delete_timeline` `add_timeline_events` `add_timeline_eras` `add_timeline_rows` `change_on_timeline` `remove_from_timeline` |
+| Games and the app | `undo_last_change` `show_in_app` `open_game` `create_game` `rename_game` `delete_game` `restore_backup` `change_settings` |
+
+It cannot touch passwords, AI access, the shared folder, exports, imports or updates. Those are for you alone.
+
+#### Taking back what it did
+
+- **Undo last change** in Settings takes back its last change, and again the ones before it, up to 20, as long as nothing else changed since. The AI can do that too.
+- A backup is made before the first change of each AI you let in. It is in the list under Backups as "before AI changes", and the last 10 are kept.
+- Older versions of a note say which AI wrote them, and the history in Settings says how many changes it made.
+- Deleting a game always asks you first. A note you are writing in is left alone.
+
+In a shared folder, what an AI changes goes to everyone, as your own changes do.
+
+It does not use the network: AI programs reach it through a named pipe on Windows and a socket file on Mac and Linux. The portable Windows version and the Linux AppImage need [Node](https://nodejs.org) installed for this.
 
 ### Shared folder
 
@@ -120,6 +160,8 @@ On Windows, build from a folder with a short path. The installer tool cannot rea
 | `electron/files.js` | Backups and shared folders on disk |
 | `electron/move.js` | Swapping the stored notes for an encrypted copy when an app password is set |
 | `electron/update.js` | Finding and installing a newer version |
+| `electron/mcp.js` | Passing questions from AI programs to the page, and its answers back |
+| `electron/mcp-bridge.js` | The MCP server an AI program starts, and how each tool is described to it. A copy of it is put next to the app's data |
 | `electron/make-icon.js` | Turns `build/icon.svg` into `build/icon.png` (`npm run icon`) |
 | `.github/workflows/desktop.yml` | Builds the three versions on GitHub |
 
@@ -141,5 +183,7 @@ node src/build.js lorebook.html
 | `6-time.js` | Timelines: reading dates, drawing, and changing what is on them |
 | `7-desktop.js` | What only the desktop app does: backups, the shared folder, updates |
 | `8-lock.js` | The app password: encrypting what is kept, and opening it again |
-| `9-main.js` | Wiring the page to the code, and start-up |
+| `9-ai.js` | AI access: who may come in, and undoing what they did |
+| `10-ai-tools.js` | What an AI can ask for |
+| `11-main.js` | Wiring the page to the code, and start-up |
 | `body.html`, `style.css` | The page and its looks |

@@ -291,15 +291,27 @@ function seeLine(id) {
 }
 
 /* ---------- timelines: making and choosing ---------- */
-function createLine() {
+function createLine(as, quiet) {
   const now = Date.now(), names = new Set(lineList().map(l => l.name));
-  let name = 'Timeline';
-  for (let i = 2; names.has(name); i++) name = 'Timeline ' + i;
+  let name = as || 'Timeline';
+  if (!as) for (let i = 2; names.has(name); i++) name = 'Timeline ' + i;
   const l = { id: uid(), name, c: now, t: now, even: false, neg: NEG, items: {}, gone: {} };
   state.timelines[l.id] = l;
   forgetMerge();
-  openLine(l.id);
+  if (quiet && curLine()) save(); else openLine(l.id);
   return l;
+}
+function dropLine(l) {
+  delete state.timelines[l.id]; state.timelinesGone[l.id] = later(mapNewest(l));
+  forgetMerge();
+  const next = curLine() || lineList()[0];
+  if (!curLine()) openLine(next ? next.id : null); else save();
+}
+/* After other words make a year count backwards: what moves because of it. */
+function resettle(l) {
+  const moved = {};
+  for (const it of lineShown(l)) { const now = settleDates(Object.assign({}, it), l); if (now.x !== it.x || now.y !== it.y) moved[it.id] = now; }
+  return moved;
 }
 function resetTime() { closeTimeEdit(); Object.assign(TL, { sel: null, arm: null, ptr: null, undo: [], redo: [], fitted: false }); moveLineGhost(null); }
 function openLine(id) {
@@ -326,16 +338,12 @@ async function timeMenuDo(what) {
     const t = await ask({ title: 'Years before zero end in', input: l.neg, placeholder: NEG, ok: 'Save' });
     if (t === null || !state.timelines[l.id]) return;
     l.neg = t.replace(/\s+/g, ' ').slice(0, 60); touch();
-    const moved = {};
-    for (const it of lineShown(l)) { const now = settleDates(Object.assign({}, it), l); if (now.x !== it.x || now.y !== it.y) moved[it.id] = now; }
+    const moved = resettle(l);
     if (Object.keys(moved).length) doLine(moved);
     TL.fitted = false; showTime();
   } else if (what === 'delete') {
     if (!(await ask({ title: `Delete “${l.name}”?`, ok: 'Delete', danger: true })) || !state.timelines[l.id]) return;
-    delete state.timelines[l.id]; state.timelinesGone[l.id] = later(mapNewest(l));
-    forgetMerge();
-    const next = lineList()[0];
-    openLine(next ? next.id : null);
+    dropLine(l);
     toast(`Deleted “${clip(l.name, 40)}”`, () => {
       l.t = later(state.timelinesGone[l.id]);  // newer than the deletion, in case that already reached another copy
       state.timelines[l.id] = l; delete state.timelinesGone[l.id];
@@ -374,7 +382,14 @@ function settleDates(it, line) {
   }
   return it;
 }
-/* Sets a name or a date somebody typed. The first year on a timeline takes everything without one along, so their order stays. */
+/* The first year on a timeline takes everything without one along, so their order stays: what else moves when was becomes it. */
+function movesAlong(l, was, it) {
+  const others = lineShown(l).filter(o => o.id !== it.id), out = {};
+  if (it.x !== was.x && readDate(it.d, l) && !readDate(was.d, l) && !others.some(o => readDate(o.d, l) || readDate(o.e, l)))
+    for (const o of others) out[o.id] = Object.assign({}, o, { x: r3(o.x + it.x - was.x), y: o.y === null ? null : r3(o.y + it.x - was.x) });
+  return out;
+}
+/* Sets a name or a date somebody typed. */
 function setLineField(id, field, value) {
   const l = curLine(), was = l && l.items[id];
   if (!was) return;
@@ -385,9 +400,7 @@ function setLineField(id, field, value) {
     if (two) { it.d = two[0].slice(0, 80); it.e = two[1].slice(0, 80); } else it[field] = text.slice(0, 80);
     if (field === 'e' && it.k === 'e') { if (!text) it.y = null; else if (it.y === null) it.y = r3(it.x + 80 / TL.k); }
     settleDates(it, l);
-    const others = lineShown(l).filter(o => o.id !== id);
-    if (it.x !== was.x && readDate(it.d, l) && !readDate(was.d, l) && !others.some(o => readDate(o.d, l) || readDate(o.e, l)))
-      for (const o of others) changes[o.id] = Object.assign({}, o, { x: r3(o.x + it.x - was.x), y: o.y === null ? null : r3(o.y + it.x - was.x) });
+    Object.assign(changes, movesAlong(l, was, it));
   }
   if (Object.entries(changes).every(([k, v]) => lineItemSig(v) === lineItemSig(l.items[k]))) return;
   const far = it.x !== was.x;

@@ -15,22 +15,23 @@ async function backupText() {
   return `{"format":"lorebook-backup","version":1,"game":${head},"state":${kept},"assets":${JSON.stringify(await packAssets(pics))}}`;
 }
 const isBare = () => !Object.keys(state.notes).length && !Object.keys(state.maps).length && !Object.keys(state.timelines).length;
+/* before: true for the copy made before a restore, 'ai' for the one made before an AI changes anything. */
 async function backupNow(before) {
   if (!desk || LK.still || isBare()) return;
   const g = currentGame();
   BK.saves = saves; BK.t = Date.now();
   try {
     const text = await backupText();
-    if (!LK.key) { await desk.backup(g.id, g.title, text, !!before); return; }
+    if (!LK.key) { await desk.backup(g.id, g.title, text, before || false); return; }
     const sig = H([text]);                                // encrypted, no two look the same, so what the last one held is remembered
     if (!before && g.backed === sig) return;
-    await desk.backup(g.id, '', await lockBackup(text), !!before);
+    await desk.backup(g.id, '', await lockBackup(text), before || false);
     if (!before) { g.backed = sig; saveNow(); }
   }
   catch (e) { if (!BK.told) { BK.told = true; toast("Couldn't write a backup"); } if (before) throw e; }
 }
 const backupDue = () => { if (BK.saves !== saves && Date.now() - BK.t > BACKUP_GAP) return backupNow(); };
-const backupName = d => new Date(d.slice(0, 10) + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + (d.endsWith('-before') ? ', before a restore' : '');
+const backupName = d => new Date(d.slice(0, 10) + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + (d.endsWith('-before') ? ', before a restore' : d.includes('-ai-') ? ', ' + new Date(`${d.slice(0, 10)}T${d.slice(-4, -2)}:${d.slice(-2)}`).toLocaleTimeString(undefined, { timeStyle: 'short' }) + ', before AI changes' : '');
 async function restoreBackup(name) {
   const g = currentGame();
   let d = null;
@@ -55,8 +56,8 @@ async function importBackup(d) {
   if (meta.current === d.game.id) rewind(d);
 }
 /* Puts the game back to what a backup holds. It is done as changes made now, on top of what other people already have,
-   so their copies follow it instead of bringing the newer text straight back. */
-function rewind(d) {
+   so their copies follow it instead of bringing the newer text straight back. said: what the history calls it, when an AI did it. */
+function rewind(d, said) {
   const now = Date.now(), snap = JSON.stringify(state), old = d.state, want = {};
   for (const raw of Object.values(old.notes)) {
     const n = cleanNote(raw);
@@ -91,11 +92,11 @@ function rewind(d) {
   for (const [id, l] of Object.entries(old.layout || {})) if (state.notes[id] && l && Number.isFinite(l.x) && Number.isFinite(l.y)) state.layout[id] = { x: l.x, y: l.y, p: l.p ? 1 : 0 };
   if (d.assets && typeof d.assets === 'object') for (const id of usedPics()) takeAsset(d.assets, id);
   resetGraph();
-  logEvent('Restored a backup');
-  undoSnap = { game: meta.current, json: snap, restore: true };
+  logEvent(said || 'Restored a backup');
+  undoSnap = said ? null : { game: meta.current, json: snap, restore: true };
   afterBulkChange();
   if (meta.view === 'graph') showGraph();
-  toast('Restored', undoMerge);
+  if (!said) toast('Restored', undoMerge);
 }
 
 /* ---------- the shared folder ---------- */
@@ -328,6 +329,8 @@ function startDesk() {
   if (!desk) return;
   desk.guard({ on: !!LK.key, shots: meta.shots });
   if (LK.key) setTimeout(() => lockBackups().catch(() => {}), 3000);
+  desk.onAi(aiAsk, aiGone);
+  aiListen();
   desk.onUpdate(renderUpdate);
   sync();
   setInterval(sync, SYNC_EVERY);

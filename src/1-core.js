@@ -231,6 +231,8 @@ function loadAll() {
       ...(typeof g.backed === 'string' ? { backed: g.backed } : {}),                                            // what its last encrypted backup held
       ...(typeof g.sent === 'string' ? { sent: g.sent, sentFor: g.sentFor } : {}) }));                          // what was last put in the shared folder
     meta.shots = m.shots === true;                // screenshots allowed even with an app password
+    meta.ai = m.ai === true;                      // AI programs may ask to be let in, which also takes an app password
+    meta.aiEdit = m.aiEdit !== false; meta.aiAll = m.aiAll === true;      // what was ticked for the last one: changing things, all games
     if (/^[0-9a-f]{24}$/.test(m.device)) meta.device = m.device;
     meta.current = meta.games.some(g => g.id === m.current) ? m.current : (meta.games[0] ? meta.games[0].id : null);
   }
@@ -646,12 +648,14 @@ function blocksMd(el) {
 const toMarkup = el => blocksMd(el).join('\n\n').replace(/^\n+|\s+$/g, '');
 
 /* ---------- changing notes ---------- */
+/* Who a change is by: you, or an AI you let in. */
+const writer = () => AI.as ? [meta.name, AI.as].filter(Boolean).join(' · ').slice(0, 60) : meta.name;
 /* Every change to a note's content goes through here, so the last shared version is kept for merging. */
 function edit(n, change) {
   keepVersion(n);
   if (n.syncedHash && !n.base && hashOf(n) === n.syncedHash) n.base = content(n);
   change(n);
-  n.updatedAt = Date.now(); n.editedBy = meta.name;
+  n.updatedAt = Date.now(); n.editedBy = writer();
   if (n.base && hashOf(n) === n.syncedHash) delete n.base;
   forgetMerge();
 }
@@ -667,7 +671,7 @@ function changed() {
 function createNote(props) {
   const now = Date.now();
   const n = Object.assign({ id: uid(), title: '', parent: null, tags: [], links: [], color: null, body: '',
-    createdAt: now, updatedAt: now, editedBy: meta.name, syncedHash: null, history: [] }, props);
+    createdAt: now, updatedAt: now, editedBy: writer(), syncedHash: null, history: [] }, props);
   if (!n.parent && n.color == null) n.color = nextRootColor();
   state.notes[n.id] = n;
   if (n.parent) delete state.collapsed[n.parent];

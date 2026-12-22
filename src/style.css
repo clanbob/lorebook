@@ -115,9 +115,9 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
 #tree .c { font-size: 12px; line-height: 16px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #side footer { padding: 8px 12px 12px; display: grid; gap: 8px; }
 .trio { display: grid; grid-template-columns: 1fr 1fr 32px; gap: 6px; }
-#syncLine { height: 24px; padding: 0 6px; display: flex; align-items: center; gap: 6px; background: none; font-size: 12px; color: var(--muted); text-align: left; }
-#syncLine:hover { color: var(--ink); background: var(--hover); }
-#syncLine.todo { color: var(--warn); }
+#syncLine, #aiLine { height: 24px; padding: 0 6px; display: flex; align-items: center; gap: 6px; background: none; font-size: 12px; color: var(--muted); text-align: left; }
+#syncLine:hover, #aiLine:hover { color: var(--ink); background: var(--hover); }
+#syncLine.todo, #aiLine.todo { color: var(--warn); }
 #warn { font-size: 12px; line-height: 16px; color: var(--neg); }
 
 /* Notes */
@@ -460,8 +460,13 @@ dialog label.opt.save { margin-top: 8px; accent-color: var(--accent); }
 #shareBox .pass { width: 100%; }
 #shareBox .path { display: flex; align-items: center; gap: 6px; max-width: 100%; }
 #shareBox .path span { overflow: hidden; text-overflow: ellipsis; }
+#aiBox { display: grid; gap: 8px; }
+#aiBox .opt { margin: 0; padding: 0; accent-color: var(--accent); }
+#aiBox .picks button { font-size: 14px; color: var(--ink); }
+#aiBox .who { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink2); }
+#aiBox .who span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #deskVer { display: flex; gap: 10px; margin-top: 16px; }
-#askInput { margin-top: 14px; }
+#askInput, #aiPass { margin-top: 14px; }
 .picks { display: flex; flex-wrap: wrap; gap: 6px; }
 .picks button { white-space: normal; height: auto; min-height: 32px; padding: 4px 12px; text-align: left; display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; }
 .picks button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); font-weight: 600; }

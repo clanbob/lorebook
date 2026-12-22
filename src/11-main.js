@@ -316,7 +316,7 @@ $('timeMenu').onclick = e => {
   closeMenus();
   if (b.dataset.line) { if (b.dataset.line !== state.curTimeline) openLine(b.dataset.line); } else timeMenuDo(b.dataset.do);
 };
-$('timeNew').onclick = createLine;
+$('timeNew').onclick = () => createLine();
 $('timeTools').onclick = e => {
   const b = e.target.closest('button'), r = board.getBoundingClientRect(), mid = r.left + (r.width + gutter()) / 2;
   if (!b) return;
@@ -374,6 +374,13 @@ $('bkRestore').onclick = () => { const d = $('bkPick').value; $('setDlg').close(
 $('bkShow').onclick = () => desk.showBackups(meta.current);
 $('verCheck').onclick = checkUpdate;
 $('syncLine').onclick = syncClick;
+$('aiLine').onclick = aiClick;
+$('aiBox').onclick = aiBoxClick;
+$('aiBox').onchange = aiSwitch;
+$('aiDlg').querySelector('form').onsubmit = e => { e.preventDefault(); if (aiDone) aiDone('ok'); };
+$('aiCancel').onclick = () => { if (aiDone) aiDone(null); };
+$('aiNo').onclick = () => { if (aiDone) aiDone('no'); };
+$('aiDlg').onclose = () => { if (!$('aiDlg').open && aiDone) aiDone(null); };            // closed with Escape
 $('updateBtn').onclick = takeUpdate;
 $('name').oninput = e => { meta.name = e.target.value.trim().slice(0, 60); save(); };
 $('themes').onclick = e => {

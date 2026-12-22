@@ -2,8 +2,8 @@
 // The page only ever names a game and a file. Which folder that is on disk is decided here, so a page cannot reach other files.
 const fs = require('fs/promises'), path = require('path');
 
-const ID = /^[a-z0-9-]{8,64}$/i, BACKUP = /^\d{4}-\d\d-\d\d(-before)?$/, SHARED = /^lorebook-(notes|pic)-[a-z0-9-]{8,64}\.json$/i;
-const KEEP_DAYS = 14, KEEP_BEFORE = 3;
+const ID = /^[a-z0-9-]{8,64}$/i, BACKUP = /^\d{4}-\d\d-\d\d(-before|-ai-\d{4})?$/, SHARED = /^lorebook-(notes|pic)-[a-z0-9-]{8,64}\.json$/i;
+const KEEP_DAYS = 14, KEEP_BEFORE = 3, KEEP_AI = 10;
 
 const need = (ok, what) => { if (!ok) throw new Error('bad ' + what); };
 const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'game';
@@ -33,15 +33,16 @@ module.exports = userData => {
     const names = dir ? await fs.readdir(dir).catch(() => []) : [];
     return names.filter(f => f.endsWith('.json') && BACKUP.test(f.slice(0, -5))).map(f => f.slice(0, -5)).sort().reverse();
   }
-  // before: the copy made right before a backup is put back
+  // before: true for the copy made right before a backup is put back, 'ai' for the one before an AI changes things, which is named after the time
   async function backup(id, title, text, before) {
     need(isText(text), 'backup');
-    const dir = await gameDir(id, String(title || '')), all = await days(dir), name = today() + (before ? '-before' : '');
-    const newest = all.find(d => !d.endsWith('-before'));
+    const dir = await gameDir(id, String(title || '')), all = await days(dir), now = new Date(), clock = String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0');
+    const name = today(now) + (before === 'ai' ? '-ai-' + clock : before ? '-before' : ''), newest = all.find(d => d.length === 10);
+    if (before === 'ai' && all.includes(name)) return true;       // the older of two from the same minute is the one to keep
     if (!before && newest && newest !== name && await fs.readFile(path.join(dir, newest + '.json'), 'utf8').catch(() => '') === text) return false;      // nothing changed since
     await replaceFile(path.join(dir, name + '.json'), text);
-    const now = await days(dir);
-    for (const d of [...now.filter(d => !d.endsWith('-before')).slice(KEEP_DAYS), ...now.filter(d => d.endsWith('-before')).slice(KEEP_BEFORE)]) await fs.unlink(path.join(dir, d + '.json')).catch(() => {});
+    const have = await days(dir);
+    for (const d of [...have.filter(d => d.length === 10).slice(KEEP_DAYS), ...have.filter(d => d.endsWith('-before')).slice(KEEP_BEFORE), ...have.filter(d => d.includes('-ai-')).slice(KEEP_AI)]) await fs.unlink(path.join(dir, d + '.json')).catch(() => {});
     return true;
   }
   const backups = async id => days(await gameDir(id));

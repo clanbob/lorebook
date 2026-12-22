@@ -28,6 +28,8 @@
       "electron/preload.js",
       "electron/files.js",
       "electron/move.js",
+      "electron/mcp.js",
+      "electron/mcp-bridge.js",
       "electron/update.js",
       "lorebook.html",
       "build/icon.png",

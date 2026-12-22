@@ -17,6 +17,7 @@
   <footer>
     <div id="warn" hidden>Not saving. Export to keep your work.</div>
     <button id="updateBtn" class="primary" hidden></button>
+    <button id="aiLine" hidden></button>
     <button id="syncLine" hidden></button>
     <div class="trio">
       <button id="import">Import</button>
@@ -228,6 +229,7 @@
       <div class="pass"><select id="bkPick"></select><button type="button" id="bkRestore">Restore</button><button type="button" id="bkShow" class="icon" aria-label="Open the folder" title="Open the folder"></button></div>
     </div>
     <div class="fld" id="deskLock" hidden>App password <div id="lockBox"></div></div>
+    <div class="fld" id="deskAi" hidden>AI access <div id="aiBox"></div></div>
     <div class="fld" id="logBox">History <ul id="logList"></ul></div>
     <div id="deskVer" class="lbl" hidden><span id="verText"></span><button type="button" class="link" id="verCheck">Check for updates</button></div>
     <menu><button value="ok" class="primary">Done</button></menu>
@@ -240,6 +242,23 @@
     <p id="lockText" role="status" hidden></p>
     <input type="password" id="lockInput" maxlength="80" placeholder="Password" aria-label="Password" autocomplete="off">
     <menu><button id="lockOk" class="primary">Open</button></menu>
+  </form>
+</dialog>
+
+<dialog id="aiDlg">
+  <form method="dialog">
+    <h2 id="aiTitle"></h2>
+    <p id="aiText"></p>
+    <input type="password" id="aiPass" maxlength="80" placeholder="App password" aria-label="App password" autocomplete="off">
+    <div class="opts">
+      <label class="opt"><input type="checkbox" id="aiEdit"> <span>Let it change and delete things</span></label>
+      <label class="opt" id="aiAllRow"><input type="checkbox" id="aiAll"> <span>All my games</span></label>
+    </div>
+    <menu>
+      <button type="button" id="aiCancel">Cancel</button>
+      <button type="button" id="aiNo">Don't allow</button>
+      <button value="ok" class="primary">Allow</button>
+    </menu>
   </form>
 </dialog>
 

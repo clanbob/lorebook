@@ -217,6 +217,7 @@ async function removeLock() {
   const raw = await askCurrent('Remove password');
   if (!raw) return;
   raw.fill(0);
+  meta.ai = false; aiListen();                            // without a password there is nothing to ask for
   await holdStill();
   lockWait('Decrypting');
   LK.rec.off = true;
@@ -276,6 +277,7 @@ function renderLock() {
     ? '<div class="picks"><button type="button" data-lock="now">Lock now</button><button type="button" data-lock="change">Change</button><button type="button" data-lock="off">Remove</button></div>' +
       `<label class="opt save"><input type="checkbox" id="hideShots"${meta.shots ? '' : ' checked'}> <span>Hide from screenshots</span></label>`
     : '<button type="button" data-lock="set">Set a password</button>';
+  renderAi();
 }
 function lockClick(e) {
   const b = e.target.closest('[data-lock]');
