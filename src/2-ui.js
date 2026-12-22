@@ -197,11 +197,26 @@ function openNote(id, startEditing) {
   $('pageView').scrollTop = 0;
 }
 const linkTo = (id, cls) => `<a class="${cls}" data-id="${id}" tabindex="0" role="link">${esc(titleOf(id))}</a>`;
+/* Every note connected to this one, whichever of the two the link was made in, in the text or in the graph. With cut, a link that
+   was only drawn in the graph has an x. One that is written in a text goes when that text does. */
+function linkChips(n, cut) {
+  const out = [...outLinks(n)].filter(id => state.notes[id]), back = allNotes().filter(o => o.id !== n.id && !out.includes(o.id) && outLinks(o).has(n.id)).map(o => o.id).sort((a, b) => byName(titleOf(a), titleOf(b)));
+  const written = wikiTargets(n.body), all = out.concat(back);
+  if (!all.length) return '';
+  return `<span class="lead" title="Linked notes">${icon('link', 15)}</span>` + all.map(id => cut && !written.has(id) && !wikiTargets(state.notes[id].body).has(n.id)
+    ? `<span class="chip">${linkTo(id, '')}<button class="x" data-unlink="${id}" aria-label="Remove the link to ${esc(titleOf(id))}">${icon('x', 12)}</button></span>`
+    : linkTo(id, 'chip')).join('');
+}
+function renderLinks() {
+  const n = state.notes[currentId], h = n ? linkChips(n, editing) : '';
+  $('links').hidden = !h;
+  $('links').innerHTML = h;
+}
 function treeOptions(first, skip, selected) {
   let o = `<option value="">${first}</option>`;
   const walk = (id, d) => {
-    if (skip(id) === 'branch') return;
-    if (!skip(id)) o += `<option value="${id}"${id === selected ? ' selected' : ''}>${'   '.repeat(d)}${esc(titleOf(id))}</option>`;
+    if (skip(id)) return;                                      // and everything inside it
+    o += `<option value="${id}"${id === selected ? ' selected' : ''}>${'   '.repeat(d)}${esc(titleOf(id))}</option>`;
     for (const k of T.kids[id]) walk(k, d + 1);
   };
   for (const id of T.roots) walk(id, 0);
@@ -240,24 +255,14 @@ function renderNote() {
   $('showOnMap').hidden = !noteMarks(n.id).length;
   if (editing) {
     const inside = new Set(descendants(n.id));
-    $('parent').innerHTML = treeOptions('Nothing', id => id === n.id || inside.has(id) ? 'branch' : false, T.parent[n.id]);
+    $('parent').innerHTML = treeOptions('Nothing', id => id === n.id || inside.has(id), T.parent[n.id]);
     $('swatches').innerHTML = `<button class="auto" data-c="" aria-pressed="${n.color == null}">Auto</button>` +
       PALETTE.map((c, i) => `<button data-c="${i}" aria-pressed="${n.color === i}" aria-label="${PALETTE_NAMES[i]}" title="${PALETTE_NAMES[i]}" style="--c:${c}"></button>`).join('');
   } else {
     $('view').innerHTML = md(n.body); showPics($('view'));
   }
   $('insideList').innerHTML = T.kids[n.id].map(id => cardHtml(id)).join('') + addCard(n.id);
-  // one row of linked notes: the ones this note points at, then the ones that point at it
-  const out = n.links.filter(l => state.notes[l]);
-  const back = allNotes().filter(o => o.id !== n.id && !out.includes(o.id) && outLinks(o).has(n.id)).map(o => o.id);
-  let row = '';
-  if (editing) {
-    row = out.map(l => `<span class="chip">${linkTo(l, '')}<button class="x" data-unlink="${l}" aria-label="Remove the link to ${esc(titleOf(l))}">${icon('x', 12)}</button></span>`).join('') +
-      back.map(l => linkTo(l, 'chip')).join('') +
-      `<select id="linkPick" aria-label="Link a note">${treeOptions('Link a note…', id => id === n.id || out.includes(id))}</select>`;
-  } else row = out.concat(back).map(l => linkTo(l, 'chip')).join('');
-  $('links').hidden = !row;
-  $('links').innerHTML = row ? `<span class="lead" title="Linked notes">${icon('link', 15)}</span>` + row : '';
+  renderLinks();
 }
 function onEdit() {
   const n = state.notes[currentId];
@@ -368,7 +373,7 @@ function exec(cmd, val) { edFocus(); document.execCommand(cmd, false, val); }
 function restoreRange(r) { const b = $('body'); b.focus(); const s = getSelection(); s.removeAllRanges(); s.addRange(r); edRange = r; }
 function withCss(cmd, val) { edFocus(); document.execCommand('styleWithCSS', false, true); document.execCommand(cmd, false, val); document.execCommand('styleWithCSS', false, false); }
 /* A change made to the page directly rather than through a command still has to reach the note. */
-function edChanged() { edEmpty(); onEdit(); edState(); }
+function edChanged() { edEmpty(); onEdit(); renderLinks(); edState(); }
 
 /* the commands */
 function setStyle(tag) {
@@ -563,7 +568,7 @@ function edInput(e) {
     const li = inEd('li');
     if (li) { const prev = li.previousElementSibling; if (prev && prev.classList.contains('task')) li.classList.add('task'); li.classList.remove('done'); }
   }
-  edEmpty(); onEdit();
+  edEmpty(); onEdit(); renderLinks();
 }
 /* Pasted pages keep the formatting the markup can hold and nothing else. */
 function edPaste(e) {

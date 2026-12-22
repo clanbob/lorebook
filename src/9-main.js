@@ -133,7 +133,6 @@ $('showInGraph').onclick = () => { const id = currentId; setView('graph'); if (s
 $('showOnMap').onclick = () => showNoteOnMap(currentId);
 $('pageView').addEventListener('click', pageClick);
 $('pageView').addEventListener('keydown', pageClick);
-$('links').addEventListener('change', e => { if (e.target.id === 'linkPick' && e.target.value) addLink(currentId, e.target.value); });
 
 /* the graph */
 svg.addEventListener('pointerdown', graphDown);

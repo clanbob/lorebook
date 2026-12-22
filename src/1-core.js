@@ -761,17 +761,18 @@ async function deleteNote(id) {
   }, 15000);
   return true;
 }
+/* A link drawn in the graph. It joins two notes and has no direction, so nothing is added when they are linked already. */
 function addLink(a, b) {
-  const n = state.notes[a];
-  if (!n || a === b || !state.notes[b] || n.links.includes(b)) return;
+  const n = state.notes[a], o = state.notes[b];
+  if (!n || !o || n === o || outLinks(n).has(b) || outLinks(o).has(a)) return;
   edit(n, () => n.links.push(b));
   changed();
   if (meta.view === 'pages') renderNote();
 }
 function removeLink(a, b) {
-  const n = state.notes[a];
-  if (!n || !n.links.includes(b)) return;
-  edit(n, () => { n.links = n.links.filter(l => l !== b); });
+  const cut = [[a, b], [b, a]].filter(([x, y]) => state.notes[x] && state.notes[x].links.includes(y));
+  if (!cut.length) return;
+  for (const [x, y] of cut) { const n = state.notes[x]; edit(n, () => { n.links = n.links.filter(l => l !== y); }); }
   changed();
   if (meta.view === 'pages') renderNote();
 }

@@ -325,10 +325,8 @@ function renderInspector() {
   $('insp').style.setProperty('--c', g.color);
   $('inspTitle').textContent = n.title || 'Untitled';
   $('inspBody').innerHTML = md(n.body); showPics($('inspBody'));
-  const links = n.links.filter(l => state.notes[l]);
-  $('inspLinks').hidden = !links.length;
-  $('inspLinks').innerHTML = links.map(l =>
-    `<span class="chip">${linkTo(l, '')}<button class="x" data-unlink="${l}" aria-label="Remove the link to ${esc(titleOf(l))}">${icon('x', 12)}</button></span>`).join('');
+  $('inspLinks').innerHTML = linkChips(n, true);
+  $('inspLinks').hidden = !$('inspLinks').innerHTML;
   $('inspUnpin').hidden = !g.pin;
 }
 function selectNode(id) {

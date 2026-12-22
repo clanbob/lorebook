@@ -4,8 +4,8 @@ Notes about a game's lore, kept in one HTML file.
 
 Open `lorebook.html` in a browser. There is no server and no account, and the page is blocked from using the network. Everything stays in that browser until you export it.
 
-- **Notes** hold other notes. Writing `[[Name]]` in a note links it to another, and typing `[[` suggests names. Drag a note onto another to put it inside, or between two to put it there. A click on a tag lists the notes that have it.
-- **Graph** shows how the notes connect.
+- **Notes** hold other notes. Type `[[` in a note to link another one. Below each note are all the notes linked to it, from either side. Drag a note onto another to put it inside, or between two to put it there. A click on a tag lists the notes that have it.
+- **Graph** shows how the notes connect. Drag the + of a note onto another to link them there.
 - **Map** holds maps of the world: a picture or blank paper, with notes pinned on it, stamps and drawing.
 - **Timeline** puts notes in the order things happened. See [Timelines](#timelines).
 - **Export** saves one file to send to someone. **Import** merges their file into yours and only asks about the places where you both changed the same thing.
