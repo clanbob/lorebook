@@ -379,6 +379,10 @@ dialog { background: var(--card); color: var(--ink); border: 1px solid var(--lin
 dialog[open] { animation: pop 160ms var(--ease); }
 @keyframes pop { from { opacity: 0; transform: translateY(6px); } }
 dialog::backdrop { background: rgb(0 0 0 / 55%); }
+#lockDlg { width: min(340px, 92vw); }
+#lockDlg::backdrop { background: var(--bg); }
+#lockDlg input { width: 100%; margin-top: 14px; }
+#lockForm.wait input, #lockForm.wait menu { display: none; }
 dialog h2 { font: 700 18px/24px var(--sans); margin: 0; overflow-wrap: anywhere; }
 dialog p { margin: 6px 0 0; color: var(--ink2); }
 dialog menu { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 0; margin: 20px 0 0; }
@@ -392,7 +396,7 @@ dialog .pass button { flex: none; font-size: 14px; color: var(--ink); }
 dialog label.opt.save { margin-top: 8px; accent-color: var(--accent); }
 .fld select { font-size: 14px; color: var(--ink); }
 #shareBox { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: start; }
-#shareBox > button:not(.link) { font-size: 14px; color: var(--ink); }
+#shareBox > button:not(.link), #lockBox button { font-size: 14px; color: var(--ink); }
 #shareBox .pass { width: 100%; }
 #shareBox .path { display: flex; align-items: center; gap: 6px; max-width: 100%; }
 #shareBox .path span { overflow: hidden; text-overflow: ellipsis; }
@@ -688,9 +692,19 @@ dialog.big > footer { display: flex; align-items: center; gap: 8px; padding: 12p
     <div class="fld" id="deskBack" hidden><label for="bkPick">Backups</label>
       <div class="pass"><select id="bkPick"></select><button type="button" id="bkRestore">Restore</button><button type="button" id="bkShow" class="icon" aria-label="Open the folder" title="Open the folder"></button></div>
     </div>
+    <div class="fld" id="deskLock" hidden>App password <div id="lockBox"></div></div>
     <div class="fld" id="logBox">History <ul id="logList"></ul></div>
     <div id="deskVer" class="lbl" hidden><span id="verText"></span><button type="button" class="link" id="verCheck">Check for updates</button></div>
     <menu><button value="ok" class="primary">Done</button></menu>
+  </form>
+</dialog>
+
+<dialog id="lockDlg" closedby="none">
+  <form method="dialog" id="lockForm">
+    <h2>Lorebook</h2>
+    <p id="lockText" role="status" hidden></p>
+    <input type="password" id="lockInput" maxlength="80" placeholder="Password" aria-label="Password" autocomplete="off">
+    <menu><button id="lockOk" class="primary">Open</button></menu>
   </form>
 </dialog>
 
@@ -807,7 +821,7 @@ const icon = (name, size) => `<svg class="ic" viewBox="0 0 24 24" width="${size 
            items (stamps, note pins and pen strokes, each with the time it last changed), gone (when items were removed). */
 let meta = { name: '', view: 'pages', theme: 'slate', current: null, games: [] };
 let state = blankGame();
-let currentId = null, query = '', editing = false, storageOk = true, saveTimer = 0, undoSnap = null;
+let currentId = null, query = '', editing = false, started = false, storageOk = true, saveTimer = 0, undoSnap = null;
 let T = { parent: {}, kids: {}, roots: [], byTitle: new Map() };
 const G = { nodes: [], byId: new Map(), edges: [], k: 1, tx: 0, ty: 0, alpha: 0, raf: 0, camRaf: 0, glideRaf: 0, glideT: 0,
   sel: null, hover: null, pick: null, drag: null, renaming: null, dirty: true, fitted: false };
@@ -830,8 +844,23 @@ function uid() {
   const b = crypto.getRandomValues(new Uint8Array(12));
   return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
 }
-const newRev = () => uid().slice(0, 12);
-const HIST_MAX = 120;                             // how many shared versions a note remembers having been through
+/* A shared version is named by the device that made it (12 digits) and when (12 more). A device builds each version on its last one,
+   so having one of its versions means having all its earlier ones. Names from before 1.3.0 are shorter and stand only for themselves. */
+const HIST_MAX = 60;                              // how many shared versions a note lists
+const byDevice = r => r.length === 24, madeBy = r => r.slice(0, 12);
+const histHas = (list, rev) => list.includes(rev) || (byDevice(rev) && list.some(r => byDevice(r) && madeBy(r) === madeBy(rev) && r >= rev));
+function newRev(list) {                           // always later than this device's last one, even if the clock was set back
+  const me = meta.device.slice(0, 12), t = Math.max(Date.now(), ...list.filter(r => byDevice(r) && madeBy(r) === me).map(r => parseInt(r.slice(12), 16) + 1));
+  return me + t.toString(16).padStart(12, '0');
+}
+/* Shortens a list. The first to go are versions that a later one from the same device stands for. */
+function trimHist(list) {
+  let over = list.length - HIST_MAX;
+  if (over <= 0) return list;
+  const newest = new Map(list.filter(byDevice).sort().map(r => [madeBy(r), r]));
+  const out = list.filter(r => !(over > 0 && byDevice(r) && newest.get(madeBy(r)) !== r && over--));
+  return out.slice(-HIST_MAX);
+}
 /* Bytes as text and back. toB64 gives '' if they could not be read; fromB64 throws on text that is not base64. */
 const toB64 = blob => new Promise(res => {
   const fr = new FileReader();
@@ -909,7 +938,7 @@ function cleanOrder(raw) {
 }
 function readGame(id) {
   let s = null;
-  try { s = JSON.parse(localStorage.getItem(GAME_KEY + id) || 'null'); } catch (e) { storageOk = false; }
+  try { s = JSON.parse(storeGet(GAME_KEY + id) || 'null'); } catch (e) { storageOk = false; }
   const g = blankGame();
   if (s && typeof s === 'object') {
     for (const k of ['notes', 'deleted', 'layout', 'collapsed', 'order', 'maps', 'mapsGone']) if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) g[k] = s[k];
@@ -922,8 +951,8 @@ function readGame(id) {
 function loadAll() {
   let m = null, old = null;
   try {
-    m = JSON.parse(localStorage.getItem(META_KEY) || 'null');
-    if (!m) old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null');
+    m = JSON.parse(storeGet(META_KEY) || 'null');
+    if (!m) old = JSON.parse(storeGet(OLD_KEY) || 'null');
   } catch (e) { storageOk = false; }
   if (m && Array.isArray(m.games)) {
     meta.name = typeof m.name === 'string' ? m.name : '';
@@ -933,8 +962,10 @@ function loadAll() {
     meta.games = m.games.filter(g => g && isId(g.id)).map(g => ({ id: g.id, title: String(g.title || NO_NAME).slice(0, 80),
       ...(typeof g.password === 'string' && g.password ? { password: g.password.slice(0, 80) } : {}),            // saved for exports, only on this device
       ...(typeof g.before === 'string' ? { before: g.before.slice(0, 80) } : {}),                                // the one it had before that
+      ...(typeof g.backed === 'string' ? { backed: g.backed } : {}),                                            // what its last encrypted backup held
       ...(typeof g.sent === 'string' ? { sent: g.sent, sentFor: g.sentFor } : {}) }));                          // what was last put in the shared folder
-    if (isId(m.device)) meta.device = m.device;
+    meta.shots = m.shots === true;                // screenshots allowed even with an app password
+    if (/^[0-9a-f]{24}$/.test(m.device)) meta.device = m.device;
     meta.current = meta.games.some(g => g.id === m.current) ? m.current : (meta.games[0] ? meta.games[0].id : null);
   }
   meta.v = 2;
@@ -954,10 +985,11 @@ let saves = 0;                                    // goes up with every change, 
 function save() { saves++; clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
 function saveNow() {
   clearTimeout(saveTimer);
+  if (!started) return;                           // nothing has been read yet, so there is nothing to save, only something to write over
   try {
-    localStorage.setItem(GAME_KEY + meta.current, JSON.stringify(state));
-    localStorage.setItem(META_KEY, JSON.stringify(meta));
-    storageOk = true;
+    storeSet(GAME_KEY + meta.current, JSON.stringify(state));
+    storeSet(META_KEY, JSON.stringify(meta));
+    if (!LK.key) storageOk = true;                // with a password it is known once it is written
   } catch (e) { storageOk = false; }
   renderWarn();
 }
@@ -1429,7 +1461,7 @@ function removeNote(id, tomb) {
   const n = state.notes[id];
   if (!n) return;
   if (tomb) state.deleted[id] = tomb;
-  else if (n.history.length) state.deleted[id] = { t: Date.now(), h: hashOf(n), hist: n.history.slice(-HIST_MAX) };
+  else if (n.history.length) state.deleted[id] = { t: Date.now(), h: hashOf(n), hist: n.history.slice() };
   delete state.notes[id]; delete state.layout[id]; delete state.collapsed[id];
 }
 async function deleteNote(id) {
@@ -1501,7 +1533,7 @@ function ask(o) {
     $('askTitle').textContent = o.title || '';
     $('askText').textContent = o.text || ''; $('askText').hidden = !o.text;
     inp.hidden = !typed; inp.value = o.input || ''; inp.placeholder = o.placeholder || '';
-    inp.spellcheck = !o.secret; inp.autocomplete = o.secret ? 'off' : '';
+    inp.type = o.hide ? 'password' : 'text'; inp.spellcheck = !o.secret; inp.autocomplete = o.secret ? 'off' : '';
     $('askSaveRow').hidden = o.save === undefined; $('askSave').checked = !!o.save;
     $('askOk').textContent = o.ok || 'OK'; $('askOk').className = o.danger ? 'danger' : 'primary';
     $('askAlt').hidden = !o.alt; $('askAlt').textContent = o.alt || '';
@@ -1542,7 +1574,7 @@ function closeMenus() {
 function renderGame() {
   const g = currentGame();
   $('gameName').textContent = g.title;
-  document.title = g.title + ' · Lorebook';
+  document.title = LK.key ? 'Lorebook' : g.title + ' · Lorebook';         // other programs can read the titles of windows
   if (document.activeElement !== $('homeTitle')) $('homeTitle').value = g.title === NO_NAME ? '' : g.title;
 }
 const gameMenuHtml = () => meta.games.map(g =>
@@ -1552,6 +1584,7 @@ const gameMenuHtml = () => meta.games.map(g =>
   '<button role="menuitem" data-do="delete">Delete</button>';
 function switchGame(id, dropOld) {
   if (!dropOld) saveNow();
+  if (started && BK.saves !== saves) backupNow();         // what it writes is taken down before the switch
   meta.current = id;
   state = readGame(id); BK.saves = saves;
   currentId = null; editing = false; query = ''; $('search').value = '';
@@ -1560,6 +1593,7 @@ function switchGame(id, dropOld) {
   index(); renderGame();
   setView(meta.view, true);
   renderNote(); saveNow();
+  renderSync(); sync();
 }
 async function newGame() {
   const t = await ask({ title: 'New game', input: '', placeholder: 'Name', ok: 'Create' });
@@ -1587,7 +1621,7 @@ async function deleteGame() {
   meta.games = meta.games.filter(x => x.id !== g.id);
   if (!meta.games.length) meta.games.push({ id: uid(), title: NO_NAME });
   switchGame(meta.games[0].id, true);
-  try { localStorage.removeItem(GAME_KEY + g.id); } catch (e) {}
+  try { storeDrop(GAME_KEY + g.id); } catch (e) {}
 }
 
 /* ---------- sidebar ---------- */
@@ -2135,7 +2169,7 @@ function buildExport(notes, scope, withMaps) {
   const layout = {};
   for (const n of notes) {
     const h = hashOf(n);
-    if (n.syncedHash !== h || !n.history.length) { n.history.push(newRev()); if (n.history.length > HIST_MAX) n.history = n.history.slice(-HIST_MAX); keepRev(last(n.history), n, n.history); }
+    if (n.syncedHash !== h || !n.history.length) { n.history = trimHist([...n.history, newRev(n.history)]); keepRev(n.id, last(n.history), n, n.history); }
     n.syncedHash = h; delete n.base;
     if (state.layout[n.id]) layout[n.id] = state.layout[n.id];
   }
@@ -2180,6 +2214,7 @@ async function doExport() {
   if (scope === 'note' && n) { notes = [n]; label = n.title || 'note'; what = `“${n.title || 'Untitled'}”`; }
   else if (scope === 'sub' && n) { notes = [n, ...descendants(n.id).map(id => state.notes[id])]; label = n.title || 'notes'; what = `“${n.title || 'Untitled'}” and what is inside`; }
   const withMaps = label === 'all' && $('exMaps').checked && mapList().length > 0;
+  forgetMerge();                                      // once others may have it, a merge can no longer be undone here alone
   const data = buildExport(notes, notes.length === allNotes().length ? 'all' : 'part', withMaps);
   const pics = [...(withMaps ? mapList().map(m => m.img).filter(Boolean) : []), ...notes.flatMap(x => picsIn(x.body))];
   if (pics.length) data.assets = await packAssets(pics);
@@ -2349,7 +2384,7 @@ function finalContent(it) {
   if (it.body) M.body = it.body.manual != null ? it.body.manual : assemble(it.body.chunks);
   return M;
 }
-const mergeHist = (a, b) => { const out = a.slice(); for (const h of b) if (!out.includes(h)) out.push(h); return out.slice(-HIST_MAX); };
+const mergeHist = (a, b) => { const out = a.slice(); for (const h of b) if (!out.includes(h)) out.push(h); return trimHist(out); };
 
 /* ---------- reading a file ---------- */
 function cleanNote(raw) {
@@ -2363,7 +2398,7 @@ function cleanNote(raw) {
     color: Number.isInteger(raw.color) && raw.color >= 0 && raw.color < PALETTE.length ? raw.color : null,
     body: str(raw.body, 2000000).replace(/\r\n?/g, '\n'),
     createdAt: num(raw.createdAt), updatedAt: num(raw.updatedAt), editedBy: str(raw.editedBy, 60),
-    history: Array.isArray(raw.history) ? raw.history.filter(h => typeof h === 'string' && REV_RE.test(h)).slice(-HIST_MAX) : []
+    history: Array.isArray(raw.history) ? trimHist(raw.history.filter(h => typeof h === 'string' && REV_RE.test(h))) : []
   };
   if (num(raw.undeleted) > 0) n.undeleted = raw.undeleted;    // when it was brought back after being deleted
   if (isId(raw.parent) && raw.parent !== raw.id) n.parent = raw.parent;
@@ -2377,7 +2412,7 @@ function cleanTomb(raw) {
   return {
     t: typeof raw.t === 'number' && isFinite(raw.t) ? raw.t : 0,
     h: typeof raw.h === 'string' && REV_RE.test(raw.h) ? raw.h : null,
-    hist: Array.isArray(raw.hist) ? raw.hist.filter(x => typeof x === 'string' && REV_RE.test(x)).slice(-HIST_MAX) : []
+    hist: Array.isArray(raw.hist) ? trimHist(raw.hist.filter(x => typeof x === 'string' && REV_RE.test(x))) : []
   };
 }
 /* Works out what merging a file would do, without changing anything yet.
@@ -2389,9 +2424,11 @@ async function basesFor(data) {
   await keepTexts(data.texts);
   for (const raw of data.notes) {
     const L = raw && isId(raw.id) && state.notes[raw.id];
-    if (!L || !Array.isArray(raw.history) || L.history.includes(last(raw.history))) continue;
+    const theirs = L && Array.isArray(raw.history) ? raw.history.filter(r => typeof r === 'string' && REV_RE.test(r)) : [];
+    if (!theirs.length || histHas(L.history, last(theirs))) continue;
     const S = last(L.history), mine = L.base || (L.syncedHash === hashOf(L) ? content(L) : null), h = L.history.slice();
-    const base = await commonBase(h, raw.history, async rev => rev === S && mine ? { c: mine, h } : idb('readonly', s => s.get(rev), 'revs'));
+    // what was kept with a version says what that version contained; this copy's own list may have more in it by now
+    const base = await commonBase(h, theirs, async rev => await dbGet('revs', revKey(L.id, rev)) || (rev === S && mine ? { c: mine, h } : null));
     if (base) out.set(raw.id, base);
   }
   return out;
@@ -2399,31 +2436,42 @@ async function basesFor(data) {
 /* The text two histories have in common. Two people who took in each other's changes at the same moment have more than one
    newest version in common; those are merged into one first, as Git does. null when a text is missing or they do not merge
    cleanly, since guessing could quietly bring back or drop somebody's words. */
-async function commonBase(mine, theirs, get, depth = 0) {
-  const inside = new Set(), tops = [];
-  for (const rev of mine.filter(h => theirs.includes(h)).reverse()) {          // newest first; whatever a newer one contains is skipped
-    if (inside.has(rev)) continue;
-    const kept = await get(rev);
-    if (!kept || !kept.c || !kept.h) return null;
-    for (const h of kept.h) inside.add(h);
-    tops.push(kept);
-    if (tops.length > 4) return null;
+async function commonBase(mine, theirs, get, run = { left: 400, known: new Map(), texts: new Map() }) {
+  const newest = new Map(), older = new Set(), lost = [];
+  for (const r of [...mine, ...theirs]) if (histHas(mine, r) && histHas(theirs, r)) {
+    if (!byDevice(r)) older.add(r);
+    else if (!(newest.get(madeBy(r)) > r)) newest.set(madeBy(r), r);
   }
-  if (!tops.length) return null;
+  let tops = [];                                   // of those, the ones no other one contains
+  for (const rev of [...newest.values(), ...[...older].reverse()]) {
+    if (tops.some(t => histHas(t.h, rev))) continue;
+    if (!run.texts.has(rev)) run.texts.set(rev, await get(rev));
+    const kept = run.texts.get(rev);
+    if (!kept || !kept.c || !kept.h) { lost.push(rev); continue; }
+    tops = tops.filter(t => !histHas(kept.h, t.rev));
+    tops.push({ rev, c: kept.c, h: kept.h });
+  }
+  if (!tops.length || tops.length > 8 || lost.some(r => !tops.some(t => histHas(t.h, r)))) return null;
+  // Those can have crossed too, and what is under them, for as long as people kept writing at the same time. Each set is worked out once.
+  tops.sort((a, b) => a.rev < b.rev ? -1 : 1);
+  const key = tops.map(t => t.rev).join();
+  if (run.known.has(key)) return run.known.get(key);
+  run.known.set(key, null);
   let { c, h } = tops[0];
   for (const t of tops.slice(1)) {
-    const under = depth < 4 ? await commonBase(h, t.h, get, depth + 1) : null, m = merge3(under, c, t.c);
+    const under = run.left-- > 0 ? await commonBase(h, t.h, get, run) : null, m = merge3(under, c, t.c);
     if (!m.clean) return null;
     c = m.merged; h = mergeHist(h, t.h);
   }
+  run.known.set(key, c);
   return c;
 }
 /* A file in a shared folder also brings the last few texts of its freshly changed notes, for versions this copy never saw. */
 async function keepTexts(texts) {
   if (!texts || typeof texts !== 'object') return;
-  for (const [rev, t] of Object.entries(texts).slice(0, 5000)) {
-    const n = REV_RE.test(rev) && t ? cleanNote(Object.assign({}, t.c, { id: 'shared-text', history: t.h })) : null;
-    if (n && last(n.history) === rev && !(await idb('readonly', s => s.getKey(rev), 'revs'))) await keepRev(rev, n, n.history);
+  for (const [id, some] of Object.entries(texts)) for (const [rev, t] of Object.entries(some || {}).slice(0, 40)) {
+    const n = REV_RE.test(rev) && t ? cleanNote(Object.assign({}, t.c, { id, history: t.h })) : null;
+    if (n && last(n.history) === rev && !(await idb('readonly', s => s.getKey(revKey(id, rev)), 'revs'))) await keepRev(id, rev, n, n.history);
   }
 }
 function planMerge(data, fileName, bases = new Map()) {
@@ -2446,14 +2494,14 @@ function planMerge(data, fileName, bases = new Map()) {
     const hR = hashOf(R), revR = last(R.history), L = state.notes[R.id], tomb = state.deleted[R.id];
     if (!L) {
       if (!tomb || (R.undeleted || 0) >= tomb.t) plan.items.push({ id: R.id, kind: 'add', R });
-      else if (hR === tomb.h || tomb.hist.includes(revR) || (!tomb.h && !tomb.hist.length && R.updatedAt <= tomb.t)) plan.gone++;
+      else if (hR === tomb.h || histHas(tomb.hist, revR) || (!tomb.h && !tomb.hist.length && R.updatedAt <= tomb.t)) plan.gone++;
       else plan.items.push({ id: R.id, kind: 'revive', R, pick: null });
       continue;
     }
-    const hL = hashOf(L), S = last(L.history), knew = L.history.includes(revR);
+    const hL = hashOf(L), S = last(L.history), knew = histHas(L.history, revR);
     if (hL === hR) { if (!knew || revR === S) plan.same.push(R); else plan.older++; }
     else if (knew) plan.older++;                                   // theirs is a version you already had
-    else if (S && R.history.includes(S) && L.syncedHash === hL) plan.items.push({ id: R.id, kind: 'update', L: content(L), R });
+    else if (S && histHas(R.history, S) && L.syncedHash === hL) plan.items.push({ id: R.id, kind: 'update', L: content(L), R });
     else {                                                         // both moved on
       const B = bases.get(R.id) || null;
       const m = merge3(B, content(L), content(R));
@@ -2472,7 +2520,7 @@ function planMerge(data, fileName, bases = new Map()) {
     const hL = hashOf(L), S = last(L.history);
     const plain = !tb.h && !tb.hist.length
       ? L.updatedAt <= tb.t
-      : hL === tb.h || (L.syncedHash === hL && !!S && tb.hist.includes(S));
+      : hL === tb.h || (L.syncedHash === hL && !!S && histHas(tb.hist, S));
     plan.items.push(plain ? { id, kind: 'delete', L: content(L), tomb: tb } : { id, kind: 'delconflict', L: content(L), tomb: tb, pick: null });
   }
   planMaps(plan, data);
@@ -2497,7 +2545,7 @@ function applyMerge(plan, how) {
   const bySelf = how === 'sync', snap = how ? '' : JSON.stringify(state), count = { add: 0, update: 0, merge: 0, settled: 0, delete: 0, maps: 0 };
   for (const R of Object.values(plan.incoming)) {
     const L = state.notes[R.id];
-    if (!L || !L.history.includes(last(R.history))) keepRev(last(R.history), R, R.history);
+    if (!L || !histHas(L.history, last(R.history))) keepRev(R.id, last(R.history), R, R.history);
     if (L && R.undeleted > (L.undeleted || 0)) L.undeleted = R.undeleted;
   }
   for (const it of plan.items) if (it.L && state.notes[it.id]) keepVersion(state.notes[it.id], true);
@@ -2773,7 +2821,7 @@ async function chooseGame(data) {
   if (!Object.keys(state.notes).length && !Object.keys(state.deleted).length && !Object.keys(state.maps).length && cur.title === NO_NAME) {
     const old = cur.id;                  // the open game is still blank, so it becomes the one in the file
     cur.id = g.id; cur.title = title; meta.current = g.id;
-    try { localStorage.removeItem(GAME_KEY + old); } catch (e) {}
+    try { storeDrop(GAME_KEY + old); } catch (e) {}
     renderGame(); saveNow();
     return true;
   }
@@ -2804,6 +2852,7 @@ async function importFiles(files) {
       if (!opened) continue;
       try { data = JSON.parse(opened.text); } catch (e) { data = null; }
     }
+    if (data && data.format === BACKUP_LOCKED) { data = await openBackup(data, f.name); if (data === 'no') continue; }
     if (isBackup(data)) { await importBackup(data); continue; }
     if (!data || data.format !== 'lorebook' || !Array.isArray(data.notes)) {
       await ask({ title: `Can't read ${f.name}`, only: true });
@@ -3345,7 +3394,7 @@ function graphKey(e) {
 /* Pictures are too big for the small store the notes are kept in, so they go in the browser's database (IndexedDB),
    one record per picture. Everything else about a map is kept with the game. The same database keeps
    'versions', the older versions of notes, and 'revs', the text of each version that was shared, for merging. */
-const AS = { db: undefined, opening: null, blobs: new Map(), urls: new Map(), info: new Map(), ok: true };
+const AS = { db: undefined, opening: null, blobs: new Map(), urls: new Map(), info: new Map(), ok: true, writing: Promise.resolve() };
 const IMG_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], MAX_SIDE = 4096;
 function openDb() {
   if (AS.db !== undefined) return Promise.resolve(AS.db);
@@ -3375,14 +3424,21 @@ async function idb(mode, run, store = 'assets') {
     } catch (e) { res(null); }
   });
 }
+/* Puts a record in, encrypted when there is an app password, and gets one out. Reading waits for what is still being put in. */
+function dbPut(store, key, rec) {
+  const job = sealRec(recName(store, key), rec, recClear(store)).then(r => idb('readwrite', s => store === 'versions' ? s.put(r) : s.put(r, key), store)).catch(() => null);
+  AS.writing = AS.writing.then(() => job);
+  return job;
+}
+const dbGet = async (store, key) => { await AS.writing; return openRec(recName(store, key), await idb('readonly', s => s.get(key), store)); };
 async function assetPut(a) {                  // a: { id, type, w, h, blob }
   AS.blobs.set(a.id, a.blob); AS.info.set(a.id, { type: a.type, w: a.w, h: a.h });
   const buf = await a.blob.arrayBuffer();
-  if (!(await idb('readwrite', s => s.put({ type: a.type, w: a.w, h: a.h, buf }, a.id)))) { AS.ok = false; renderWarn(); }
+  if (!(await dbPut('assets', a.id, { type: a.type, w: a.w, h: a.h, buf }))) { AS.ok = false; renderWarn(); }
 }
 async function assetBlob(id) {
   if (AS.blobs.has(id)) return AS.blobs.get(id);
-  const rec = await idb('readonly', s => s.get(id));
+  const rec = await dbGet('assets', id);
   if (!rec || !rec.buf || !IMG_TYPES.includes(rec.type)) return null;
   const b = new Blob([rec.buf], { type: rec.type });
   AS.blobs.set(id, b); AS.info.set(id, { type: rec.type, w: rec.w, h: rec.h });
@@ -3427,25 +3483,35 @@ function takeAsset(src, id) {
 /* When the page starts, what nothing uses any more is cleared out: pictures on no map, in no note and in no older version of
    one, versions of notes deleted a month ago, and shared versions too old to merge from. */
 async function assetGC() {
-  const keep = new Set(), revs = new Map(), notes = new Set();
+  const keep = new Set(), notes = new Set();
   for (const g of meta.games) {
     const s = g.id === meta.current ? state : readGame(g.id);
     for (const m of Object.values(s.maps)) if (m.img) keep.add(m.img);
     for (const n of Object.values(s.notes)) {
       notes.add(n.id);
       for (const id of picsIn(n.body)) keep.add(id);
-      for (const r of n.history.slice(-40)) revs.set(r, null);
-      const c = n.base || (n.syncedHash === hashOf(n) ? n : null);
-      if (n.history.length && c) revs.set(last(n.history), { c, h: n.history });
     }
   }
   const month = Date.now() - 30 * 864e5;
   for (const [id, t] of await idb('readonly', s => s.getAllKeys(), 'versions') || []) if (!notes.has(id) && t < month) await idb('readwrite', s => s.delete([id, t]), 'versions');
   for (const k of await idb('readonly', s => s.getAllKeys()) || [])
     if (!keep.has(k) && !AS.blobs.has(k) && !(await idb('readonly', s => s.index('pics').getKey(k), 'versions'))) await idb('readwrite', s => s.delete(k));
-  const have = new Set(await idb('readonly', s => s.getAllKeys(), 'revs') || []);
-  for (const r of have) if (!revs.has(r)) await idb('readwrite', s => s.delete(r), 'revs');
-  for (const [r, k] of revs) if (k && !have.has(r)) await keepRev(r, k.c, k.h);
+  return SY.run = SY.run.then(revGC).catch(() => {});             // between two rounds of the shared folder, which adds to the shared versions
+}
+async function revGC() {
+  await AS.writing;
+  const have = new Set(await idb('readonly', s => s.getAllKeys(), 'revs') || []), revs = new Map();
+  // Which ones are wanted is worked out after listing them, so one that arrives meanwhile is never taken for an old one.
+  for (const g of meta.games) for (const n of Object.values((g.id === meta.current ? state : readGame(g.id)).notes)) {
+    for (const r of n.history) revs.set(revKey(n.id, r), null);
+    const c = n.base || (n.syncedHash === hashOf(n) ? n : null);
+    if (n.history.length && c) revs.set(revKey(n.id, last(n.history)), { id: n.id, r: last(n.history), c: content(c), h: n.history.slice() });
+  }
+  // One a note no longer lists can still be needed to merge with someone who was away, so it stays for two weeks.
+  const notes = new Set([...revs.keys()].map(k => k.split(':')[0])), recent = Date.now() - 14 * 864e5;
+  const fresh = k => { const [id, rev] = k.split(':'); return !!rev && notes.has(id) && byDevice(rev) && parseInt(rev.slice(12), 16) > recent; };
+  for (const r of have) if (!revs.has(r) && !fresh(r)) await idb('readwrite', s => s.delete(r), 'revs');
+  for (const [key, k] of revs) if (k && !have.has(key) && !(await idb('readonly', s => s.getKey(key), 'revs'))) await keepRev(k.id, k.r, k.c, k.h);
 }
 
 /* ---------- older versions of notes ---------- */
@@ -3458,17 +3524,20 @@ async function keepVersion(n, always) {
   keptAt.set(n.id, now);
   if (!n.title.trim() && !n.body.trim()) return;
   const v = { note: n.id, t: n.updatedAt || now, by: n.editedBy || '', c: content(n), pics: [...new Set(picsIn(n.body))] };
-  await idb('readwrite', s => s.put(v), 'versions');
+  await dbPut('versions', [v.note, v.t], v);
   const keys = await idb('readonly', s => s.getAllKeys(versionsOf(v.note)), 'versions') || [];
   for (const k of keys.slice(0, -VERSIONS_MAX)) await idb('readwrite', s => s.delete(k), 'versions');
 }
-/* What a shared version said (c) and the versions it contains (h). */
-const keepRev = (rev, n, history) => rev ? idb('readwrite', (k => s => s.put(k, rev))({ c: content(n), h: history.slice() }), 'revs') : null;
+/* What a shared version said (c) and the versions it contains (h). Kept per note: notes shared at the same moment have versions of the same name. */
+const revKey = (id, rev) => id + ':' + rev;
+const keepRev = (id, rev, n, history) => rev ? dbPut('revs', revKey(id, rev), { c: content(n), h: history.slice() }) : null;
 let HS = null;
 async function openHistory(id) {
   const n = state.notes[id];
   if (!n) return;
-  const all = await idb('readonly', s => s.getAll(versionsOf(id)), 'versions') || [], now = hashOf(n), seen = new Set([now]);
+  await AS.writing;
+  const found = await idb('readonly', s => s.getAll(versionsOf(id)), 'versions') || [];
+  const all = (await Promise.all(found.map(v => openRec(recName('versions', [v.note, v.t]), v)))).filter(Boolean), now = hashOf(n), seen = new Set([now]);
   const list = all.reverse().filter(v => { const h = hashOf(v.c); return !seen.has(h) && seen.add(h); });
   if (state.notes[id] !== n || document.querySelector('dialog[open]')) return;
   if (!list.length) return ask({ title: 'No older versions yet', only: true });
@@ -4257,10 +4326,17 @@ async function backupText() {
   return `{"format":"lorebook-backup","version":1,"game":${head},"state":${kept},"assets":${JSON.stringify(await packAssets(pics))}}`;
 }
 async function backupNow(before) {
-  if (!desk || (!Object.keys(state.notes).length && !Object.keys(state.maps).length)) return;
+  if (!desk || LK.still || (!Object.keys(state.notes).length && !Object.keys(state.maps).length)) return;
   const g = currentGame();
   BK.saves = saves; BK.t = Date.now();
-  try { await desk.backup(g.id, g.title, await backupText(), !!before); }
+  try {
+    const text = await backupText();
+    if (!LK.key) { await desk.backup(g.id, g.title, text, !!before); return; }
+    const sig = H([text]);                                // encrypted, no two look the same, so what the last one held is remembered
+    if (!before && g.backed === sig) return;
+    await desk.backup(g.id, '', await lockBackup(text), !!before);
+    if (!before) { g.backed = sig; saveNow(); }
+  }
   catch (e) { if (!BK.told) { BK.told = true; toast("Couldn't write a backup"); } if (before) throw e; }
 }
 const backupDue = () => { if (BK.saves !== saves && Date.now() - BK.t > BACKUP_GAP) return backupNow(); };
@@ -4269,6 +4345,7 @@ async function restoreBackup(name) {
   const g = currentGame();
   let d = null;
   try { d = JSON.parse(await desk.readBackup(g.id, name)); } catch (e) {}
+  if (d && d.format === BACKUP_LOCKED) { d = await openBackup(d, 'this backup'); if (d === 'no') return; }
   if (!isBackup(d)) return ask({ title: "Can't read that backup", only: true });
   if (!(await ask({ title: `Go back to ${backupName(name)}?`, text: 'Changes made since then are undone.', ok: 'Restore', danger: true })) || meta.current !== g.id) return;
   try { await backupNow(true); } catch (e) { return ask({ title: "Couldn't save a copy first", text: 'Nothing was restored.', only: true }); }
@@ -4344,7 +4421,7 @@ const shareSig = () => H([versionCode(), JSON.stringify([state.order, state.dele
 const syncFree = () => !document.querySelector('dialog[open]') && !dragId && !ptr && !W.ptr && !W.pick && !G.pick && !G.renaming && !(undoSnap && Date.now() - toastAt < 3e4);
 /* flush: 1 writes without waiting for a pause in the changes, 2 also when an undo is still on offer, for closing the app. */
 function sync(flush = 0) {
-  if (!desk || (SY.queued && !flush)) return SY.run;
+  if (!desk || LK.still || (SY.queued && !flush)) return SY.run;
   SY.queued++;
   return SY.run = SY.run.then(() => syncOnce(flush)).catch(() => { if (SY.path) SY.status = 'gone'; }).then(() => { SY.queued--; renderSync(); });
 }
@@ -4436,9 +4513,9 @@ async function publish(gid, files, flush) {
   const data = buildExport(allNotes().filter(n => !isBlank(n.id)), 'all', true);
   sig = shareSig();
   data.texts = {};
-  for (const n of data.notes) if (n.updatedAt > now - 14 * 864e5) for (const rev of n.history.slice(-6)) {
-    const k = data.texts[rev] ? null : await idb('readonly', s => s.get(rev), 'revs');
-    if (k && k.h) data.texts[rev] = k;
+  for (const n of data.notes) if (n.updatedAt > now - 14 * 864e5) for (const rev of new Set([...n.history.slice(-6), ...new Map(n.history.filter(byDevice).map(r => [madeBy(r), r])).values()])) {
+    const k = await dbGet('revs', revKey(n.id, rev));
+    if (k && k.h) (data.texts[n.id] = data.texts[n.id] || {})[rev] = k;
   }
   if (meta.current !== gid) return;
   await desk.writeFolder(gid, myFile(), await encryptText(JSON.stringify(data), g.password));
@@ -4517,6 +4594,7 @@ async function renderDesk() {
   $('bkPick').innerHTML = days.map(d => `<option value="${d}">${esc(backupName(d))}</option>`).join('') || '<option value="">None yet</option>';
   $('bkPick').disabled = $('bkRestore').disabled = !days.length;
   $('verText').textContent = 'Lorebook ' + version;
+  renderLock();
 }
 async function shareClick(e) {
   const b = e.target.closest('[data-share]'), what = b && b.dataset.share;
@@ -4548,13 +4626,18 @@ async function checkUpdate() {
   $('verCheck').textContent = u.failed ? "Can't check right now" : u.state === 'none' ? 'Up to date' : 'Version ' + u.version + ' is out';
 }
 
+/* The app is closing: a last backup, and the folder gets the last changes. */
+async function closeDesk() {
+  try {
+    if (!started) return;
+    saveNow(); await Promise.all([BK.saves !== saves ? backupNow() : null, sync(2)]); saveNow(); await allWritten();
+  } finally { desk.readyToClose(); }
+}
 function startDesk() {
   if (!desk) return;
+  desk.guard({ on: !!LK.key, shots: meta.shots });
+  if (LK.key) setTimeout(() => lockBackups().catch(() => {}), 3000);
   desk.onUpdate(renderUpdate);
-  desk.onClosing(async () => {                            // the app is closing: a last backup, and the folder gets the last changes
-    try { saveNow(); await Promise.all([BK.saves !== saves ? backupNow() : null, sync(2)]); saveNow(); }
-    finally { desk.readyToClose(); }
-  });
   sync();
   setInterval(sync, SYNC_EVERY);
   setInterval(backupDue, 6e4);
@@ -4563,6 +4646,314 @@ function startDesk() {
   window.addEventListener('blur', () => sync(1));
   setTimeout(checkUpdate, 8000);
   setInterval(checkUpdate, 6 * 36e5);
+}
+
+/* ---------- the app password ---------- */
+/* In the desktop app a password can be set, which is then asked for each time the app opens. With one, everything the app
+   keeps on the computer is encrypted: notes, maps, pictures, older versions, saved passwords and backups. Each thing is
+   encrypted on its own with AES-256-GCM under one random key. That key is kept only encrypted, under a key made from the
+   password, so a new password does not mean encrypting everything again. The open key is in memory only, while the app is open. */
+const LOCK_KEY = 'lorebook.lock', SEALED = 'sealed:', BACKUP_LOCKED = 'lorebook-backup-locked', PASS_MIN = 8, DB_STORES = ['assets', 'versions', 'revs'];
+/* kept: what storeGet reads while there is a password, since opening an encrypted text takes a moment and reading must not. */
+const LK = { key: null, rec: null, kept: new Map(), due: new Set(), run: Promise.resolve(), busy: 0, still: false, go: false, cover: false };
+const bytesOf = t => new TextEncoder().encode(t), textOf = b => new TextDecoder().decode(b), b64 = b => toB64(new Blob([b]));
+
+/* The name of a thing is tied into its encryption, so one cannot be passed off as another. */
+async function seal(name, bytes, key = LK.key) {
+  const iv = crypto.getRandomValues(new Uint8Array(12)), data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: bytesOf(name) }, key, bytes));
+  const out = new Uint8Array(12 + data.length);
+  out.set(iv); out.set(data, 12);
+  return out;
+}
+const unseal = async (name, b, key = LK.key) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12), additionalData: bytesOf(name) }, key, b.slice(12)));
+/* Texts are made smaller first, since the encrypted form does not shrink and the store has a limit. */
+const through = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+const sealText = async (name, text, key) => b64(await seal(name, await through(bytesOf(text), new CompressionStream('deflate-raw')), key));
+const unsealText = async (name, s, key) => textOf(await through(await unseal(name, fromB64(s), key), new DecompressionStream('deflate-raw')));
+
+/* ---------- where things are kept ---------- */
+/* The small store. Without a password this is localStorage as it is. */
+const storeGet = k => LK.key ? (LK.kept.has(k) ? LK.kept.get(k) : null) : localStorage.getItem(k);
+function storeSet(k, text) {
+  if (!LK.key) { localStorage.setItem(k, text); return; }
+  if (LK.kept.get(k) !== text) { LK.kept.set(k, text); LK.due.add(k); }
+  if (LK.due.size) storeFlush();
+}
+function storeDrop(k) { LK.kept.delete(k); LK.due.delete(k); localStorage.removeItem(k); }
+/* Writes what is due, one after the other. What could not be written stays due and is tried again with the next change. */
+function storeFlush() {
+  LK.busy++;
+  return LK.run = LK.run.then(async () => {
+    for (const k of [...LK.due]) {
+      const text = LK.kept.get(k), was = storageOk;
+      LK.due.delete(k);
+      if (text === undefined || !LK.key) continue;
+      try {
+        const s = SEALED + await sealText(k, text);
+        if (LK.kept.has(k)) localStorage.setItem(k, s);
+        storageOk = true;
+      } catch (e) { LK.due.add(k); storageOk = false; }
+      if (was !== storageOk) renderWarn();
+    }
+  }).finally(() => { LK.busy--; });
+}
+/* Everything on its way to the disk, there. */
+const allWritten = async () => { await storeFlush(); await AS.writing; };
+
+/* A record for the database. The parts named in clear stay readable, since the database finds things by them; they are ids and times, never text. */
+async function sealRec(name, rec, clear = [], key = LK.key) {
+  if (!key) return rec;
+  const out = {}, { buf, ...rest } = rec;
+  for (const k of clear) { out[k] = rec[k]; delete rest[k]; }
+  out.x = await seal(name, bytesOf(JSON.stringify(rest)), key);
+  if (buf) out.xb = await seal(name + ':data', new Uint8Array(buf), key);
+  return out;
+}
+async function openRec(name, rec, key = LK.key) {
+  if (!rec || !rec.x) return rec;
+  try {
+    const { x, xb, ...out } = rec;
+    Object.assign(out, JSON.parse(textOf(await unseal(name, x, key))));
+    if (xb) out.buf = (await unseal(name + ':data', xb, key)).buffer;
+    return out;
+  } catch (e) { return null; }
+}
+const recName = (store, key) => store + ':' + (Array.isArray(key) ? key.join(':') : key), recClear = store => store === 'versions' ? ['note', 't', 'pics'] : [];
+
+/* ---------- the key ---------- */
+const keyOf = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+async function lockFor(password, raw) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), k = await seal('key', raw, await keyFrom(password, salt, KEY_ROUNDS));
+  return { format: 'lorebook-lock', version: 1, rounds: KEY_ROUNDS, salt: await b64(salt), key: await b64(k) };
+}
+/* The key inside a lock, or null when the password is not the one. */
+async function rawKey(rec, password) {
+  try {
+    if (rec.version !== 1 || !Number.isInteger(rec.rounds) || rec.rounds < 1 || rec.rounds > 5e6) return null;
+    return await unseal('key', fromB64(rec.key), await keyFrom(password, fromB64(rec.salt), rec.rounds));
+  } catch (e) { return null; }
+}
+
+/* ---------- opening ---------- */
+const lockText = t => { $('lockText').textContent = t || ''; $('lockText').hidden = !t; };
+/* Covers the page while something runs that must not be disturbed. */
+function lockCover() { LK.cover = true; if (!$('lockDlg').open) $('lockDlg').showModal(); }
+function lockWait(text) { $('lockForm').classList.add('wait'); lockText(text); lockCover(); }
+function lockGone() { LK.cover = false; $('lockDlg').close(); }
+/* Asks until the password fits, then opens everything in the small store. */
+function openLock() {
+  return new Promise(done => {
+    $('lockForm').classList.remove('wait'); lockText('');
+    $('lockForm').onsubmit = async e => {
+      e.preventDefault();
+      const password = $('lockInput').value.trim();
+      if (!password || $('lockOk').disabled) return;
+      $('lockOk').disabled = true;
+      const raw = await rawKey(LK.rec, password);
+      $('lockOk').disabled = false;
+      if (!raw) { lockText("That password doesn't work"); $('lockInput').select(); return; }
+      LK.key = await keyOf(raw); raw.fill(0);
+      $('lockInput').value = ''; $('lockForm').onsubmit = e2 => e2.preventDefault();
+      await fillStore();
+      if (LK.rec.off) await takeOff();                    // the password was being removed when the app stopped
+      lockGone();
+      done();
+    };
+    lockCover();
+    $('lockInput').focus();
+  });
+}
+const storeKeys = () => Object.keys(localStorage).filter(k => k.startsWith('lorebook.') && k !== LOCK_KEY && !k.endsWith('.damaged'));
+async function fillStore() {
+  for (const k of storeKeys()) {
+    const v = localStorage.getItem(k);
+    if (!v.startsWith(SEALED)) { LK.kept.set(k, v); LK.due.add(k); continue; }
+    try { LK.kept.set(k, await unsealText(k, v.slice(SEALED.length))); }
+    catch (e) { localStorage.setItem(k + '.damaged', v); localStorage.removeItem(k); storageOk = false; }      // kept aside, never written over
+  }
+}
+
+/* ---------- setting, changing and removing it ---------- */
+async function askNew(title) {
+  for (let text = "Without it your notes can't be opened again."; ;) {
+    const a = await ask({ title, text, input: '', placeholder: 'Password', ok: 'Next', secret: true, hide: true });
+    if (a === null) return null;
+    if (a.length < PASS_MIN) { text = `Use at least ${PASS_MIN} characters.`; continue; }
+    const b = await ask({ title: 'Type it again', input: '', placeholder: 'Password', ok: title, secret: true, hide: true });
+    if (b === null) return null;
+    if (a === b) return a;
+    text = 'Those two were not the same.';
+  }
+}
+async function askCurrent(ok) {
+  for (let title = 'Your password now'; ; title = "That password doesn't work") {
+    const p = await ask({ title, input: '', placeholder: 'Password', ok, secret: true, hide: true });
+    if (p === null) return null;
+    const raw = await rawKey(LK.rec, p);
+    if (raw) return raw;
+  }
+}
+/* Nothing else may write while everything is being gone over. */
+async function holdStill() {
+  LK.still = true;
+  forgetMerge(); saveNow();
+  await SY.run; await allWritten();
+}
+async function setLock() {
+  const password = await askNew('Set password');
+  if (!password) return;
+  await holdStill();
+  lockWait('Encrypting');
+  try {
+    const raw = crypto.getRandomValues(new Uint8Array(32)), rec = await lockFor(password, raw), key = await keyOf(raw);
+    raw.fill(0);
+    const put = async (item, same) => {                   // handed over, read back and opened, before anything old goes away
+      if (!(await same(await desk.moveIn(await desk.moveOut(item))))) throw new Error('the copy is not the same');
+    };
+    await desk.moveStart();
+    for (const k of storeKeys()) {
+      const text = localStorage.getItem(k);
+      await put({ k, text: SEALED + await sealText(k, text, key) }, async i => i.k === k && await unsealText(k, i.text.slice(SEALED.length), key) === text);
+    }
+    await put({ k: LOCK_KEY, text: JSON.stringify(rec) }, async i => !!(await rawKey(JSON.parse(i.text), password)));
+    for (const store of DB_STORES) for (const id of await idb('readonly', s => s.getAllKeys(), store) || []) {
+      const was = await idb('readonly', s => s.get(id), store), name = recName(store, id);
+      if (!was) throw new Error('could not read everything');
+      await put({ store, id, rec: await sealRec(name, was, recClear(store), key) }, async i => i.store === store && sameRec(await openRec(name, i.rec, key), was));
+    }
+    await desk.moveReady();                               // from here on it is done, whatever happens
+    await lockBackups(key, rec).catch(() => {});          // any it could not do are done after the password is first typed
+    LK.go = true;
+    await desk.restart();
+  } catch (e) {
+    LK.still = false; lockGone();
+    await ask({ title: "Couldn't set the password", text: 'Nothing was changed.', only: true });
+  }
+}
+function sameRec(a, b) {
+  if (!a || JSON.stringify({ ...a, buf: 0 }, Object.keys(b).sort()) !== JSON.stringify({ ...b, buf: 0 }, Object.keys(b).sort())) return false;
+  if (JSON.stringify(a.c || 0) !== JSON.stringify(b.c || 0) || JSON.stringify(a.h || 0) !== JSON.stringify(b.h || 0)) return false;
+  if (!b.buf) return !a.buf;
+  const x = new Uint8Array(a.buf), y = new Uint8Array(b.buf);
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+/* The start after setLock: the old files are out of the way, and the encrypted copy goes in. */
+async function takeMoved() {
+  lockWait('Encrypting');
+  for (let i = 0, n = await desk.moveCount(); i < n; i++) {
+    const it = await desk.moveIn(i);
+    if (it.k) localStorage.setItem(it.k, it.text);
+    else if ((await idb('readwrite', s => it.store === 'versions' ? s.put(it.rec) : s.put(it.rec, it.id), it.store)) === null) throw new Error('could not take everything in');
+  }
+  await desk.moveDone();
+  history.replaceState(null, '', location.pathname);
+}
+async function changeLock() {
+  const raw = await askCurrent('Next');
+  if (!raw) return;
+  const password = await askNew('Change password');
+  if (!password) return raw.fill(0);
+  const rec = await lockFor(password, raw);
+  raw.fill(0);
+  localStorage.setItem(LOCK_KEY, JSON.stringify(rec)); LK.rec = rec;
+  await turnBackups(false, async text => {
+    const d = JSON.parse(text);
+    await openBackupText(d, LK.key);                      // throws for one that belongs to another password
+    return JSON.stringify({ ...d, lock: rec });
+  });
+  toast('Password changed');
+}
+async function removeLock() {
+  const raw = await askCurrent('Remove password');
+  if (!raw) return;
+  raw.fill(0);
+  await holdStill();
+  lockWait('Decrypting');
+  LK.rec.off = true;
+  localStorage.setItem(LOCK_KEY, JSON.stringify(LK.rec));
+  await takeOff();
+  LK.still = false;
+  lockGone(); renderGame();
+  toast('Password removed');
+}
+/* Puts everything back as plain text. The lock goes last, so stopping halfway loses nothing. */
+async function takeOff() {
+  for (const store of DB_STORES) for (const id of await idb('readonly', s => s.getAllKeys(), store) || []) {
+    const rec = await openRec(recName(store, id), await idb('readonly', s => s.get(id), store));
+    if (rec) await idb('readwrite', s => store === 'versions' ? s.put(rec) : s.put(rec, id), store);
+  }
+  await turnBackups(false, async text => openBackupText(JSON.parse(text), LK.key));
+  for (const [k, text] of LK.kept) localStorage.setItem(k, text);
+  LK.key = LK.rec = null; LK.kept.clear(); LK.due.clear();
+  localStorage.removeItem(LOCK_KEY);
+  await desk.guard({ on: false });
+}
+async function lockNow() {
+  await holdStill();
+  LK.go = true;
+  location.reload();
+}
+
+/* ---------- backups ---------- */
+/* An encrypted backup carries the lock, so it can be opened on another computer with the password alone. */
+const lockBackup = async (text, key = LK.key, rec = LK.rec) => JSON.stringify({ format: BACKUP_LOCKED, version: 1, lock: rec, data: await sealText('backup', text, key) });
+const openBackupText = (d, key) => unsealText('backup', d.data, key);
+/* What a locked backup holds, null when it cannot be read, or 'no' when you did not give its password. */
+async function openBackup(d, name) {
+  if (!d.lock || typeof d.lock !== 'object' || typeof d.data !== 'string') return null;
+  if (LK.key) try { return JSON.parse(await openBackupText(d, LK.key)); } catch (e) {}
+  for (let title = `Password for ${name}`; ; title = "That password doesn't work") {
+    const password = await ask({ title, input: '', placeholder: 'Password', ok: 'Open', secret: true, hide: true });
+    if (password === null) return 'no';
+    const raw = await rawKey(d.lock, password);
+    if (raw) try { return JSON.parse(await openBackupText(d, await keyOf(raw))); } catch (e) { return null; }
+  }
+}
+/* Goes over every backup there is, of deleted games too: the plain ones, or the encrypted ones. One that cannot be turned stays as it is. */
+async function turnBackups(plain, turn) {
+  for (const f of await desk.allBackups()) if (f.plain === plain)
+    try { await desk.swapBackup(f.dir, f.name, await turn(await desk.readAnyBackup(f.dir, f.name))); } catch (e) {}
+}
+async function lockBackups(key = LK.key, rec = LK.rec) {
+  await turnBackups(true, text => lockBackup(text, key, rec));
+  await desk.hideNames();                                 // their folders are named after the game otherwise
+}
+
+/* ---------- its part of the settings ---------- */
+function renderLock() {
+  $('deskLock').hidden = false;
+  $('lockBox').innerHTML = LK.key
+    ? '<div class="picks"><button type="button" data-lock="now">Lock now</button><button type="button" data-lock="change">Change</button><button type="button" data-lock="off">Remove</button></div>' +
+      `<label class="opt save"><input type="checkbox" id="hideShots"${meta.shots ? '' : ' checked'}> <span>Hide from screenshots</span></label>`
+    : '<button type="button" data-lock="set">Set a password</button>';
+}
+function lockClick(e) {
+  const b = e.target.closest('[data-lock]');
+  if (!b) return;
+  $('setDlg').close();
+  ({ set: setLock, now: lockNow, change: changeLock, off: removeLock })[b.dataset.lock]();
+}
+function shotsClick(e) {
+  if (e.target.id !== 'hideShots') return;
+  meta.shots = !e.target.checked; save();
+  desk.guard({ on: true, shots: meta.shots });
+}
+
+/* ---------- start and end ---------- */
+/* What has to happen before the notes can be read. Nothing, for a page without a password. */
+const lockAtStart = () => !!desk && (location.search === '?moving' || !!localStorage.getItem(LOCK_KEY));
+async function startLocked() {
+  try { if (location.search === '?moving') await takeMoved(); }
+  catch (e) { lockText('Close Lorebook and open it again to finish.'); return new Promise(() => {}); }
+  LK.rec = JSON.parse(localStorage.getItem(LOCK_KEY));
+  await openLock();
+}
+/* Leaving the page. Encrypting takes a moment, so if something is still on its way the page waits for it and then goes. */
+function leaving(e) {
+  saveNow();
+  if (!LK.key || LK.go || !LK.busy) return;
+  e.preventDefault();
+  allWritten().then(() => { LK.go = true; location.reload(); });
 }
 
 
@@ -4885,24 +5276,34 @@ window.addEventListener('drop', e => {
   if (!document.querySelector('dialog[open]')) takeFiles([...e.dataTransfer.files], { x: e.clientX, y: e.clientY });
 });
 window.addEventListener('resize', () => { if (meta.view === 'map') { placeMarkBar(); placePinPick(); } });
-window.addEventListener('beforeunload', saveNow);
+window.addEventListener('beforeunload', leaving);
+$('lockDlg').addEventListener('cancel', e => e.preventDefault());
+$('lockDlg').onclose = () => { if (LK.cover) lockCover(); };           // nothing closes it but the password; if something does, it comes back
+$('lockBox').onclick = lockClick;
+$('lockBox').onchange = shotsClick;
 
 /* ---------- start ---------- */
-loadAll();
-applyTheme();
-index();
+function start() {
+  loadAll();
+  started = true;
+  applyTheme();
+  index();
+  renderGame();
+  setView(meta.view, true);
+  renderNote();
+  saveNow();
+  setTimeout(assetGC, 5000);
+  startDesk();
+  if (location.search === '?stayed') toast("Couldn't set the password");
+}
 for (const [id, ic] of [['zoomOut', 'minus'], ['zoomIn', 'plus'], ['zoomFit', 'fit'], ['tidy', 'tidy'], ['keysBtn', 'keys'], ['toastClose', 'x'], ['settings', 'gear'],
   ['showOnMap', 'pin'], ['showInGraph', 'graph'], ['showHist', 'history'], ['del', 'trash'], ['bkShow', 'folder'], ['mapUndo', 'undo'], ['mapRedo', 'redo'], ['mapFit', 'fit']]) $(id).innerHTML = icon(ic);
 for (const b of document.querySelectorAll('#mapTools [data-tool]')) b.innerHTML = icon({ select: 'cursor', pin: 'pin', stamp: 'castle', pen: 'pen', erase: 'eraser' }[b.dataset.tool]);
 for (const b of document.querySelectorAll('#insp [data-act]')) { const ic = { branch: 'plus', link: 'link', move: 'move', unpin: 'tack', delete: 'trash' }[b.dataset.act]; if (ic) b.innerHTML = icon(ic); }
 $('gameBtn').insertAdjacentHTML('beforeend', icon('updown'));
 $('mapBtn').insertAdjacentHTML('beforeend', icon('updown'));
-renderGame();
-setView(meta.view, true);
-renderNote();
-saveNow();
-setTimeout(assetGC, 5000);
-startDesk();
+if (desk) desk.onClosing(closeDesk);
+if (lockAtStart()) startLocked().then(start); else start();
 </script>
 </body>
 </html>

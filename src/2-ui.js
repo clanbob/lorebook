@@ -10,7 +10,7 @@ function ask(o) {
     $('askTitle').textContent = o.title || '';
     $('askText').textContent = o.text || ''; $('askText').hidden = !o.text;
     inp.hidden = !typed; inp.value = o.input || ''; inp.placeholder = o.placeholder || '';
-    inp.spellcheck = !o.secret; inp.autocomplete = o.secret ? 'off' : '';
+    inp.type = o.hide ? 'password' : 'text'; inp.spellcheck = !o.secret; inp.autocomplete = o.secret ? 'off' : '';
     $('askSaveRow').hidden = o.save === undefined; $('askSave').checked = !!o.save;
     $('askOk').textContent = o.ok || 'OK'; $('askOk').className = o.danger ? 'danger' : 'primary';
     $('askAlt').hidden = !o.alt; $('askAlt').textContent = o.alt || '';
@@ -51,7 +51,7 @@ function closeMenus() {
 function renderGame() {
   const g = currentGame();
   $('gameName').textContent = g.title;
-  document.title = g.title + ' · Lorebook';
+  document.title = LK.key ? 'Lorebook' : g.title + ' · Lorebook';         // other programs can read the titles of windows
   if (document.activeElement !== $('homeTitle')) $('homeTitle').value = g.title === NO_NAME ? '' : g.title;
 }
 const gameMenuHtml = () => meta.games.map(g =>
@@ -61,6 +61,7 @@ const gameMenuHtml = () => meta.games.map(g =>
   '<button role="menuitem" data-do="delete">Delete</button>';
 function switchGame(id, dropOld) {
   if (!dropOld) saveNow();
+  if (started && BK.saves !== saves) backupNow();         // what it writes is taken down before the switch
   meta.current = id;
   state = readGame(id); BK.saves = saves;
   currentId = null; editing = false; query = ''; $('search').value = '';
@@ -69,6 +70,7 @@ function switchGame(id, dropOld) {
   index(); renderGame();
   setView(meta.view, true);
   renderNote(); saveNow();
+  renderSync(); sync();
 }
 async function newGame() {
   const t = await ask({ title: 'New game', input: '', placeholder: 'Name', ok: 'Create' });
@@ -96,7 +98,7 @@ async function deleteGame() {
   meta.games = meta.games.filter(x => x.id !== g.id);
   if (!meta.games.length) meta.games.push({ id: uid(), title: NO_NAME });
   switchGame(meta.games[0].id, true);
-  try { localStorage.removeItem(GAME_KEY + g.id); } catch (e) {}
+  try { storeDrop(GAME_KEY + g.id); } catch (e) {}
 }
 
 /* ---------- sidebar ---------- */
@@ -644,7 +646,7 @@ function buildExport(notes, scope, withMaps) {
   const layout = {};
   for (const n of notes) {
     const h = hashOf(n);
-    if (n.syncedHash !== h || !n.history.length) { n.history.push(newRev()); if (n.history.length > HIST_MAX) n.history = n.history.slice(-HIST_MAX); keepRev(last(n.history), n, n.history); }
+    if (n.syncedHash !== h || !n.history.length) { n.history = trimHist([...n.history, newRev(n.history)]); keepRev(n.id, last(n.history), n, n.history); }
     n.syncedHash = h; delete n.base;
     if (state.layout[n.id]) layout[n.id] = state.layout[n.id];
   }
@@ -689,6 +691,7 @@ async function doExport() {
   if (scope === 'note' && n) { notes = [n]; label = n.title || 'note'; what = `“${n.title || 'Untitled'}”`; }
   else if (scope === 'sub' && n) { notes = [n, ...descendants(n.id).map(id => state.notes[id])]; label = n.title || 'notes'; what = `“${n.title || 'Untitled'}” and what is inside`; }
   const withMaps = label === 'all' && $('exMaps').checked && mapList().length > 0;
+  forgetMerge();                                      // once others may have it, a merge can no longer be undone here alone
   const data = buildExport(notes, notes.length === allNotes().length ? 'all' : 'part', withMaps);
   const pics = [...(withMaps ? mapList().map(m => m.img).filter(Boolean) : []), ...notes.flatMap(x => picsIn(x.body))];
   if (pics.length) data.assets = await packAssets(pics);

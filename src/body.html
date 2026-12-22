@@ -193,9 +193,19 @@
     <div class="fld" id="deskBack" hidden><label for="bkPick">Backups</label>
       <div class="pass"><select id="bkPick"></select><button type="button" id="bkRestore">Restore</button><button type="button" id="bkShow" class="icon" aria-label="Open the folder" title="Open the folder"></button></div>
     </div>
+    <div class="fld" id="deskLock" hidden>App password <div id="lockBox"></div></div>
     <div class="fld" id="logBox">History <ul id="logList"></ul></div>
     <div id="deskVer" class="lbl" hidden><span id="verText"></span><button type="button" class="link" id="verCheck">Check for updates</button></div>
     <menu><button value="ok" class="primary">Done</button></menu>
+  </form>
+</dialog>
+
+<dialog id="lockDlg" closedby="none">
+  <form method="dialog" id="lockForm">
+    <h2>Lorebook</h2>
+    <p id="lockText" role="status" hidden></p>
+    <input type="password" id="lockInput" maxlength="80" placeholder="Password" aria-label="Password" autocomplete="off">
+    <menu><button id="lockOk" class="primary">Open</button></menu>
   </form>
 </dialog>
 

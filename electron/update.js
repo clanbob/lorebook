@@ -5,11 +5,12 @@ const { app, net, shell } = require('electron');
 const REPO = 'clanbob/lorebook', PAGE = `https://github.com/${REPO}/releases/latest`;
 
 module.exports = tell => {
-  const self = app.isPackaged && ((process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_FILE) || (process.platform === 'linux' && !!process.env.APPIMAGE));
+  let self = app.isPackaged && ((process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_FILE) || (process.platform === 'linux' && !!process.env.APPIMAGE));
   let state = { state: 'none', version: '' }, updater = null;
   const set = (s, version = state.version, more) => { state = { state: s, version, ...more }; tell(state); return state; };
+  // The app has to open whatever happens to its updater. Without one, the button opens the download page.
+  if (self) try { updater = require('electron-updater').autoUpdater; } catch (e) { self = false; }
   if (self) {
-    updater = require('electron-updater').autoUpdater;
     Object.assign(updater, { autoDownload: false, autoInstallOnAppQuit: false, allowDowngrade: false });
     updater.on('download-progress', p => set('downloading', undefined, { percent: Math.round(p.percent) }));
     updater.on('error', () => {});          // each call below reports its own

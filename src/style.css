@@ -368,6 +368,10 @@ dialog { background: var(--card); color: var(--ink); border: 1px solid var(--lin
 dialog[open] { animation: pop 160ms var(--ease); }
 @keyframes pop { from { opacity: 0; transform: translateY(6px); } }
 dialog::backdrop { background: rgb(0 0 0 / 55%); }
+#lockDlg { width: min(340px, 92vw); }
+#lockDlg::backdrop { background: var(--bg); }
+#lockDlg input { width: 100%; margin-top: 14px; }
+#lockForm.wait input, #lockForm.wait menu { display: none; }
 dialog h2 { font: 700 18px/24px var(--sans); margin: 0; overflow-wrap: anywhere; }
 dialog p { margin: 6px 0 0; color: var(--ink2); }
 dialog menu { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 0; margin: 20px 0 0; }
@@ -381,7 +385,7 @@ dialog .pass button { flex: none; font-size: 14px; color: var(--ink); }
 dialog label.opt.save { margin-top: 8px; accent-color: var(--accent); }
 .fld select { font-size: 14px; color: var(--ink); }
 #shareBox { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: start; }
-#shareBox > button:not(.link) { font-size: 14px; color: var(--ink); }
+#shareBox > button:not(.link), #lockBox button { font-size: 14px; color: var(--ink); }
 #shareBox .pass { width: 100%; }
 #shareBox .path { display: flex; align-items: center; gap: 6px; max-width: 100%; }
 #shareBox .path span { overflow: hidden; text-overflow: ellipsis; }

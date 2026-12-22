@@ -1,7 +1,7 @@
 // Puts the parts together into the one file people open. Usage: node build.js <output.html>
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const dir = __dirname, read = f => fs.readFileSync(path.join(dir, f), 'utf8');
-const js = ['1-core.js', '2-ui.js', '3-merge.js', '4-graph.js', '5-map.js', '6-desktop.js', '7-main.js'].map(read).join('\n');
+const js = ['1-core.js', '2-ui.js', '3-merge.js', '4-graph.js', '5-map.js', '6-desktop.js', '7-lock.js', '8-main.js'].map(read).join('\n');
 new vm.Script(js, { filename: 'lorebook.js' });   // throws on a syntax error
 if (/<\/script/i.test(js)) throw new Error('script text would close its own tag');
 const html = `<!DOCTYPE html>

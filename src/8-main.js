@@ -318,21 +318,31 @@ window.addEventListener('drop', e => {
   if (!document.querySelector('dialog[open]')) takeFiles([...e.dataTransfer.files], { x: e.clientX, y: e.clientY });
 });
 window.addEventListener('resize', () => { if (meta.view === 'map') { placeMarkBar(); placePinPick(); } });
-window.addEventListener('beforeunload', saveNow);
+window.addEventListener('beforeunload', leaving);
+$('lockDlg').addEventListener('cancel', e => e.preventDefault());
+$('lockDlg').onclose = () => { if (LK.cover) lockCover(); };           // nothing closes it but the password; if something does, it comes back
+$('lockBox').onclick = lockClick;
+$('lockBox').onchange = shotsClick;
 
 /* ---------- start ---------- */
-loadAll();
-applyTheme();
-index();
+function start() {
+  loadAll();
+  started = true;
+  applyTheme();
+  index();
+  renderGame();
+  setView(meta.view, true);
+  renderNote();
+  saveNow();
+  setTimeout(assetGC, 5000);
+  startDesk();
+  if (location.search === '?stayed') toast("Couldn't set the password");
+}
 for (const [id, ic] of [['zoomOut', 'minus'], ['zoomIn', 'plus'], ['zoomFit', 'fit'], ['tidy', 'tidy'], ['keysBtn', 'keys'], ['toastClose', 'x'], ['settings', 'gear'],
   ['showOnMap', 'pin'], ['showInGraph', 'graph'], ['showHist', 'history'], ['del', 'trash'], ['bkShow', 'folder'], ['mapUndo', 'undo'], ['mapRedo', 'redo'], ['mapFit', 'fit']]) $(id).innerHTML = icon(ic);
 for (const b of document.querySelectorAll('#mapTools [data-tool]')) b.innerHTML = icon({ select: 'cursor', pin: 'pin', stamp: 'castle', pen: 'pen', erase: 'eraser' }[b.dataset.tool]);
 for (const b of document.querySelectorAll('#insp [data-act]')) { const ic = { branch: 'plus', link: 'link', move: 'move', unpin: 'tack', delete: 'trash' }[b.dataset.act]; if (ic) b.innerHTML = icon(ic); }
 $('gameBtn').insertAdjacentHTML('beforeend', icon('updown'));
 $('mapBtn').insertAdjacentHTML('beforeend', icon('updown'));
-renderGame();
-setView(meta.view, true);
-renderNote();
-saveNow();
-setTimeout(assetGC, 5000);
-startDesk();
+if (desk) desk.onClosing(closeDesk);
+if (lockAtStart()) startLocked().then(start); else start();

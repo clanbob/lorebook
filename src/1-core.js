@@ -78,7 +78,7 @@ const icon = (name, size) => `<svg class="ic" viewBox="0 0 24 24" width="${size 
            items (stamps, note pins and pen strokes, each with the time it last changed), gone (when items were removed). */
 let meta = { name: '', view: 'pages', theme: 'slate', current: null, games: [] };
 let state = blankGame();
-let currentId = null, query = '', editing = false, storageOk = true, saveTimer = 0, undoSnap = null;
+let currentId = null, query = '', editing = false, started = false, storageOk = true, saveTimer = 0, undoSnap = null;
 let T = { parent: {}, kids: {}, roots: [], byTitle: new Map() };
 const G = { nodes: [], byId: new Map(), edges: [], k: 1, tx: 0, ty: 0, alpha: 0, raf: 0, camRaf: 0, glideRaf: 0, glideT: 0,
   sel: null, hover: null, pick: null, drag: null, renaming: null, dirty: true, fitted: false };
@@ -101,8 +101,23 @@ function uid() {
   const b = crypto.getRandomValues(new Uint8Array(12));
   return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
 }
-const newRev = () => uid().slice(0, 12);
-const HIST_MAX = 120;                             // how many shared versions a note remembers having been through
+/* A shared version is named by the device that made it (12 digits) and when (12 more). A device builds each version on its last one,
+   so having one of its versions means having all its earlier ones. Names from before 1.3.0 are shorter and stand only for themselves. */
+const HIST_MAX = 60;                              // how many shared versions a note lists
+const byDevice = r => r.length === 24, madeBy = r => r.slice(0, 12);
+const histHas = (list, rev) => list.includes(rev) || (byDevice(rev) && list.some(r => byDevice(r) && madeBy(r) === madeBy(rev) && r >= rev));
+function newRev(list) {                           // always later than this device's last one, even if the clock was set back
+  const me = meta.device.slice(0, 12), t = Math.max(Date.now(), ...list.filter(r => byDevice(r) && madeBy(r) === me).map(r => parseInt(r.slice(12), 16) + 1));
+  return me + t.toString(16).padStart(12, '0');
+}
+/* Shortens a list. The first to go are versions that a later one from the same device stands for. */
+function trimHist(list) {
+  let over = list.length - HIST_MAX;
+  if (over <= 0) return list;
+  const newest = new Map(list.filter(byDevice).sort().map(r => [madeBy(r), r]));
+  const out = list.filter(r => !(over > 0 && byDevice(r) && newest.get(madeBy(r)) !== r && over--));
+  return out.slice(-HIST_MAX);
+}
 /* Bytes as text and back. toB64 gives '' if they could not be read; fromB64 throws on text that is not base64. */
 const toB64 = blob => new Promise(res => {
   const fr = new FileReader();
@@ -180,7 +195,7 @@ function cleanOrder(raw) {
 }
 function readGame(id) {
   let s = null;
-  try { s = JSON.parse(localStorage.getItem(GAME_KEY + id) || 'null'); } catch (e) { storageOk = false; }
+  try { s = JSON.parse(storeGet(GAME_KEY + id) || 'null'); } catch (e) { storageOk = false; }
   const g = blankGame();
   if (s && typeof s === 'object') {
     for (const k of ['notes', 'deleted', 'layout', 'collapsed', 'order', 'maps', 'mapsGone']) if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) g[k] = s[k];
@@ -193,8 +208,8 @@ function readGame(id) {
 function loadAll() {
   let m = null, old = null;
   try {
-    m = JSON.parse(localStorage.getItem(META_KEY) || 'null');
-    if (!m) old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null');
+    m = JSON.parse(storeGet(META_KEY) || 'null');
+    if (!m) old = JSON.parse(storeGet(OLD_KEY) || 'null');
   } catch (e) { storageOk = false; }
   if (m && Array.isArray(m.games)) {
     meta.name = typeof m.name === 'string' ? m.name : '';
@@ -204,8 +219,10 @@ function loadAll() {
     meta.games = m.games.filter(g => g && isId(g.id)).map(g => ({ id: g.id, title: String(g.title || NO_NAME).slice(0, 80),
       ...(typeof g.password === 'string' && g.password ? { password: g.password.slice(0, 80) } : {}),            // saved for exports, only on this device
       ...(typeof g.before === 'string' ? { before: g.before.slice(0, 80) } : {}),                                // the one it had before that
+      ...(typeof g.backed === 'string' ? { backed: g.backed } : {}),                                            // what its last encrypted backup held
       ...(typeof g.sent === 'string' ? { sent: g.sent, sentFor: g.sentFor } : {}) }));                          // what was last put in the shared folder
-    if (isId(m.device)) meta.device = m.device;
+    meta.shots = m.shots === true;                // screenshots allowed even with an app password
+    if (/^[0-9a-f]{24}$/.test(m.device)) meta.device = m.device;
     meta.current = meta.games.some(g => g.id === m.current) ? m.current : (meta.games[0] ? meta.games[0].id : null);
   }
   meta.v = 2;
@@ -225,10 +242,11 @@ let saves = 0;                                    // goes up with every change, 
 function save() { saves++; clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
 function saveNow() {
   clearTimeout(saveTimer);
+  if (!started) return;                           // nothing has been read yet, so there is nothing to save, only something to write over
   try {
-    localStorage.setItem(GAME_KEY + meta.current, JSON.stringify(state));
-    localStorage.setItem(META_KEY, JSON.stringify(meta));
-    storageOk = true;
+    storeSet(GAME_KEY + meta.current, JSON.stringify(state));
+    storeSet(META_KEY, JSON.stringify(meta));
+    if (!LK.key) storageOk = true;                // with a password it is known once it is written
   } catch (e) { storageOk = false; }
   renderWarn();
 }
@@ -700,7 +718,7 @@ function removeNote(id, tomb) {
   const n = state.notes[id];
   if (!n) return;
   if (tomb) state.deleted[id] = tomb;
-  else if (n.history.length) state.deleted[id] = { t: Date.now(), h: hashOf(n), hist: n.history.slice(-HIST_MAX) };
+  else if (n.history.length) state.deleted[id] = { t: Date.now(), h: hashOf(n), hist: n.history.slice() };
   delete state.notes[id]; delete state.layout[id]; delete state.collapsed[id];
 }
 async function deleteNote(id) {

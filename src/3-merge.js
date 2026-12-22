@@ -143,7 +143,7 @@ function finalContent(it) {
   if (it.body) M.body = it.body.manual != null ? it.body.manual : assemble(it.body.chunks);
   return M;
 }
-const mergeHist = (a, b) => { const out = a.slice(); for (const h of b) if (!out.includes(h)) out.push(h); return out.slice(-HIST_MAX); };
+const mergeHist = (a, b) => { const out = a.slice(); for (const h of b) if (!out.includes(h)) out.push(h); return trimHist(out); };
 
 /* ---------- reading a file ---------- */
 function cleanNote(raw) {
@@ -157,7 +157,7 @@ function cleanNote(raw) {
     color: Number.isInteger(raw.color) && raw.color >= 0 && raw.color < PALETTE.length ? raw.color : null,
     body: str(raw.body, 2000000).replace(/\r\n?/g, '\n'),
     createdAt: num(raw.createdAt), updatedAt: num(raw.updatedAt), editedBy: str(raw.editedBy, 60),
-    history: Array.isArray(raw.history) ? raw.history.filter(h => typeof h === 'string' && REV_RE.test(h)).slice(-HIST_MAX) : []
+    history: Array.isArray(raw.history) ? trimHist(raw.history.filter(h => typeof h === 'string' && REV_RE.test(h))) : []
   };
   if (num(raw.undeleted) > 0) n.undeleted = raw.undeleted;    // when it was brought back after being deleted
   if (isId(raw.parent) && raw.parent !== raw.id) n.parent = raw.parent;
@@ -171,7 +171,7 @@ function cleanTomb(raw) {
   return {
     t: typeof raw.t === 'number' && isFinite(raw.t) ? raw.t : 0,
     h: typeof raw.h === 'string' && REV_RE.test(raw.h) ? raw.h : null,
-    hist: Array.isArray(raw.hist) ? raw.hist.filter(x => typeof x === 'string' && REV_RE.test(x)).slice(-HIST_MAX) : []
+    hist: Array.isArray(raw.hist) ? trimHist(raw.hist.filter(x => typeof x === 'string' && REV_RE.test(x))) : []
   };
 }
 /* Works out what merging a file would do, without changing anything yet.
@@ -183,9 +183,11 @@ async function basesFor(data) {
   await keepTexts(data.texts);
   for (const raw of data.notes) {
     const L = raw && isId(raw.id) && state.notes[raw.id];
-    if (!L || !Array.isArray(raw.history) || L.history.includes(last(raw.history))) continue;
+    const theirs = L && Array.isArray(raw.history) ? raw.history.filter(r => typeof r === 'string' && REV_RE.test(r)) : [];
+    if (!theirs.length || histHas(L.history, last(theirs))) continue;
     const S = last(L.history), mine = L.base || (L.syncedHash === hashOf(L) ? content(L) : null), h = L.history.slice();
-    const base = await commonBase(h, raw.history, async rev => rev === S && mine ? { c: mine, h } : idb('readonly', s => s.get(rev), 'revs'));
+    // what was kept with a version says what that version contained; this copy's own list may have more in it by now
+    const base = await commonBase(h, theirs, async rev => await dbGet('revs', revKey(L.id, rev)) || (rev === S && mine ? { c: mine, h } : null));
     if (base) out.set(raw.id, base);
   }
   return out;
@@ -193,31 +195,42 @@ async function basesFor(data) {
 /* The text two histories have in common. Two people who took in each other's changes at the same moment have more than one
    newest version in common; those are merged into one first, as Git does. null when a text is missing or they do not merge
    cleanly, since guessing could quietly bring back or drop somebody's words. */
-async function commonBase(mine, theirs, get, depth = 0) {
-  const inside = new Set(), tops = [];
-  for (const rev of mine.filter(h => theirs.includes(h)).reverse()) {          // newest first; whatever a newer one contains is skipped
-    if (inside.has(rev)) continue;
-    const kept = await get(rev);
-    if (!kept || !kept.c || !kept.h) return null;
-    for (const h of kept.h) inside.add(h);
-    tops.push(kept);
-    if (tops.length > 4) return null;
+async function commonBase(mine, theirs, get, run = { left: 400, known: new Map(), texts: new Map() }) {
+  const newest = new Map(), older = new Set(), lost = [];
+  for (const r of [...mine, ...theirs]) if (histHas(mine, r) && histHas(theirs, r)) {
+    if (!byDevice(r)) older.add(r);
+    else if (!(newest.get(madeBy(r)) > r)) newest.set(madeBy(r), r);
   }
-  if (!tops.length) return null;
+  let tops = [];                                   // of those, the ones no other one contains
+  for (const rev of [...newest.values(), ...[...older].reverse()]) {
+    if (tops.some(t => histHas(t.h, rev))) continue;
+    if (!run.texts.has(rev)) run.texts.set(rev, await get(rev));
+    const kept = run.texts.get(rev);
+    if (!kept || !kept.c || !kept.h) { lost.push(rev); continue; }
+    tops = tops.filter(t => !histHas(kept.h, t.rev));
+    tops.push({ rev, c: kept.c, h: kept.h });
+  }
+  if (!tops.length || tops.length > 8 || lost.some(r => !tops.some(t => histHas(t.h, r)))) return null;
+  // Those can have crossed too, and what is under them, for as long as people kept writing at the same time. Each set is worked out once.
+  tops.sort((a, b) => a.rev < b.rev ? -1 : 1);
+  const key = tops.map(t => t.rev).join();
+  if (run.known.has(key)) return run.known.get(key);
+  run.known.set(key, null);
   let { c, h } = tops[0];
   for (const t of tops.slice(1)) {
-    const under = depth < 4 ? await commonBase(h, t.h, get, depth + 1) : null, m = merge3(under, c, t.c);
+    const under = run.left-- > 0 ? await commonBase(h, t.h, get, run) : null, m = merge3(under, c, t.c);
     if (!m.clean) return null;
     c = m.merged; h = mergeHist(h, t.h);
   }
+  run.known.set(key, c);
   return c;
 }
 /* A file in a shared folder also brings the last few texts of its freshly changed notes, for versions this copy never saw. */
 async function keepTexts(texts) {
   if (!texts || typeof texts !== 'object') return;
-  for (const [rev, t] of Object.entries(texts).slice(0, 5000)) {
-    const n = REV_RE.test(rev) && t ? cleanNote(Object.assign({}, t.c, { id: 'shared-text', history: t.h })) : null;
-    if (n && last(n.history) === rev && !(await idb('readonly', s => s.getKey(rev), 'revs'))) await keepRev(rev, n, n.history);
+  for (const [id, some] of Object.entries(texts)) for (const [rev, t] of Object.entries(some || {}).slice(0, 40)) {
+    const n = REV_RE.test(rev) && t ? cleanNote(Object.assign({}, t.c, { id, history: t.h })) : null;
+    if (n && last(n.history) === rev && !(await idb('readonly', s => s.getKey(revKey(id, rev)), 'revs'))) await keepRev(id, rev, n, n.history);
   }
 }
 function planMerge(data, fileName, bases = new Map()) {
@@ -240,14 +253,14 @@ function planMerge(data, fileName, bases = new Map()) {
     const hR = hashOf(R), revR = last(R.history), L = state.notes[R.id], tomb = state.deleted[R.id];
     if (!L) {
       if (!tomb || (R.undeleted || 0) >= tomb.t) plan.items.push({ id: R.id, kind: 'add', R });
-      else if (hR === tomb.h || tomb.hist.includes(revR) || (!tomb.h && !tomb.hist.length && R.updatedAt <= tomb.t)) plan.gone++;
+      else if (hR === tomb.h || histHas(tomb.hist, revR) || (!tomb.h && !tomb.hist.length && R.updatedAt <= tomb.t)) plan.gone++;
       else plan.items.push({ id: R.id, kind: 'revive', R, pick: null });
       continue;
     }
-    const hL = hashOf(L), S = last(L.history), knew = L.history.includes(revR);
+    const hL = hashOf(L), S = last(L.history), knew = histHas(L.history, revR);
     if (hL === hR) { if (!knew || revR === S) plan.same.push(R); else plan.older++; }
     else if (knew) plan.older++;                                   // theirs is a version you already had
-    else if (S && R.history.includes(S) && L.syncedHash === hL) plan.items.push({ id: R.id, kind: 'update', L: content(L), R });
+    else if (S && histHas(R.history, S) && L.syncedHash === hL) plan.items.push({ id: R.id, kind: 'update', L: content(L), R });
     else {                                                         // both moved on
       const B = bases.get(R.id) || null;
       const m = merge3(B, content(L), content(R));
@@ -266,7 +279,7 @@ function planMerge(data, fileName, bases = new Map()) {
     const hL = hashOf(L), S = last(L.history);
     const plain = !tb.h && !tb.hist.length
       ? L.updatedAt <= tb.t
-      : hL === tb.h || (L.syncedHash === hL && !!S && tb.hist.includes(S));
+      : hL === tb.h || (L.syncedHash === hL && !!S && histHas(tb.hist, S));
     plan.items.push(plain ? { id, kind: 'delete', L: content(L), tomb: tb } : { id, kind: 'delconflict', L: content(L), tomb: tb, pick: null });
   }
   planMaps(plan, data);
@@ -291,7 +304,7 @@ function applyMerge(plan, how) {
   const bySelf = how === 'sync', snap = how ? '' : JSON.stringify(state), count = { add: 0, update: 0, merge: 0, settled: 0, delete: 0, maps: 0 };
   for (const R of Object.values(plan.incoming)) {
     const L = state.notes[R.id];
-    if (!L || !L.history.includes(last(R.history))) keepRev(last(R.history), R, R.history);
+    if (!L || !histHas(L.history, last(R.history))) keepRev(R.id, last(R.history), R, R.history);
     if (L && R.undeleted > (L.undeleted || 0)) L.undeleted = R.undeleted;
   }
   for (const it of plan.items) if (it.L && state.notes[it.id]) keepVersion(state.notes[it.id], true);
@@ -567,7 +580,7 @@ async function chooseGame(data) {
   if (!Object.keys(state.notes).length && !Object.keys(state.deleted).length && !Object.keys(state.maps).length && cur.title === NO_NAME) {
     const old = cur.id;                  // the open game is still blank, so it becomes the one in the file
     cur.id = g.id; cur.title = title; meta.current = g.id;
-    try { localStorage.removeItem(GAME_KEY + old); } catch (e) {}
+    try { storeDrop(GAME_KEY + old); } catch (e) {}
     renderGame(); saveNow();
     return true;
   }
@@ -598,6 +611,7 @@ async function importFiles(files) {
       if (!opened) continue;
       try { data = JSON.parse(opened.text); } catch (e) { data = null; }
     }
+    if (data && data.format === BACKUP_LOCKED) { data = await openBackup(data, f.name); if (data === 'no') continue; }
     if (isBackup(data)) { await importBackup(data); continue; }
     if (!data || data.format !== 'lorebook' || !Array.isArray(data.notes)) {
       await ask({ title: `Can't read ${f.name}`, only: true });

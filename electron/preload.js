@@ -2,6 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const ask = name => (...a) => ipcRenderer.invoke('lorebook:' + name, ...a);
 const names = ['backup', 'backups', 'readBackup', 'showBackups', 'folder', 'pickFolder', 'keepFolder', 'stopFolder', 'showFolder', 'listFolder', 'readFolder', 'writeFolder',
+  'allBackups', 'readAnyBackup', 'swapBackup', 'hideNames', 'guard', 'moveStart', 'moveOut', 'moveIn', 'moveCount', 'moveReady', 'moveDone', 'restart',
   'version', 'checkUpdate', 'takeUpdate', 'readyToClose'];
 contextBridge.exposeInMainWorld('desktop', {
   ...Object.fromEntries(names.map(n => [n, ask(n)])),

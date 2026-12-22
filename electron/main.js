@@ -1,10 +1,12 @@
 // The desktop app: one window showing lorebook.html, nothing else.
 // The page keeps everything in its own storage (localStorage and IndexedDB), so it is served from a fixed
 // address (app://lorebook/) that stays the same wherever the app is installed and across updates.
-// files.js keeps backups and reads and writes shared folders, update.js gets new versions, preload.js is how the page asks for either.
+// files.js keeps backups and reads and writes shared folders, update.js gets new versions, move.js swaps the storage for an encrypted copy
+// when an app password is set, and preload.js is how the page asks for any of it.
 const { app, BrowserWindow, Menu, protocol, shell, screen, ipcMain, dialog } = require('electron');
 const path = require('path'), fs = require('fs');
 const files = require('./files')(app.getPath('userData'));
+const move = require('./move')(app.getPath('userData'));
 const tellPage = (name, ...a) => { if (win && !win.isDestroyed()) win.webContents.send('lorebook:' + name, ...a); };
 const update = require('./update')(u => tellPage('update', u));
 
@@ -16,7 +18,28 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 // Two windows on the same storage would save over each other, so a second launch only brings the first forward.
-if (!app.requestSingleInstanceLock()) app.quit();
+const first = app.requestSingleInstanceLock();
+if (!first) app.quit();
+
+/* An app password also keeps other programs from reading the open window: it is left out of screenshots, its text is not offered
+   through the accessibility interface (so screen readers cannot read it either), and it cannot be opened with a debugging port. */
+const guardFile = path.join(app.getPath('userData'), 'private.json');
+let guard = { on: false, shots: false };
+try { const g = JSON.parse(fs.readFileSync(guardFile, 'utf8')); guard = { on: g.on === true, shots: g.shots === true }; } catch (e) {}
+if (app.isPackaged && (['remote-debugging-port', 'remote-debugging-pipe'].some(s => app.commandLine.hasSwitch(s)) || require('inspector').url())) app.exit(1);
+if (guard.on) { app.commandLine.removeSwitch('force-renderer-accessibility'); app.commandLine.appendSwitch('disable-renderer-accessibility'); }
+function setGuard(g) {
+  const now = { on: !!(g && g.on), shots: !!(g && g.shots) };
+  if (now.on !== guard.on || now.shots !== guard.shots) fs.writeFileSync(guardFile, JSON.stringify(now));
+  guard = now;
+  if (win && !win.isDestroyed()) win.setContentProtection(guard.on && !guard.shots);
+}
+let moved = first ? move.settle() : '';
+function restart() {
+  const file = process.env.PORTABLE_EXECUTABLE_FILE || process.env.APPIMAGE;      // these two run from a copy that is gone once they close
+  app.relaunch(file ? { execPath: file, args: [] } : undefined);
+  app.exit(0);
+}
 
 let win = null;
 const boundsFile = () => path.join(app.getPath('userData'), 'window.json');
@@ -68,6 +91,16 @@ const API = {
     files.pick(r.filePaths[0]);
     return r.filePaths[0];
   },
+  allBackups: files.allBackups, readAnyBackup: files.readAny, swapBackup: files.swap, hideNames: files.hideNames,
+  guard: setGuard,
+  moveStart: move.start, moveOut: move.out, moveIn: move.in, moveCount: move.count,
+  moveReady: () => { move.ready(); setGuard({ on: true, shots: false }); },
+  moveDone: async () => {                                  // what the page took in has to be on the disk before the old files go
+    require('electron').session.defaultSession.flushStorageData();
+    await new Promise(r => setTimeout(r, 2000));
+    move.done(); moved = '';
+  },
+  restart: () => { setTimeout(restart, 50); },
   version: () => app.getVersion(), checkUpdate: update.check,
   takeUpdate: async () => {
     const s = await update.take();
@@ -90,9 +123,11 @@ function createWindow() {
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true }
   });
+  if (guard.on && !guard.shots) win.setContentProtection(true);
   if (b.maximized) win.maximize();
   win.once('ready-to-show', () => win.show());
   win.on('close', closing);
+  win.webContents.on('will-prevent-unload', e => { if (leaving === 'now') e.preventDefault(); });      // everything was written; nothing holds the window open
 
   // Links in notes open in the normal browser; the window itself never leaves the page.
   win.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
@@ -111,7 +146,7 @@ function createWindow() {
     if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
   });
 
-  win.loadURL(ORIGIN + '/');
+  win.loadURL(ORIGIN + '/' + (moved ? '?' + moved : ''));
 }
 
 const mac = process.platform === 'darwin';

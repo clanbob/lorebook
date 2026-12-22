@@ -15,10 +15,17 @@ async function backupText() {
   return `{"format":"lorebook-backup","version":1,"game":${head},"state":${kept},"assets":${JSON.stringify(await packAssets(pics))}}`;
 }
 async function backupNow(before) {
-  if (!desk || (!Object.keys(state.notes).length && !Object.keys(state.maps).length)) return;
+  if (!desk || LK.still || (!Object.keys(state.notes).length && !Object.keys(state.maps).length)) return;
   const g = currentGame();
   BK.saves = saves; BK.t = Date.now();
-  try { await desk.backup(g.id, g.title, await backupText(), !!before); }
+  try {
+    const text = await backupText();
+    if (!LK.key) { await desk.backup(g.id, g.title, text, !!before); return; }
+    const sig = H([text]);                                // encrypted, no two look the same, so what the last one held is remembered
+    if (!before && g.backed === sig) return;
+    await desk.backup(g.id, '', await lockBackup(text), !!before);
+    if (!before) { g.backed = sig; saveNow(); }
+  }
   catch (e) { if (!BK.told) { BK.told = true; toast("Couldn't write a backup"); } if (before) throw e; }
 }
 const backupDue = () => { if (BK.saves !== saves && Date.now() - BK.t > BACKUP_GAP) return backupNow(); };
@@ -27,6 +34,7 @@ async function restoreBackup(name) {
   const g = currentGame();
   let d = null;
   try { d = JSON.parse(await desk.readBackup(g.id, name)); } catch (e) {}
+  if (d && d.format === BACKUP_LOCKED) { d = await openBackup(d, 'this backup'); if (d === 'no') return; }
   if (!isBackup(d)) return ask({ title: "Can't read that backup", only: true });
   if (!(await ask({ title: `Go back to ${backupName(name)}?`, text: 'Changes made since then are undone.', ok: 'Restore', danger: true })) || meta.current !== g.id) return;
   try { await backupNow(true); } catch (e) { return ask({ title: "Couldn't save a copy first", text: 'Nothing was restored.', only: true }); }
@@ -102,7 +110,7 @@ const shareSig = () => H([versionCode(), JSON.stringify([state.order, state.dele
 const syncFree = () => !document.querySelector('dialog[open]') && !dragId && !ptr && !W.ptr && !W.pick && !G.pick && !G.renaming && !(undoSnap && Date.now() - toastAt < 3e4);
 /* flush: 1 writes without waiting for a pause in the changes, 2 also when an undo is still on offer, for closing the app. */
 function sync(flush = 0) {
-  if (!desk || (SY.queued && !flush)) return SY.run;
+  if (!desk || LK.still || (SY.queued && !flush)) return SY.run;
   SY.queued++;
   return SY.run = SY.run.then(() => syncOnce(flush)).catch(() => { if (SY.path) SY.status = 'gone'; }).then(() => { SY.queued--; renderSync(); });
 }
@@ -194,9 +202,9 @@ async function publish(gid, files, flush) {
   const data = buildExport(allNotes().filter(n => !isBlank(n.id)), 'all', true);
   sig = shareSig();
   data.texts = {};
-  for (const n of data.notes) if (n.updatedAt > now - 14 * 864e5) for (const rev of n.history.slice(-6)) {
-    const k = data.texts[rev] ? null : await idb('readonly', s => s.get(rev), 'revs');
-    if (k && k.h) data.texts[rev] = k;
+  for (const n of data.notes) if (n.updatedAt > now - 14 * 864e5) for (const rev of new Set([...n.history.slice(-6), ...new Map(n.history.filter(byDevice).map(r => [madeBy(r), r])).values()])) {
+    const k = await dbGet('revs', revKey(n.id, rev));
+    if (k && k.h) (data.texts[n.id] = data.texts[n.id] || {})[rev] = k;
   }
   if (meta.current !== gid) return;
   await desk.writeFolder(gid, myFile(), await encryptText(JSON.stringify(data), g.password));
@@ -275,6 +283,7 @@ async function renderDesk() {
   $('bkPick').innerHTML = days.map(d => `<option value="${d}">${esc(backupName(d))}</option>`).join('') || '<option value="">None yet</option>';
   $('bkPick').disabled = $('bkRestore').disabled = !days.length;
   $('verText').textContent = 'Lorebook ' + version;
+  renderLock();
 }
 async function shareClick(e) {
   const b = e.target.closest('[data-share]'), what = b && b.dataset.share;
@@ -306,13 +315,18 @@ async function checkUpdate() {
   $('verCheck').textContent = u.failed ? "Can't check right now" : u.state === 'none' ? 'Up to date' : 'Version ' + u.version + ' is out';
 }
 
+/* The app is closing: a last backup, and the folder gets the last changes. */
+async function closeDesk() {
+  try {
+    if (!started) return;
+    saveNow(); await Promise.all([BK.saves !== saves ? backupNow() : null, sync(2)]); saveNow(); await allWritten();
+  } finally { desk.readyToClose(); }
+}
 function startDesk() {
   if (!desk) return;
+  desk.guard({ on: !!LK.key, shots: meta.shots });
+  if (LK.key) setTimeout(() => lockBackups().catch(() => {}), 3000);
   desk.onUpdate(renderUpdate);
-  desk.onClosing(async () => {                            // the app is closing: a last backup, and the folder gets the last changes
-    try { saveNow(); await Promise.all([BK.saves !== saves ? backupNow() : null, sync(2)]); saveNow(); }
-    finally { desk.readyToClose(); }
-  });
   sync();
   setInterval(sync, SYNC_EVERY);
   setInterval(backupDue, 6e4);

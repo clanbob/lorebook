@@ -14,6 +14,9 @@ async function replaceFile(file, text) {
   await fs.rename(file + '.tmp', file);
 }
 
+// A backup is plain, or encrypted when the app has a password.
+const PLAIN = '{"format":"lorebook-backup"', isText = t => typeof t === 'string' && (t.startsWith(PLAIN) || t.startsWith('{"format":"lorebook-backup-locked"'));
+
 module.exports = userData => {
   const root = path.join(userData, 'backups'), config = path.join(userData, 'folders.json');
 
@@ -32,7 +35,7 @@ module.exports = userData => {
   }
   // before: the copy made right before a backup is put back
   async function backup(id, title, text, before) {
-    need(typeof text === 'string' && text.startsWith('{"format":"lorebook-backup"'), 'backup');
+    need(isText(text), 'backup');
     const dir = await gameDir(id, String(title || '')), all = await days(dir), name = today() + (before ? '-before' : '');
     const newest = all.find(d => !d.endsWith('-before'));
     if (!before && newest && newest !== name && await fs.readFile(path.join(dir, newest + '.json'), 'utf8').catch(() => '') === text) return false;      // nothing changed since
@@ -47,6 +50,28 @@ module.exports = userData => {
     const dir = await gameDir(id);
     need(dir, 'game');
     return fs.readFile(path.join(dir, name + '.json'), 'utf8');
+  }
+
+  /* for setting or removing the app password: every backup there is, also of games that were deleted */
+  const DIR = /^[a-z0-9-]{1,80}$/i;
+  const anyFile = (dir, name) => { need(DIR.test(dir) && BACKUP.test(name), 'name'); return path.join(root, dir, name + '.json'); };
+  async function allBackups() {
+    const out = [];
+    for (const dir of (await fs.readdir(root).catch(() => [])).filter(d => DIR.test(d))) for (const name of await days(path.join(root, dir))) {
+      const f = await fs.open(anyFile(dir, name)), b = Buffer.alloc(PLAIN.length);
+      try { await f.read(b, 0, b.length, 0); } finally { await f.close(); }
+      out.push({ dir, name, plain: b.toString() === PLAIN });
+    }
+    return out;
+  }
+  const readAny = (dir, name) => fs.readFile(anyFile(dir, name), 'utf8');
+  async function swap(dir, name, text) { need(isText(text), 'backup'); await fs.access(anyFile(dir, name)); await replaceFile(anyFile(dir, name), text); }
+  // <name of the game>-<start of its id> becomes game-<start of its id>
+  async function hideNames() {
+    for (const d of await fs.readdir(root).catch(() => [])) {
+      const m = /-([a-z0-9-]{8,12})$/i.exec(d), to = m && 'game-' + d.slice(-12).replace(/^-/, '');
+      if (m && DIR.test(d) && d !== to) await fs.rename(path.join(root, d), path.join(root, to)).catch(() => {});
+    }
   }
 
   /* shared folders: folders.json says which folder each game uses */
@@ -89,5 +114,5 @@ module.exports = userData => {
     need(dir && SHARED.test(name) && typeof text === 'string', 'file');
     await fs.writeFile(path.join(dir, name), text, 'utf8');      // in place: a second file coming and going would be synced too
   }
-  return { root, backup, backups, readBackup, gameDir, folder, pick, keep, stop, list, read, write };
+  return { root, backup, backups, readBackup, allBackups, readAny, swap, hideNames, gameDir, folder, pick, keep, stop, list, read, write };
 };

@@ -3,7 +3,7 @@
 /* Pictures are too big for the small store the notes are kept in, so they go in the browser's database (IndexedDB),
    one record per picture. Everything else about a map is kept with the game. The same database keeps
    'versions', the older versions of notes, and 'revs', the text of each version that was shared, for merging. */
-const AS = { db: undefined, opening: null, blobs: new Map(), urls: new Map(), info: new Map(), ok: true };
+const AS = { db: undefined, opening: null, blobs: new Map(), urls: new Map(), info: new Map(), ok: true, writing: Promise.resolve() };
 const IMG_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], MAX_SIDE = 4096;
 function openDb() {
   if (AS.db !== undefined) return Promise.resolve(AS.db);
@@ -33,14 +33,21 @@ async function idb(mode, run, store = 'assets') {
     } catch (e) { res(null); }
   });
 }
+/* Puts a record in, encrypted when there is an app password, and gets one out. Reading waits for what is still being put in. */
+function dbPut(store, key, rec) {
+  const job = sealRec(recName(store, key), rec, recClear(store)).then(r => idb('readwrite', s => store === 'versions' ? s.put(r) : s.put(r, key), store)).catch(() => null);
+  AS.writing = AS.writing.then(() => job);
+  return job;
+}
+const dbGet = async (store, key) => { await AS.writing; return openRec(recName(store, key), await idb('readonly', s => s.get(key), store)); };
 async function assetPut(a) {                  // a: { id, type, w, h, blob }
   AS.blobs.set(a.id, a.blob); AS.info.set(a.id, { type: a.type, w: a.w, h: a.h });
   const buf = await a.blob.arrayBuffer();
-  if (!(await idb('readwrite', s => s.put({ type: a.type, w: a.w, h: a.h, buf }, a.id)))) { AS.ok = false; renderWarn(); }
+  if (!(await dbPut('assets', a.id, { type: a.type, w: a.w, h: a.h, buf }))) { AS.ok = false; renderWarn(); }
 }
 async function assetBlob(id) {
   if (AS.blobs.has(id)) return AS.blobs.get(id);
-  const rec = await idb('readonly', s => s.get(id));
+  const rec = await dbGet('assets', id);
   if (!rec || !rec.buf || !IMG_TYPES.includes(rec.type)) return null;
   const b = new Blob([rec.buf], { type: rec.type });
   AS.blobs.set(id, b); AS.info.set(id, { type: rec.type, w: rec.w, h: rec.h });
@@ -85,25 +92,35 @@ function takeAsset(src, id) {
 /* When the page starts, what nothing uses any more is cleared out: pictures on no map, in no note and in no older version of
    one, versions of notes deleted a month ago, and shared versions too old to merge from. */
 async function assetGC() {
-  const keep = new Set(), revs = new Map(), notes = new Set();
+  const keep = new Set(), notes = new Set();
   for (const g of meta.games) {
     const s = g.id === meta.current ? state : readGame(g.id);
     for (const m of Object.values(s.maps)) if (m.img) keep.add(m.img);
     for (const n of Object.values(s.notes)) {
       notes.add(n.id);
       for (const id of picsIn(n.body)) keep.add(id);
-      for (const r of n.history.slice(-40)) revs.set(r, null);
-      const c = n.base || (n.syncedHash === hashOf(n) ? n : null);
-      if (n.history.length && c) revs.set(last(n.history), { c, h: n.history });
     }
   }
   const month = Date.now() - 30 * 864e5;
   for (const [id, t] of await idb('readonly', s => s.getAllKeys(), 'versions') || []) if (!notes.has(id) && t < month) await idb('readwrite', s => s.delete([id, t]), 'versions');
   for (const k of await idb('readonly', s => s.getAllKeys()) || [])
     if (!keep.has(k) && !AS.blobs.has(k) && !(await idb('readonly', s => s.index('pics').getKey(k), 'versions'))) await idb('readwrite', s => s.delete(k));
-  const have = new Set(await idb('readonly', s => s.getAllKeys(), 'revs') || []);
-  for (const r of have) if (!revs.has(r)) await idb('readwrite', s => s.delete(r), 'revs');
-  for (const [r, k] of revs) if (k && !have.has(r)) await keepRev(r, k.c, k.h);
+  return SY.run = SY.run.then(revGC).catch(() => {});             // between two rounds of the shared folder, which adds to the shared versions
+}
+async function revGC() {
+  await AS.writing;
+  const have = new Set(await idb('readonly', s => s.getAllKeys(), 'revs') || []), revs = new Map();
+  // Which ones are wanted is worked out after listing them, so one that arrives meanwhile is never taken for an old one.
+  for (const g of meta.games) for (const n of Object.values((g.id === meta.current ? state : readGame(g.id)).notes)) {
+    for (const r of n.history) revs.set(revKey(n.id, r), null);
+    const c = n.base || (n.syncedHash === hashOf(n) ? n : null);
+    if (n.history.length && c) revs.set(revKey(n.id, last(n.history)), { id: n.id, r: last(n.history), c: content(c), h: n.history.slice() });
+  }
+  // One a note no longer lists can still be needed to merge with someone who was away, so it stays for two weeks.
+  const notes = new Set([...revs.keys()].map(k => k.split(':')[0])), recent = Date.now() - 14 * 864e5;
+  const fresh = k => { const [id, rev] = k.split(':'); return !!rev && notes.has(id) && byDevice(rev) && parseInt(rev.slice(12), 16) > recent; };
+  for (const r of have) if (!revs.has(r) && !fresh(r)) await idb('readwrite', s => s.delete(r), 'revs');
+  for (const [key, k] of revs) if (k && !have.has(key) && !(await idb('readonly', s => s.getKey(key), 'revs'))) await keepRev(k.id, k.r, k.c, k.h);
 }
 
 /* ---------- older versions of notes ---------- */
@@ -116,17 +133,20 @@ async function keepVersion(n, always) {
   keptAt.set(n.id, now);
   if (!n.title.trim() && !n.body.trim()) return;
   const v = { note: n.id, t: n.updatedAt || now, by: n.editedBy || '', c: content(n), pics: [...new Set(picsIn(n.body))] };
-  await idb('readwrite', s => s.put(v), 'versions');
+  await dbPut('versions', [v.note, v.t], v);
   const keys = await idb('readonly', s => s.getAllKeys(versionsOf(v.note)), 'versions') || [];
   for (const k of keys.slice(0, -VERSIONS_MAX)) await idb('readwrite', s => s.delete(k), 'versions');
 }
-/* What a shared version said (c) and the versions it contains (h). */
-const keepRev = (rev, n, history) => rev ? idb('readwrite', (k => s => s.put(k, rev))({ c: content(n), h: history.slice() }), 'revs') : null;
+/* What a shared version said (c) and the versions it contains (h). Kept per note: notes shared at the same moment have versions of the same name. */
+const revKey = (id, rev) => id + ':' + rev;
+const keepRev = (id, rev, n, history) => rev ? dbPut('revs', revKey(id, rev), { c: content(n), h: history.slice() }) : null;
 let HS = null;
 async function openHistory(id) {
   const n = state.notes[id];
   if (!n) return;
-  const all = await idb('readonly', s => s.getAll(versionsOf(id)), 'versions') || [], now = hashOf(n), seen = new Set([now]);
+  await AS.writing;
+  const found = await idb('readonly', s => s.getAll(versionsOf(id)), 'versions') || [];
+  const all = (await Promise.all(found.map(v => openRec(recName('versions', [v.note, v.t]), v)))).filter(Boolean), now = hashOf(n), seen = new Set([now]);
   const list = all.reverse().filter(v => { const h = hashOf(v.c); return !seen.has(h) && seen.add(h); });
   if (state.notes[id] !== n || document.querySelector('dialog[open]')) return;
   if (!list.length) return ask({ title: 'No older versions yet', only: true });
