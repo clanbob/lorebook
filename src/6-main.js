@@ -124,6 +124,10 @@ $('swatches').onclick = e => {
 };
 $('toggle').onclick = () => { editing = !editing; fillEditor(); renderNote(); if (editing) $('body').focus(); };
 $('del').onclick = () => deleteNote(currentId);
+$('showHist').onclick = () => openHistory(currentId);
+$('hsList').onclick = e => { const b = e.target.closest('button[data-i]'); if (b && HS) { HS.sel = +b.dataset.i; renderHistory(); } };
+$('hsClose').onclick = () => $('histDlg').close();
+$('hsBack').onclick = bringBack;
 $('showInGraph').onclick = () => { const id = currentId; setView('graph'); if (state.notes[id]) centerOn(id); };
 $('showOnMap').onclick = () => showNoteOnMap(currentId);
 $('pageView').addEventListener('click', pageClick);
@@ -177,7 +181,7 @@ $('insp').addEventListener('click', e => {
 });
 
 /* the map */
-let imgFor = null;                                // which map the next chosen picture is for; nothing means a new map
+let imgFor = null;                                // which map the next chosen picture is for; nothing means a new map, 'note' the note being edited
 const pickImage = into => { imgFor = into || null; $('imgFile').click(); };
 world.addEventListener('pointerdown', worldDown);
 world.addEventListener('pointermove', worldMove);
@@ -210,7 +214,7 @@ $('mapMenu').onclick = e => {
 };
 $('mapFromImage').onclick = () => pickImage(null);
 $('mapBlank').onclick = () => createMap('', null);
-$('imgFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) imageToMap(f, imgFor); };
+$('imgFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) { if (imgFor === 'note') addPics([f]); else imageToMap(f, imgFor); } };
 $('mapTools').onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -242,7 +246,13 @@ document.addEventListener('paste', e => {          // a copied picture pasted wh
 
 /* files, dialogs, toast */
 const isPicture = f => /^image\/(png|jpeg|webp|gif|bmp|avif)$/.test(f.type);
-async function takeFiles(files) {
+async function takeFiles(files, at) {
+  if (editing && meta.view === 'pages' && files.some(isPicture)) {        // dropped while writing: into the text, where they were let go
+    const r = at && document.caretRangeFromPoint(at.x, at.y);
+    if (r && $('body').contains(r.startContainer)) restoreRange(r);
+    await addPics(files.filter(isPicture));
+    files = files.filter(f => !isPicture(f));
+  }
   for (const f of files.filter(isPicture)) await imageToMap(f, null);
   const rest = files.filter(f => !isPicture(f));
   if (rest.length) await importFiles(rest);
@@ -299,7 +309,7 @@ window.addEventListener('drop', e => {
   if (!hasFiles(e)) return;
   e.preventDefault();
   dragDepth = 0; document.body.classList.remove('dragging');
-  if (!document.querySelector('dialog[open]')) takeFiles([...e.dataTransfer.files]);
+  if (!document.querySelector('dialog[open]')) takeFiles([...e.dataTransfer.files], { x: e.clientX, y: e.clientY });
 });
 window.addEventListener('resize', () => { if (meta.view === 'map') { placeMarkBar(); placePinPick(); } });
 window.addEventListener('beforeunload', saveNow);
@@ -309,7 +319,7 @@ loadAll();
 applyTheme();
 index();
 for (const [id, ic] of [['zoomOut', 'minus'], ['zoomIn', 'plus'], ['zoomFit', 'fit'], ['tidy', 'tidy'], ['keysBtn', 'keys'], ['toastClose', 'x'], ['settings', 'gear'],
-  ['showOnMap', 'pin'], ['showInGraph', 'graph'], ['del', 'trash'], ['mapUndo', 'undo'], ['mapRedo', 'redo'], ['mapFit', 'fit']]) $(id).innerHTML = icon(ic);
+  ['showOnMap', 'pin'], ['showInGraph', 'graph'], ['showHist', 'history'], ['del', 'trash'], ['mapUndo', 'undo'], ['mapRedo', 'redo'], ['mapFit', 'fit']]) $(id).innerHTML = icon(ic);
 for (const b of document.querySelectorAll('#mapTools [data-tool]')) b.innerHTML = icon({ select: 'cursor', pin: 'pin', stamp: 'castle', pen: 'pen', erase: 'eraser' }[b.dataset.tool]);
 for (const b of document.querySelectorAll('#insp [data-act]')) { const ic = { branch: 'plus', link: 'link', move: 'move', unpin: 'tack', delete: 'trash' }[b.dataset.act]; if (ic) b.innerHTML = icon(ic); }
 $('gameBtn').insertAdjacentHTML('beforeend', icon('updown'));

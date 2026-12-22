@@ -58,6 +58,8 @@ const ICON = {
   outdent: '<path d="M21 6H11"/><path d="M21 12H11"/><path d="M21 18H11"/><path d="m7 8-4 4 4 4"/>',
   quote: '<path d="M17 6H3"/><path d="M21 12H8"/><path d="M21 18H8"/><path d="M3 12v6"/>',
   rule: '<path d="M3 12h18"/><path d="m8 8 4-4 4 4"/><path d="m16 16-4 4-4-4"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+  history: '<path d="M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.740 2.740L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
   clearFmt: '<path d="M4 7V4h16v3"/><path d="M5 20h6"/><path d="M13 4 8 20"/><path d="m15 15 5 5"/><path d="m20 15-5 5"/>'
 };
 const icon = (name, size) => `<svg class="ic" viewBox="0 0 24 24" width="${size || 16}" height="${size || 16}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
@@ -287,11 +289,13 @@ function outLinks(n) {
 /* ---------- markup ----------
    A note's text is kept as plain text with light markup, so it merges line by line and still reads well raw.
    In a line:  **bold**  *italic*  ++underline++  ~~struck~~  ==highlight==  {red|colored}  `code`
-               [[Note]] or [[Note|shown text]] links a note, [shown text](https://…) a web page.
+               [[Note]] or [[Note|shown text]] links a note, [shown text](https://…) a web page, ![name](pic:id) is a picture.
    Lines:      # ## ### #### headings, - or 1. lists (indent to nest), - [ ] and - [x] checklists, > quotes, --- a rule, ``` code.
    A backslash before punctuation keeps it as it is. md turns markup into HTML; toMarkup turns the editor's HTML back. */
 const TEXT_COLORS = PALETTE_NAMES.map(s => s.toLowerCase());
 const HIGHLIGHT = 'rgba(255, 200, 87, 0.3)';
+const PIC_RE = /^pic:([a-z0-9-]{8,64})$/i;
+const picsIn = body => [...body.matchAll(/!\[[^\]\n]*\]\(pic:([a-z0-9-]{8,64})\)/gi)].map(m => m[1]);
 const PUNCT = /[!-\/:-@\[-`{-~]/;
 function inline(src) {
   // the line as characters, with the ones a backslash kept plain marked as such
@@ -335,6 +339,9 @@ function inline(src) {
       if (c === '`') {
         const j = find('`', i + 1, b);
         if (j > i + 1) { html = '<code>' + esc(src.slice(at[i] + 1, at[j])) + '</code>'; next = j + 1; }
+      } else if (c === '!' && is(i + 1, '[')) {
+        const j = find(']', i + 2, b), k = j > 0 && is(j + 1, '(') ? find(')', j + 2, b) : -1, pic = k > 0 ? PIC_RE.exec(word(j + 2, k)) : null;
+        if (pic) { html = '<img class="pic" data-pic="' + pic[1] + '" alt="' + esc(word(i + 2, j)) + '">'; next = k + 1; }
       } else if (c === '[' && is(i + 1, '[')) {
         let j = i + 2;
         while (j < b && !is(j, '[') && !is(j, ']')) j++;
@@ -484,6 +491,7 @@ function runsOf(node, m, out, inItem) {
     if (k.nodeType === 3) { out.push({ t: k.data.replace(/ /g, ' ').replace(/[\r\n]+/g, ' '), m }); continue; }
     if (k.nodeType !== 1) continue;
     const t = k.tagName;
+    if (t === 'IMG' && ID_RE.test(k.dataset.pic || '')) { out.push({ raw: '![' + (k.alt || '').replace(/[\[\]()\\\n]/g, ' ').trim() + '](pic:' + k.dataset.pic + ')', m }); continue; }
     if (SKIP.test(t)) continue;
     if (t === 'BR') { out.push({ br: true }); continue; }
     if (inItem && (t === 'UL' || t === 'OL')) continue;
@@ -604,6 +612,7 @@ const toMarkup = el => blocksMd(el).join('\n\n').replace(/^\n+|\s+$/g, '');
 /* ---------- changing notes ---------- */
 /* Every change to a note's content goes through here, so the last shared version is kept for merging. */
 function edit(n, change) {
+  keepVersion(n);
   if (n.syncedHash && !n.base && hashOf(n) === n.syncedHash) n.base = content(n);
   change(n);
   n.updatedAt = Date.now(); n.editedBy = meta.name;

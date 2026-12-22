@@ -175,8 +175,20 @@ function cleanTomb(raw) {
 }
 /* Works out what merging a file would do, without changing anything yet.
    Each note carries the list of shared versions it has been through, so the two copies can tell
-   "theirs is just older", "theirs is newer" and "we both moved on" apart, the way Git does with commits. */
-function planMerge(data, fileName) {
+   "theirs is just older", "theirs is newer" and "we both moved on" apart, the way Git does with commits.
+   bases holds the text of versions both copies have had, from basesFor. */
+const sharedRev = (mine, theirs) => mine.findLast(h => theirs.includes(h));
+async function basesFor(data) {
+  const out = new Map();
+  for (const raw of data.notes) {
+    const L = raw && isId(raw.id) && state.notes[raw.id];
+    if (!L || !Array.isArray(raw.history) || L.history.includes(last(raw.history))) continue;
+    const rev = sharedRev(L.history, raw.history), kept = rev && !out.has(rev) ? await idb('readonly', s => s.get(rev), 'revs') : null;
+    if (kept && kept.c) out.set(rev, kept.c);
+  }
+  return out;
+}
+function planMerge(data, fileName, bases = new Map()) {
   const plan = {
     file: fileName, from: (typeof data.exportedBy === 'string' ? data.exportedBy : '').slice(0, 60).trim() || 'someone',
     code: typeof data.code === 'string' && /^[0-9a-f]{4,12}$/.test(data.code) ? data.code : '',
@@ -205,7 +217,7 @@ function planMerge(data, fileName) {
     else if (knew) plan.older++;                                   // theirs is a version you already had
     else if (S && R.history.includes(S) && L.syncedHash === hL) plan.items.push({ id: R.id, kind: 'update', L: content(L), R });
     else {                                                         // both moved on
-      const B = S && R.history.includes(S) && L.base ? L.base : null;
+      const at = sharedRev(L.history, R.history), B = !at ? null : (at === S && L.base) || bases.get(at) || null;
       const m = merge3(B, content(L), content(R));
       if (m.clean && hashOf(m.merged) === hL) plan.absorb.push({ id: R.id, R, merged: m.merged });
       else plan.items.push(Object.assign({ id: R.id, kind: m.clean ? 'merge' : 'conflict', L: content(L), R, B }, m));
@@ -244,6 +256,8 @@ function settled(it) {
 /* ---------- applying a merge ---------- */
 function applyMerge(plan, quiet) {
   const snap = JSON.stringify(state), count = { add: 0, update: 0, merge: 0, settled: 0, delete: 0, maps: 0 };
+  for (const R of Object.values(plan.incoming)) keepRev(last(R.history), R);
+  for (const it of plan.items) if (it.L && state.notes[it.id]) keepVersion(state.notes[it.id], true);
   const adopt = R => { state.notes[R.id] = Object.assign({}, R, { syncedHash: hashOf(R) }); delete state.deleted[R.id]; };
   // After combining, the note counts as "their version plus your changes on top", which is what the next merge compares against.
   const combine = (L, R, M) => {
@@ -289,6 +303,7 @@ function applyMerge(plan, quiet) {
     state.deleted[id] = mine ? { t: Math.max(mine.t, tb.t), h: mine.h || tb.h, hist: mergeHist(mine.hist, tb.hist) } : tb;
   }
   applyMapRest(plan);
+  if (plan.assets) for (const n of Object.values(state.notes)) for (const id of picsIn(n.body)) takeAsset(plan.assets, id);
   const cap = v => Math.max(-1e5, Math.min(1e5, Math.round(v)));
   for (const [id, l] of Object.entries(plan.layout)) {          // where they put things on the map, for notes you have not placed
     if (!isId(id) || !state.notes[id] || state.layout[id] || G.byId.has(id) || !l || typeof l.x !== 'number' || typeof l.y !== 'number' || !isFinite(l.x) || !isFinite(l.y)) continue;
@@ -372,7 +387,7 @@ function diffHtml(a, b) {
 
 /* ---------- the review screen ---------- */
 let MG = null, reviewDone = null;
-const planTitle = id => (MG.plan.incoming[id] && MG.plan.incoming[id].title) || (state.notes[id] && state.notes[id].title) || 'a note you do not have';
+const planTitle = id => (MG && MG.plan.incoming[id] && MG.plan.incoming[id].title) || (state.notes[id] && state.notes[id].title) || 'a note you do not have';
 function changeList(a, b) {
   const out = [], where = p => p ? '“' + planTitle(p) + '”' : 'the top level';
   const names = ids => ids.map(id => '“' + planTitle(id) + '”').join(', ');
@@ -451,6 +466,7 @@ function renderMergeDetail(keepScroll) {
   else if (it.kind === 'revive') h += `<p class="lbl">You deleted this. ${from} changed it.</p>` + picker('pick', [['deleted', 'Keep deleted'], ['theirs', 'Bring back']], it.pick) + preview(it.R.body);
   else h += conflictHtml(it, from);
   box.innerHTML = h;
+  showPics(box, MG.plan.assets);
   box.scrollTop = keepScroll ? top : 0;
 }
 function renderMergeFoot() {
@@ -541,7 +557,7 @@ async function importFiles(files) {
     }
     if (!(await chooseGame(data))) continue;
     if (opened && opened.keep) { currentGame().password = opened.keep; save(); }
-    const plan = planMerge(data, f.name);
+    const plan = planMerge(data, f.name, await basesFor(data));
     if (!plan.items.length) {
       applyMerge(plan, true);
       await ask({ title: 'Already up to date', only: true });

@@ -220,6 +220,8 @@ button.tag:hover { background: color-mix(in srgb, var(--c) 30%, transparent); }
 .prose code { font: 13px var(--mono); background: var(--hover); padding: 2px 5px; border-radius: 5px; }
 .prose pre { background: var(--card); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
 .prose pre code { padding: 0; background: none; }
+.prose img.pic { display: inline-block; max-width: 100%; max-height: 70vh; border-radius: 8px; vertical-align: middle; }
+.prose img.pic:not([src]) { padding: 10px 14px; background: var(--hover); color: var(--muted); font-size: 13px; }
 .prose hr { border: 0; border-top: 1px solid var(--line2); margin: 28px 0; }
 .prose u { text-underline-offset: 3px; }
 .prose s { text-decoration-color: var(--ink2); }
@@ -237,6 +239,7 @@ button.tag:hover { background: color-mix(in srgb, var(--c) 30%, transparent); }
 .prose li.task.done > ul, .prose li.task.done > ol { color: var(--ink); text-decoration: none; }
 .prose.small li.task::before { top: .25em; }
 .prose.small { font-size: 14px; line-height: 22px; }
+.prose.small img.pic { max-height: 260px; }
 .prose.small h2 { font-size: 17px; } .prose.small h3 { font-size: 15px; } .prose.small h4, .prose.small h5 { font-size: 14px; }
 .prose.small h2, .prose.small h3, .prose.small h4, .prose.small h5 { margin: 14px 0 4px; }
 .prose.small p, .prose.small ul, .prose.small ol, .prose.small blockquote, .prose.small pre { margin-bottom: 10px; }
@@ -406,30 +409,34 @@ dialog label.opt.save { margin-top: 8px; accent-color: var(--accent); }
 body.dragging #drop { display: grid; }
 
 /* Merge review */
-#mergeDlg { width: min(1040px, 96vw); height: min(760px, 92vh); max-height: none; padding: 0; overflow: hidden; }
-#mergeDlg[open] { display: flex; flex-direction: column; }
-#mergeDlg > header { padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
+dialog.big { width: min(1040px, 96vw); height: min(760px, 92vh); max-height: none; padding: 0; overflow: hidden; }
+dialog.big[open] { display: flex; flex-direction: column; }
+dialog.big > header { padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
 .mgBody { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); }
-#mgList { overflow-y: auto; padding: 4px 8px 12px; border-right: 1px solid var(--line); background: var(--bg); display: flex; flex-direction: column; gap: 1px; }
-#mgList .grp { display: flex; justify-content: space-between; padding: 14px 8px 4px; }
-#mgList button { width: 100%; flex: none; height: 30px; padding: 0 8px; border-radius: 7px; background: none; display: flex; align-items: center; gap: 8px; text-align: left; color: var(--ink2); }
-#mgList button:hover { background: var(--hover); }
-#mgList button[aria-current=true] { background: var(--press); color: var(--ink); }
-#mgList .t { flex: 1; overflow: hidden; text-overflow: ellipsis; }
-#mgList .mk { display: grid; color: var(--muted); }
-#mgList .mk.add, #mgList .mk.ok, #mgList .mk.mapadd { color: var(--pos); }
-#mgList .mk.delete, #mgList .mk.mapdel { color: var(--neg); }
-#mgList .mk.todo { color: var(--warn); }
-#mgDetail { overflow-y: auto; padding: 20px 28px 36px; }
-#mgDetail h3 { font: 700 22px/28px var(--sans); margin: 0 0 4px; overflow-wrap: anywhere; }
-#mgDetail > .lbl { margin: 0 0 14px; color: var(--ink2); }
-#mgDetail .pv { margin-top: 14px; padding: 14px 16px; border-radius: 10px; background: var(--bg); }
-#mgDetail .pv.dim { opacity: .55; }
-#mgDetail ul.chg { margin: 0 0 14px; padding-left: 20px; color: var(--ink2); }
-#mgDetail .sub { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 20px 0 8px; }
-#mgDetail .hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+.mgList { overflow-y: auto; padding: 4px 8px 12px; border-right: 1px solid var(--line); background: var(--bg); display: flex; flex-direction: column; gap: 1px; }
+.mgList .grp { display: flex; justify-content: space-between; padding: 14px 8px 4px; }
+.mgList button { width: 100%; flex: none; height: 30px; padding: 0 8px; border-radius: 7px; background: none; display: flex; align-items: center; gap: 8px; text-align: left; color: var(--ink2); }
+.mgList button:hover { background: var(--hover); }
+.mgList button[aria-current=true] { background: var(--press); color: var(--ink); }
+.mgList .t { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+#hsList { padding-top: 8px; }
+#hsDetail h3 { margin-bottom: 14px; }
+.mgList .by { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.mgList .mk { display: grid; color: var(--muted); }
+.mgList .mk.add, .mgList .mk.ok, .mgList .mk.mapadd { color: var(--pos); }
+.mgList .mk.delete, .mgList .mk.mapdel { color: var(--neg); }
+.mgList .mk.todo { color: var(--warn); }
+.mgDetail { overflow-y: auto; padding: 20px 28px 36px; }
+.mgDetail h3 { font: 700 22px/28px var(--sans); margin: 0 0 4px; overflow-wrap: anywhere; }
+.mgDetail > .lbl { margin: 0 0 14px; color: var(--ink2); }
+.mgDetail .pv { margin-top: 14px; padding: 14px 16px; border-radius: 10px; background: var(--bg); }
+.mgDetail .pv.dim { opacity: .55; }
+.mgDetail ul.chg { margin: 0 0 14px; padding-left: 20px; color: var(--ink2); }
+.mgDetail .sub { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 20px 0 8px; }
+.mgDetail .hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
 #mgManual { height: 320px; padding: 12px; font: 13px/20px var(--mono); resize: vertical; display: block; }
-#mergeDlg > footer { display: flex; align-items: center; gap: 8px; padding: 12px 16px 12px 20px; border-top: 1px solid var(--line); }
+dialog.big > footer { display: flex; align-items: center; gap: 8px; padding: 12px 16px 12px 20px; border-top: 1px solid var(--line); }
+#histDlg > footer { justify-content: flex-end; }
 #mgStatus { flex: 1; color: var(--warn); }
 .fclash { display: grid; gap: 6px; margin-bottom: 14px; }
 .diff { border-radius: 10px; overflow: hidden; background: var(--bg); }
@@ -468,7 +475,7 @@ body.dragging #drop { display: grid; }
   .head { flex-wrap: wrap; }
   #insp { width: auto; left: 12px; top: auto; bottom: 12px; max-height: 46%; }
   .mgBody { grid-template-columns: 1fr; grid-template-rows: 150px minmax(0, 1fr); }
-  #mgList { border-right: 0; border-bottom: 1px solid var(--line); }
+  .mgList { border-right: 0; border-bottom: 1px solid var(--line); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
@@ -516,6 +523,7 @@ body.dragging #drop { display: grid; }
         <div class="actions">
           <button id="showOnMap" class="icon" aria-label="Show on the map" title="Show on the map" hidden></button>
           <button id="showInGraph" class="icon" aria-label="Show in the graph" title="Show in the graph"></button>
+          <button id="showHist" class="icon" aria-label="Older versions" title="Older versions"></button>
           <button id="del" class="icon" aria-label="Delete" title="Delete"></button>
           <button id="toggle">Edit</button>
         </div>
@@ -668,14 +676,26 @@ body.dragging #drop { display: grid; }
   </form>
 </dialog>
 
-<dialog id="mergeDlg">
+<dialog id="histDlg" class="big">
+  <header><h2 id="hsTitle"></h2></header>
+  <div class="mgBody">
+    <nav id="hsList" class="mgList" aria-label="Older versions"></nav>
+    <section id="hsDetail" class="mgDetail"></section>
+  </div>
+  <footer>
+    <button id="hsClose">Close</button>
+    <button id="hsBack" class="primary">Bring back</button>
+  </footer>
+</dialog>
+
+<dialog id="mergeDlg" class="big">
   <header>
     <h2 id="mgTitle"></h2>
     <div id="mgSub" class="lbl"></div>
   </header>
   <div class="mgBody">
-    <nav id="mgList" aria-label="Changes"></nav>
-    <section id="mgDetail"></section>
+    <nav id="mgList" class="mgList" aria-label="Changes"></nav>
+    <section id="mgDetail" class="mgDetail"></section>
   </div>
   <footer>
     <span id="mgStatus"></span>
@@ -749,6 +769,8 @@ const ICON = {
   outdent: '<path d="M21 6H11"/><path d="M21 12H11"/><path d="M21 18H11"/><path d="m7 8-4 4 4 4"/>',
   quote: '<path d="M17 6H3"/><path d="M21 12H8"/><path d="M21 18H8"/><path d="M3 12v6"/>',
   rule: '<path d="M3 12h18"/><path d="m8 8 4-4 4 4"/><path d="m16 16-4 4-4-4"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+  history: '<path d="M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.740 2.740L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
   clearFmt: '<path d="M4 7V4h16v3"/><path d="M5 20h6"/><path d="M13 4 8 20"/><path d="m15 15 5 5"/><path d="m20 15-5 5"/>'
 };
 const icon = (name, size) => `<svg class="ic" viewBox="0 0 24 24" width="${size || 16}" height="${size || 16}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
@@ -978,11 +1000,13 @@ function outLinks(n) {
 /* ---------- markup ----------
    A note's text is kept as plain text with light markup, so it merges line by line and still reads well raw.
    In a line:  **bold**  *italic*  ++underline++  ~~struck~~  ==highlight==  {red|colored}  `code`
-               [[Note]] or [[Note|shown text]] links a note, [shown text](https://…) a web page.
+               [[Note]] or [[Note|shown text]] links a note, [shown text](https://…) a web page, ![name](pic:id) is a picture.
    Lines:      # ## ### #### headings, - or 1. lists (indent to nest), - [ ] and - [x] checklists, > quotes, --- a rule, ``` code.
    A backslash before punctuation keeps it as it is. md turns markup into HTML; toMarkup turns the editor's HTML back. */
 const TEXT_COLORS = PALETTE_NAMES.map(s => s.toLowerCase());
 const HIGHLIGHT = 'rgba(255, 200, 87, 0.3)';
+const PIC_RE = /^pic:([a-z0-9-]{8,64})$/i;
+const picsIn = body => [...body.matchAll(/!\[[^\]\n]*\]\(pic:([a-z0-9-]{8,64})\)/gi)].map(m => m[1]);
 const PUNCT = /[!-\/:-@\[-`{-~]/;
 function inline(src) {
   // the line as characters, with the ones a backslash kept plain marked as such
@@ -1026,6 +1050,9 @@ function inline(src) {
       if (c === '`') {
         const j = find('`', i + 1, b);
         if (j > i + 1) { html = '<code>' + esc(src.slice(at[i] + 1, at[j])) + '</code>'; next = j + 1; }
+      } else if (c === '!' && is(i + 1, '[')) {
+        const j = find(']', i + 2, b), k = j > 0 && is(j + 1, '(') ? find(')', j + 2, b) : -1, pic = k > 0 ? PIC_RE.exec(word(j + 2, k)) : null;
+        if (pic) { html = '<img class="pic" data-pic="' + pic[1] + '" alt="' + esc(word(i + 2, j)) + '">'; next = k + 1; }
       } else if (c === '[' && is(i + 1, '[')) {
         let j = i + 2;
         while (j < b && !is(j, '[') && !is(j, ']')) j++;
@@ -1175,6 +1202,7 @@ function runsOf(node, m, out, inItem) {
     if (k.nodeType === 3) { out.push({ t: k.data.replace(/ /g, ' ').replace(/[\r\n]+/g, ' '), m }); continue; }
     if (k.nodeType !== 1) continue;
     const t = k.tagName;
+    if (t === 'IMG' && ID_RE.test(k.dataset.pic || '')) { out.push({ raw: '![' + (k.alt || '').replace(/[\[\]()\\\n]/g, ' ').trim() + '](pic:' + k.dataset.pic + ')', m }); continue; }
     if (SKIP.test(t)) continue;
     if (t === 'BR') { out.push({ br: true }); continue; }
     if (inItem && (t === 'UL' || t === 'OL')) continue;
@@ -1295,6 +1323,7 @@ const toMarkup = el => blocksMd(el).join('\n\n').replace(/^\n+|\s+$/g, '');
 /* ---------- changing notes ---------- */
 /* Every change to a note's content goes through here, so the last shared version is kept for merging. */
 function edit(n, change) {
+  keepVersion(n);
   if (n.syncedHash && !n.base && hashOf(n) === n.syncedHash) n.base = content(n);
   change(n);
   n.updatedAt = Date.now(); n.editedBy = meta.name;
@@ -1674,7 +1703,7 @@ function renderNote() {
     $('swatches').innerHTML = `<button class="auto" data-c="" aria-pressed="${n.color == null}">Auto</button>` +
       PALETTE.map((c, i) => `<button data-c="${i}" aria-pressed="${n.color === i}" aria-label="${PALETTE_NAMES[i]}" title="${PALETTE_NAMES[i]}" style="--c:${c}"></button>`).join('');
   } else {
-    $('view').innerHTML = md(n.body);
+    $('view').innerHTML = md(n.body); showPics($('view'));
   }
   $('insideList').innerHTML = T.kids[n.id].map(id => cardHtml(id)).join('') + addCard(n.id);
   // one row of linked notes: the ones this note points at, then the ones that point at it
@@ -1734,7 +1763,7 @@ const FMT = [
   ['undo', 'undo', 'Undo', 'Z'], ['redo', 'redo', 'Redo', 'Y'], '|', 'style', '|',
   ['bold', 'bold', 'Bold', 'B'], ['italic', 'italic', 'Italic', 'I'], ['underline', 'underline', 'Underline', 'U'],
   ['strike', 'strike', 'Strikethrough', 'Shift+X'], 'color', ['hl', 'highlight', 'Highlight', 'Shift+H'], '|',
-  ['link', 'link', 'Link', 'K'], '|',
+  ['link', 'link', 'Link', 'K'], ['pic', 'image', 'Picture'], '|',
   ['ul', 'list', 'Bulleted list', 'Shift+8'], ['ol', 'listNum', 'Numbered list', 'Shift+7'], ['task', 'listCheck', 'Checklist', 'Shift+9'],
   ['outdent', 'outdent', 'Less indent', '-Shift+Tab'], ['indent', 'indent', 'More indent', '-Tab'], '|',
   ['quote', 'quote', 'Quote'], ['rule', 'rule', 'Divider'], ['clear', 'clearFmt', 'Clear formatting', '\\']
@@ -1762,11 +1791,11 @@ function linksEditable() { for (const a of $('body').querySelectorAll('a.wiki:no
 function setBody(text) {
   const b = $('body');
   b.innerHTML = md(text) || '<p><br></p>';
-  linksEditable();
+  linksEditable(); showPics(b);
   edEmpty();
 }
 const bodyMarkup = () => toMarkup($('body'));
-function edEmpty() { const b = $('body'); b.classList.toggle('empty', !b.textContent.trim() && !b.querySelector('li, hr')); }
+function edEmpty() { const b = $('body'); b.classList.toggle('empty', !b.textContent.trim() && !b.querySelector('li, hr, img')); }
 
 /* where the caret is */
 let edRange = null;
@@ -1858,6 +1887,7 @@ function fmt(cmd) {
     case 'strike': return exec('strikeThrough');
     case 'hl': return withCss('hiliteColor', isHighlighted() ? 'transparent' : HIGHLIGHT);
     case 'link': return edLink();
+    case 'pic': return pickImage('note');
     case 'ul': case 'ol': case 'task': return setList(cmd);
     case 'quote': return setQuote();
     case 'rule': return exec('insertHorizontalRule');
@@ -1996,13 +2026,25 @@ function edInput(e) {
 function edPaste(e) {
   const d = e.clipboardData;
   if (!d) return;
-  const html = d.getData('text/html'), text = d.getData('text/plain');
+  const html = d.getData('text/html'), text = d.getData('text/plain'), pics = [...d.files].filter(isPicture);
+  if (pics.length && !text.trim()) { e.preventDefault(); return addPics(pics); }        // a copied picture; copied text can bring a picture of itself along
   if (!html && !text) return;
   e.preventDefault();
   if (!html) return exec('insertText', text);
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const m = toMarkup(doc.body);
-  if (m) { exec('insertHTML', md(m).replace(/ data-line="\d+"/g, '')); linksEditable(); }
+  if (m) { exec('insertHTML', md(m).replace(/ data-line="\d+"/g, '')); linksEditable(); showPics($('body')); }
+}
+/* Puts picture files into the text where the caret is. */
+async function addPics(files) {
+  const id = currentId;
+  for (const f of files) {
+    const a = await readImage(f, 2000), url = a && await assetUrl(a.id);
+    if (!url) { await ask({ title: `Can't read ${f.name}`, only: true }); continue; }
+    if (!editing || currentId !== id) return;
+    const name = f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ');
+    exec('insertHTML', `<img class="pic" data-pic="${a.id}" src="${url}" alt="${esc(name === 'image' ? '' : name)}">`);
+  }
 }
 /* A click on a checklist box ticks it; Ctrl+click on a link follows it. */
 function edClick(e) {
@@ -2065,7 +2107,7 @@ function buildExport(notes, scope, withMaps) {
   const layout = {};
   for (const n of notes) {
     const h = hashOf(n);
-    if (n.syncedHash !== h || !n.history.length) { n.history.push(newRev()); if (n.history.length > 60) n.history = n.history.slice(-60); }
+    if (n.syncedHash !== h || !n.history.length) { n.history.push(newRev()); if (n.history.length > 60) n.history = n.history.slice(-60); keepRev(last(n.history), n); }
     n.syncedHash = h; delete n.base;
     if (state.layout[n.id]) layout[n.id] = state.layout[n.id];
   }
@@ -2111,7 +2153,8 @@ async function doExport() {
   else if (scope === 'sub' && n) { notes = [n, ...descendants(n.id).map(id => state.notes[id])]; label = n.title || 'notes'; what = `“${n.title || 'Untitled'}” and what is inside`; }
   const withMaps = label === 'all' && $('exMaps').checked && mapList().length > 0;
   const data = buildExport(notes, notes.length === allNotes().length ? 'all' : 'part', withMaps);
-  if (withMaps) data.assets = await packAssets(mapList().map(m => m.img).filter(Boolean));
+  const pics = [...(withMaps ? mapList().map(m => m.img).filter(Boolean) : []), ...notes.flatMap(x => picsIn(x.body))];
+  if (pics.length) data.assets = await packAssets(pics);
   const text = JSON.stringify(data);
   if (password) {
     let locked;
@@ -2310,8 +2353,20 @@ function cleanTomb(raw) {
 }
 /* Works out what merging a file would do, without changing anything yet.
    Each note carries the list of shared versions it has been through, so the two copies can tell
-   "theirs is just older", "theirs is newer" and "we both moved on" apart, the way Git does with commits. */
-function planMerge(data, fileName) {
+   "theirs is just older", "theirs is newer" and "we both moved on" apart, the way Git does with commits.
+   bases holds the text of versions both copies have had, from basesFor. */
+const sharedRev = (mine, theirs) => mine.findLast(h => theirs.includes(h));
+async function basesFor(data) {
+  const out = new Map();
+  for (const raw of data.notes) {
+    const L = raw && isId(raw.id) && state.notes[raw.id];
+    if (!L || !Array.isArray(raw.history) || L.history.includes(last(raw.history))) continue;
+    const rev = sharedRev(L.history, raw.history), kept = rev && !out.has(rev) ? await idb('readonly', s => s.get(rev), 'revs') : null;
+    if (kept && kept.c) out.set(rev, kept.c);
+  }
+  return out;
+}
+function planMerge(data, fileName, bases = new Map()) {
   const plan = {
     file: fileName, from: (typeof data.exportedBy === 'string' ? data.exportedBy : '').slice(0, 60).trim() || 'someone',
     code: typeof data.code === 'string' && /^[0-9a-f]{4,12}$/.test(data.code) ? data.code : '',
@@ -2340,7 +2395,7 @@ function planMerge(data, fileName) {
     else if (knew) plan.older++;                                   // theirs is a version you already had
     else if (S && R.history.includes(S) && L.syncedHash === hL) plan.items.push({ id: R.id, kind: 'update', L: content(L), R });
     else {                                                         // both moved on
-      const B = S && R.history.includes(S) && L.base ? L.base : null;
+      const at = sharedRev(L.history, R.history), B = !at ? null : (at === S && L.base) || bases.get(at) || null;
       const m = merge3(B, content(L), content(R));
       if (m.clean && hashOf(m.merged) === hL) plan.absorb.push({ id: R.id, R, merged: m.merged });
       else plan.items.push(Object.assign({ id: R.id, kind: m.clean ? 'merge' : 'conflict', L: content(L), R, B }, m));
@@ -2379,6 +2434,8 @@ function settled(it) {
 /* ---------- applying a merge ---------- */
 function applyMerge(plan, quiet) {
   const snap = JSON.stringify(state), count = { add: 0, update: 0, merge: 0, settled: 0, delete: 0, maps: 0 };
+  for (const R of Object.values(plan.incoming)) keepRev(last(R.history), R);
+  for (const it of plan.items) if (it.L && state.notes[it.id]) keepVersion(state.notes[it.id], true);
   const adopt = R => { state.notes[R.id] = Object.assign({}, R, { syncedHash: hashOf(R) }); delete state.deleted[R.id]; };
   // After combining, the note counts as "their version plus your changes on top", which is what the next merge compares against.
   const combine = (L, R, M) => {
@@ -2424,6 +2481,7 @@ function applyMerge(plan, quiet) {
     state.deleted[id] = mine ? { t: Math.max(mine.t, tb.t), h: mine.h || tb.h, hist: mergeHist(mine.hist, tb.hist) } : tb;
   }
   applyMapRest(plan);
+  if (plan.assets) for (const n of Object.values(state.notes)) for (const id of picsIn(n.body)) takeAsset(plan.assets, id);
   const cap = v => Math.max(-1e5, Math.min(1e5, Math.round(v)));
   for (const [id, l] of Object.entries(plan.layout)) {          // where they put things on the map, for notes you have not placed
     if (!isId(id) || !state.notes[id] || state.layout[id] || G.byId.has(id) || !l || typeof l.x !== 'number' || typeof l.y !== 'number' || !isFinite(l.x) || !isFinite(l.y)) continue;
@@ -2507,7 +2565,7 @@ function diffHtml(a, b) {
 
 /* ---------- the review screen ---------- */
 let MG = null, reviewDone = null;
-const planTitle = id => (MG.plan.incoming[id] && MG.plan.incoming[id].title) || (state.notes[id] && state.notes[id].title) || 'a note you do not have';
+const planTitle = id => (MG && MG.plan.incoming[id] && MG.plan.incoming[id].title) || (state.notes[id] && state.notes[id].title) || 'a note you do not have';
 function changeList(a, b) {
   const out = [], where = p => p ? '“' + planTitle(p) + '”' : 'the top level';
   const names = ids => ids.map(id => '“' + planTitle(id) + '”').join(', ');
@@ -2586,6 +2644,7 @@ function renderMergeDetail(keepScroll) {
   else if (it.kind === 'revive') h += `<p class="lbl">You deleted this. ${from} changed it.</p>` + picker('pick', [['deleted', 'Keep deleted'], ['theirs', 'Bring back']], it.pick) + preview(it.R.body);
   else h += conflictHtml(it, from);
   box.innerHTML = h;
+  showPics(box, MG.plan.assets);
   box.scrollTop = keepScroll ? top : 0;
 }
 function renderMergeFoot() {
@@ -2676,7 +2735,7 @@ async function importFiles(files) {
     }
     if (!(await chooseGame(data))) continue;
     if (opened && opened.keep) { currentGame().password = opened.keep; save(); }
-    const plan = planMerge(data, f.name);
+    const plan = planMerge(data, f.name, await basesFor(data));
     if (!plan.items.length) {
       applyMerge(plan, true);
       await ask({ title: 'Already up to date', only: true });
@@ -3010,7 +3069,7 @@ function renderInspector() {
   if (!g) return;
   $('insp').style.setProperty('--c', g.color);
   $('inspTitle').textContent = n.title || 'Untitled';
-  $('inspBody').innerHTML = md(n.body);
+  $('inspBody').innerHTML = md(n.body); showPics($('inspBody'));
   const links = n.links.filter(l => state.notes[l]);
   $('inspLinks').hidden = !links.length;
   $('inspLinks').innerHTML = links.map(l =>
@@ -3207,8 +3266,9 @@ function graphKey(e) {
 
 
 /* ---------- pictures ---------- */
-/* A map's picture is too big for the small store the notes are kept in, so pictures go in the browser's
-   database (IndexedDB), one record per picture. Everything else about a map is kept with the game. */
+/* Pictures are too big for the small store the notes are kept in, so they go in the browser's database (IndexedDB),
+   one record per picture. Everything else about a map is kept with the game. The same database keeps
+   'versions', the older versions of notes, and 'revs', the text of each version that was shared, for merging. */
 const AS = { db: undefined, opening: null, blobs: new Map(), urls: new Map(), info: new Map(), ok: true };
 const IMG_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], MAX_SIDE = 4096;
 function openDb() {
@@ -3216,20 +3276,24 @@ function openDb() {
   if (!AS.opening) AS.opening = new Promise(res => {
     const fail = () => { AS.db = null; AS.ok = false; renderWarn(); res(null); };
     let rq;
-    try { rq = indexedDB.open('lorebook', 1); } catch (e) { return fail(); }
-    rq.onupgradeneeded = () => { rq.result.createObjectStore('assets'); };
-    rq.onsuccess = () => { AS.db = rq.result; res(AS.db); };
+    try { rq = indexedDB.open('lorebook', 2); } catch (e) { return fail(); }
+    rq.onupgradeneeded = e => {
+      if (e.oldVersion < 1) rq.result.createObjectStore('assets');
+      rq.result.createObjectStore('versions', { keyPath: ['note', 't'] }).createIndex('pics', 'pics', { multiEntry: true });
+      rq.result.createObjectStore('revs');
+    };
+    rq.onsuccess = () => { AS.db = rq.result; AS.db.onversionchange = () => AS.db.close(); res(AS.db); };
     rq.onerror = rq.onblocked = fail;
   });
   return AS.opening;
 }
-/* Runs one request against the picture store and resolves with its result, or null if it could not be done. */
-async function idb(mode, run) {
+/* Runs one request against a store, the picture one unless told otherwise, and resolves with its result, or null if it could not be done. */
+async function idb(mode, run, store = 'assets') {
   const db = await openDb();
   if (!db) return null;
   return new Promise(res => {
     try {
-      const tx = db.transaction('assets', mode), rq = run(tx.objectStore('assets'));
+      const tx = db.transaction(store, mode), rq = run(tx.objectStore(store));
       tx.oncomplete = () => res(rq.result === undefined ? null : rq.result);
       tx.onerror = tx.onabort = () => res(null);
     } catch (e) { res(null); }
@@ -3255,6 +3319,14 @@ async function assetUrl(id) {
   if (!AS.urls.has(id)) AS.urls.set(id, URL.createObjectURL(b));
   return AS.urls.get(id);
 }
+/* Fills in the pictures of a note's text once it is on the page. from is the pictures of a file being looked at, for ones you do not have. */
+function showPics(el, from) {
+  for (const img of el.querySelectorAll('img[data-pic]:not([src])')) assetUrl(img.dataset.pic).then(url => {
+    const id = img.dataset.pic, raw = !url && from && Object.prototype.hasOwnProperty.call(from, id) ? from[id] : null;
+    if (url) img.src = url;
+    else if (raw && IMG_TYPES.includes(raw.type) && typeof raw.data === 'string') img.src = `data:${raw.type};base64,${raw.data}`;
+  });
+}
 /* Pictures travel inside the exported file as text. */
 async function packAssets(ids) {
   const out = {};
@@ -3276,27 +3348,89 @@ function takeAsset(src, id) {
   const side = v => typeof v === 'number' && isFinite(v) ? Math.max(1, Math.min(16384, Math.round(v))) : 1;
   assetPut({ id, type: raw.type, w: side(raw.w), h: side(raw.h), blob: new Blob([buf], { type: raw.type }) });
 }
-/* Pictures no map uses any more are cleared out when the page starts. */
+/* When the page starts, what nothing uses any more is cleared out: pictures on no map, in no note and in no older version of
+   one, versions of notes deleted a month ago, and shared versions too old to merge from. */
 async function assetGC() {
-  const keep = new Set();
+  const keep = new Set(), revs = new Map(), notes = new Set();
   for (const g of meta.games) {
     const s = g.id === meta.current ? state : readGame(g.id);
     for (const m of Object.values(s.maps)) if (m.img) keep.add(m.img);
+    for (const n of Object.values(s.notes)) {
+      notes.add(n.id);
+      for (const id of picsIn(n.body)) keep.add(id);
+      for (const r of n.history.slice(-20)) revs.set(r, null);
+      if (n.history.length) revs.set(last(n.history), n.base || (n.syncedHash === hashOf(n) ? n : null));
+    }
   }
-  const keys = await idb('readonly', s => s.getAllKeys());
-  for (const k of keys || []) if (!keep.has(k) && !AS.blobs.has(k)) await idb('readwrite', s => s.delete(k));
+  const month = Date.now() - 30 * 864e5;
+  for (const [id, t] of await idb('readonly', s => s.getAllKeys(), 'versions') || []) if (!notes.has(id) && t < month) await idb('readwrite', s => s.delete([id, t]), 'versions');
+  for (const k of await idb('readonly', s => s.getAllKeys()) || [])
+    if (!keep.has(k) && !AS.blobs.has(k) && !(await idb('readonly', s => s.index('pics').getKey(k), 'versions'))) await idb('readwrite', s => s.delete(k));
+  const have = new Set(await idb('readonly', s => s.getAllKeys(), 'revs') || []);
+  for (const r of have) if (!revs.has(r)) await idb('readwrite', s => s.delete(r), 'revs');
+  for (const [r, n] of revs) if (n && !have.has(r)) await keepRev(r, n);
+}
+
+/* ---------- older versions of notes ---------- */
+/* What a note said is kept before it is changed, once per stretch of editing, and before every merge that touches it. */
+const VERSION_GAP = 6e5, VERSIONS_MAX = 50, keptAt = new Map();
+const versionsOf = id => IDBKeyRange.bound([id, 0], [id, Infinity]);
+async function keepVersion(n, always) {
+  const now = Date.now();
+  if (!always && now - (keptAt.get(n.id) || 0) < VERSION_GAP) return;
+  keptAt.set(n.id, now);
+  if (!n.title.trim() && !n.body.trim()) return;
+  const v = { note: n.id, t: n.updatedAt || now, by: n.editedBy || '', c: content(n), pics: [...new Set(picsIn(n.body))] };
+  await idb('readwrite', s => s.put(v), 'versions');
+  const keys = await idb('readonly', s => s.getAllKeys(versionsOf(v.note)), 'versions') || [];
+  for (const k of keys.slice(0, -VERSIONS_MAX)) await idb('readwrite', s => s.delete(k), 'versions');
+}
+const keepRev = (rev, n) => rev ? idb('readwrite', (c => s => s.put({ c }, rev))(content(n)), 'revs') : null;
+let HS = null;
+async function openHistory(id) {
+  const n = state.notes[id];
+  if (!n) return;
+  const all = await idb('readonly', s => s.getAll(versionsOf(id)), 'versions') || [], now = hashOf(n), seen = new Set([now]);
+  const list = all.reverse().filter(v => { const h = hashOf(v.c); return !seen.has(h) && seen.add(h); });
+  if (state.notes[id] !== n || document.querySelector('dialog[open]')) return;
+  if (!list.length) return ask({ title: 'No older versions yet', only: true });
+  HS = { id, list, sel: 0 };
+  $('hsTitle').textContent = n.title || 'Untitled';
+  renderHistory();
+  $('histDlg').showModal();
+}
+/* The list, and what bringing the marked version back would change. */
+function renderHistory() {
+  const n = content(state.notes[HS.id]), v = HS.list[HS.sel];
+  $('hsList').innerHTML = HS.list.map((x, i) => `<button data-i="${i}" aria-current="${i === HS.sel}"><span class="t">${esc(fmtDate(x.t))}</span><span class="by">${esc(x.by)}</span></button>`).join('');
+  $('hsDetail').innerHTML = `<h3>${esc(fmtDate(v.t))}</h3>` + changeList(n, Object.assign({}, v.c, { parent: n.parent })) + (n.body === v.c.body ? '' : diffHtml(n.body, v.c.body));
+  $('hsDetail').scrollTop = 0;
+}
+/* A version comes back with everything but where the note sits, which may be gone by now. */
+function bringBack() {
+  const n = HS && state.notes[HS.id], v = HS && HS.list[HS.sel];
+  $('histDlg').close();
+  if (!n) return;
+  const was = content(n), put = c => {
+    const from = n.title;
+    edit(n, () => Object.assign(n, { title: c.title, tags: c.tags.slice(), links: c.links.filter(l => state.notes[l]), color: c.color, body: c.body }));
+    changed(); renameLinks(from, n.title); fillEditor(); renderNote();
+  };
+  keepVersion(n, true);
+  put(v.c);
+  toast('Brought back', () => { if (state.notes[n.id] === n) put(was); }, 15000);
 }
 /* Reads a picture file. Very large ones are scaled down and repacked so they stay quick to open and to send. */
-async function readImage(file) {
+async function readImage(file, max = MAX_SIDE) {
   if (!file || !/^image\//.test(file.type) || file.type === 'image/svg+xml' || file.size > 8e7) return null;
   const url = URL.createObjectURL(file), img = new Image();
   try {
     await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
     let w = img.naturalWidth, h = img.naturalHeight, blob = file;
     if (!w || !h) return null;
-    const known = IMG_TYPES.includes(file.type), big = Math.max(w, h) > MAX_SIDE;
+    const known = IMG_TYPES.includes(file.type), big = Math.max(w, h) > max;
     if (big || !known || file.size > 3e6) {
-      const f = Math.min(1, MAX_SIDE / Math.max(w, h)), cw = Math.max(1, Math.round(w * f)), ch = Math.max(1, Math.round(h * f));
+      const f = Math.min(1, max / Math.max(w, h)), cw = Math.max(1, Math.round(w * f)), ch = Math.max(1, Math.round(h * f));
       const c = document.createElement('canvas');
       c.width = cw; c.height = ch;
       c.getContext('2d').drawImage(img, 0, 0, cw, ch);
@@ -4154,6 +4288,10 @@ $('swatches').onclick = e => {
 };
 $('toggle').onclick = () => { editing = !editing; fillEditor(); renderNote(); if (editing) $('body').focus(); };
 $('del').onclick = () => deleteNote(currentId);
+$('showHist').onclick = () => openHistory(currentId);
+$('hsList').onclick = e => { const b = e.target.closest('button[data-i]'); if (b && HS) { HS.sel = +b.dataset.i; renderHistory(); } };
+$('hsClose').onclick = () => $('histDlg').close();
+$('hsBack').onclick = bringBack;
 $('showInGraph').onclick = () => { const id = currentId; setView('graph'); if (state.notes[id]) centerOn(id); };
 $('showOnMap').onclick = () => showNoteOnMap(currentId);
 $('pageView').addEventListener('click', pageClick);
@@ -4207,7 +4345,7 @@ $('insp').addEventListener('click', e => {
 });
 
 /* the map */
-let imgFor = null;                                // which map the next chosen picture is for; nothing means a new map
+let imgFor = null;                                // which map the next chosen picture is for; nothing means a new map, 'note' the note being edited
 const pickImage = into => { imgFor = into || null; $('imgFile').click(); };
 world.addEventListener('pointerdown', worldDown);
 world.addEventListener('pointermove', worldMove);
@@ -4240,7 +4378,7 @@ $('mapMenu').onclick = e => {
 };
 $('mapFromImage').onclick = () => pickImage(null);
 $('mapBlank').onclick = () => createMap('', null);
-$('imgFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) imageToMap(f, imgFor); };
+$('imgFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) { if (imgFor === 'note') addPics([f]); else imageToMap(f, imgFor); } };
 $('mapTools').onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -4272,7 +4410,13 @@ document.addEventListener('paste', e => {          // a copied picture pasted wh
 
 /* files, dialogs, toast */
 const isPicture = f => /^image\/(png|jpeg|webp|gif|bmp|avif)$/.test(f.type);
-async function takeFiles(files) {
+async function takeFiles(files, at) {
+  if (editing && meta.view === 'pages' && files.some(isPicture)) {        // dropped while writing: into the text, where they were let go
+    const r = at && document.caretRangeFromPoint(at.x, at.y);
+    if (r && $('body').contains(r.startContainer)) restoreRange(r);
+    await addPics(files.filter(isPicture));
+    files = files.filter(f => !isPicture(f));
+  }
   for (const f of files.filter(isPicture)) await imageToMap(f, null);
   const rest = files.filter(f => !isPicture(f));
   if (rest.length) await importFiles(rest);
@@ -4329,7 +4473,7 @@ window.addEventListener('drop', e => {
   if (!hasFiles(e)) return;
   e.preventDefault();
   dragDepth = 0; document.body.classList.remove('dragging');
-  if (!document.querySelector('dialog[open]')) takeFiles([...e.dataTransfer.files]);
+  if (!document.querySelector('dialog[open]')) takeFiles([...e.dataTransfer.files], { x: e.clientX, y: e.clientY });
 });
 window.addEventListener('resize', () => { if (meta.view === 'map') { placeMarkBar(); placePinPick(); } });
 window.addEventListener('beforeunload', saveNow);
@@ -4339,7 +4483,7 @@ loadAll();
 applyTheme();
 index();
 for (const [id, ic] of [['zoomOut', 'minus'], ['zoomIn', 'plus'], ['zoomFit', 'fit'], ['tidy', 'tidy'], ['keysBtn', 'keys'], ['toastClose', 'x'], ['settings', 'gear'],
-  ['showOnMap', 'pin'], ['showInGraph', 'graph'], ['del', 'trash'], ['mapUndo', 'undo'], ['mapRedo', 'redo'], ['mapFit', 'fit']]) $(id).innerHTML = icon(ic);
+  ['showOnMap', 'pin'], ['showInGraph', 'graph'], ['showHist', 'history'], ['del', 'trash'], ['mapUndo', 'undo'], ['mapRedo', 'redo'], ['mapFit', 'fit']]) $(id).innerHTML = icon(ic);
 for (const b of document.querySelectorAll('#mapTools [data-tool]')) b.innerHTML = icon({ select: 'cursor', pin: 'pin', stamp: 'castle', pen: 'pen', erase: 'eraser' }[b.dataset.tool]);
 for (const b of document.querySelectorAll('#insp [data-act]')) { const ic = { branch: 'plus', link: 'link', move: 'move', unpin: 'tack', delete: 'trash' }[b.dataset.act]; if (ic) b.innerHTML = icon(ic); }
 $('gameBtn').insertAdjacentHTML('beforeend', icon('updown'));

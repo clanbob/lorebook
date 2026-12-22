@@ -1,7 +1,8 @@
 
 /* ---------- pictures ---------- */
-/* A map's picture is too big for the small store the notes are kept in, so pictures go in the browser's
-   database (IndexedDB), one record per picture. Everything else about a map is kept with the game. */
+/* Pictures are too big for the small store the notes are kept in, so they go in the browser's database (IndexedDB),
+   one record per picture. Everything else about a map is kept with the game. The same database keeps
+   'versions', the older versions of notes, and 'revs', the text of each version that was shared, for merging. */
 const AS = { db: undefined, opening: null, blobs: new Map(), urls: new Map(), info: new Map(), ok: true };
 const IMG_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], MAX_SIDE = 4096;
 function openDb() {
@@ -9,20 +10,24 @@ function openDb() {
   if (!AS.opening) AS.opening = new Promise(res => {
     const fail = () => { AS.db = null; AS.ok = false; renderWarn(); res(null); };
     let rq;
-    try { rq = indexedDB.open('lorebook', 1); } catch (e) { return fail(); }
-    rq.onupgradeneeded = () => { rq.result.createObjectStore('assets'); };
-    rq.onsuccess = () => { AS.db = rq.result; res(AS.db); };
+    try { rq = indexedDB.open('lorebook', 2); } catch (e) { return fail(); }
+    rq.onupgradeneeded = e => {
+      if (e.oldVersion < 1) rq.result.createObjectStore('assets');
+      rq.result.createObjectStore('versions', { keyPath: ['note', 't'] }).createIndex('pics', 'pics', { multiEntry: true });
+      rq.result.createObjectStore('revs');
+    };
+    rq.onsuccess = () => { AS.db = rq.result; AS.db.onversionchange = () => AS.db.close(); res(AS.db); };
     rq.onerror = rq.onblocked = fail;
   });
   return AS.opening;
 }
-/* Runs one request against the picture store and resolves with its result, or null if it could not be done. */
-async function idb(mode, run) {
+/* Runs one request against a store, the picture one unless told otherwise, and resolves with its result, or null if it could not be done. */
+async function idb(mode, run, store = 'assets') {
   const db = await openDb();
   if (!db) return null;
   return new Promise(res => {
     try {
-      const tx = db.transaction('assets', mode), rq = run(tx.objectStore('assets'));
+      const tx = db.transaction(store, mode), rq = run(tx.objectStore(store));
       tx.oncomplete = () => res(rq.result === undefined ? null : rq.result);
       tx.onerror = tx.onabort = () => res(null);
     } catch (e) { res(null); }
@@ -48,6 +53,14 @@ async function assetUrl(id) {
   if (!AS.urls.has(id)) AS.urls.set(id, URL.createObjectURL(b));
   return AS.urls.get(id);
 }
+/* Fills in the pictures of a note's text once it is on the page. from is the pictures of a file being looked at, for ones you do not have. */
+function showPics(el, from) {
+  for (const img of el.querySelectorAll('img[data-pic]:not([src])')) assetUrl(img.dataset.pic).then(url => {
+    const id = img.dataset.pic, raw = !url && from && Object.prototype.hasOwnProperty.call(from, id) ? from[id] : null;
+    if (url) img.src = url;
+    else if (raw && IMG_TYPES.includes(raw.type) && typeof raw.data === 'string') img.src = `data:${raw.type};base64,${raw.data}`;
+  });
+}
 /* Pictures travel inside the exported file as text. */
 async function packAssets(ids) {
   const out = {};
@@ -69,27 +82,89 @@ function takeAsset(src, id) {
   const side = v => typeof v === 'number' && isFinite(v) ? Math.max(1, Math.min(16384, Math.round(v))) : 1;
   assetPut({ id, type: raw.type, w: side(raw.w), h: side(raw.h), blob: new Blob([buf], { type: raw.type }) });
 }
-/* Pictures no map uses any more are cleared out when the page starts. */
+/* When the page starts, what nothing uses any more is cleared out: pictures on no map, in no note and in no older version of
+   one, versions of notes deleted a month ago, and shared versions too old to merge from. */
 async function assetGC() {
-  const keep = new Set();
+  const keep = new Set(), revs = new Map(), notes = new Set();
   for (const g of meta.games) {
     const s = g.id === meta.current ? state : readGame(g.id);
     for (const m of Object.values(s.maps)) if (m.img) keep.add(m.img);
+    for (const n of Object.values(s.notes)) {
+      notes.add(n.id);
+      for (const id of picsIn(n.body)) keep.add(id);
+      for (const r of n.history.slice(-20)) revs.set(r, null);
+      if (n.history.length) revs.set(last(n.history), n.base || (n.syncedHash === hashOf(n) ? n : null));
+    }
   }
-  const keys = await idb('readonly', s => s.getAllKeys());
-  for (const k of keys || []) if (!keep.has(k) && !AS.blobs.has(k)) await idb('readwrite', s => s.delete(k));
+  const month = Date.now() - 30 * 864e5;
+  for (const [id, t] of await idb('readonly', s => s.getAllKeys(), 'versions') || []) if (!notes.has(id) && t < month) await idb('readwrite', s => s.delete([id, t]), 'versions');
+  for (const k of await idb('readonly', s => s.getAllKeys()) || [])
+    if (!keep.has(k) && !AS.blobs.has(k) && !(await idb('readonly', s => s.index('pics').getKey(k), 'versions'))) await idb('readwrite', s => s.delete(k));
+  const have = new Set(await idb('readonly', s => s.getAllKeys(), 'revs') || []);
+  for (const r of have) if (!revs.has(r)) await idb('readwrite', s => s.delete(r), 'revs');
+  for (const [r, n] of revs) if (n && !have.has(r)) await keepRev(r, n);
+}
+
+/* ---------- older versions of notes ---------- */
+/* What a note said is kept before it is changed, once per stretch of editing, and before every merge that touches it. */
+const VERSION_GAP = 6e5, VERSIONS_MAX = 50, keptAt = new Map();
+const versionsOf = id => IDBKeyRange.bound([id, 0], [id, Infinity]);
+async function keepVersion(n, always) {
+  const now = Date.now();
+  if (!always && now - (keptAt.get(n.id) || 0) < VERSION_GAP) return;
+  keptAt.set(n.id, now);
+  if (!n.title.trim() && !n.body.trim()) return;
+  const v = { note: n.id, t: n.updatedAt || now, by: n.editedBy || '', c: content(n), pics: [...new Set(picsIn(n.body))] };
+  await idb('readwrite', s => s.put(v), 'versions');
+  const keys = await idb('readonly', s => s.getAllKeys(versionsOf(v.note)), 'versions') || [];
+  for (const k of keys.slice(0, -VERSIONS_MAX)) await idb('readwrite', s => s.delete(k), 'versions');
+}
+const keepRev = (rev, n) => rev ? idb('readwrite', (c => s => s.put({ c }, rev))(content(n)), 'revs') : null;
+let HS = null;
+async function openHistory(id) {
+  const n = state.notes[id];
+  if (!n) return;
+  const all = await idb('readonly', s => s.getAll(versionsOf(id)), 'versions') || [], now = hashOf(n), seen = new Set([now]);
+  const list = all.reverse().filter(v => { const h = hashOf(v.c); return !seen.has(h) && seen.add(h); });
+  if (state.notes[id] !== n || document.querySelector('dialog[open]')) return;
+  if (!list.length) return ask({ title: 'No older versions yet', only: true });
+  HS = { id, list, sel: 0 };
+  $('hsTitle').textContent = n.title || 'Untitled';
+  renderHistory();
+  $('histDlg').showModal();
+}
+/* The list, and what bringing the marked version back would change. */
+function renderHistory() {
+  const n = content(state.notes[HS.id]), v = HS.list[HS.sel];
+  $('hsList').innerHTML = HS.list.map((x, i) => `<button data-i="${i}" aria-current="${i === HS.sel}"><span class="t">${esc(fmtDate(x.t))}</span><span class="by">${esc(x.by)}</span></button>`).join('');
+  $('hsDetail').innerHTML = `<h3>${esc(fmtDate(v.t))}</h3>` + changeList(n, Object.assign({}, v.c, { parent: n.parent })) + (n.body === v.c.body ? '' : diffHtml(n.body, v.c.body));
+  $('hsDetail').scrollTop = 0;
+}
+/* A version comes back with everything but where the note sits, which may be gone by now. */
+function bringBack() {
+  const n = HS && state.notes[HS.id], v = HS && HS.list[HS.sel];
+  $('histDlg').close();
+  if (!n) return;
+  const was = content(n), put = c => {
+    const from = n.title;
+    edit(n, () => Object.assign(n, { title: c.title, tags: c.tags.slice(), links: c.links.filter(l => state.notes[l]), color: c.color, body: c.body }));
+    changed(); renameLinks(from, n.title); fillEditor(); renderNote();
+  };
+  keepVersion(n, true);
+  put(v.c);
+  toast('Brought back', () => { if (state.notes[n.id] === n) put(was); }, 15000);
 }
 /* Reads a picture file. Very large ones are scaled down and repacked so they stay quick to open and to send. */
-async function readImage(file) {
+async function readImage(file, max = MAX_SIDE) {
   if (!file || !/^image\//.test(file.type) || file.type === 'image/svg+xml' || file.size > 8e7) return null;
   const url = URL.createObjectURL(file), img = new Image();
   try {
     await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
     let w = img.naturalWidth, h = img.naturalHeight, blob = file;
     if (!w || !h) return null;
-    const known = IMG_TYPES.includes(file.type), big = Math.max(w, h) > MAX_SIDE;
+    const known = IMG_TYPES.includes(file.type), big = Math.max(w, h) > max;
     if (big || !known || file.size > 3e6) {
-      const f = Math.min(1, MAX_SIDE / Math.max(w, h)), cw = Math.max(1, Math.round(w * f)), ch = Math.max(1, Math.round(h * f));
+      const f = Math.min(1, max / Math.max(w, h)), cw = Math.max(1, Math.round(w * f)), ch = Math.max(1, Math.round(h * f));
       const c = document.createElement('canvas');
       c.width = cw; c.height = ch;
       c.getContext('2d').drawImage(img, 0, 0, cw, ch);

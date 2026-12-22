@@ -240,7 +240,7 @@ function renderNote() {
     $('swatches').innerHTML = `<button class="auto" data-c="" aria-pressed="${n.color == null}">Auto</button>` +
       PALETTE.map((c, i) => `<button data-c="${i}" aria-pressed="${n.color === i}" aria-label="${PALETTE_NAMES[i]}" title="${PALETTE_NAMES[i]}" style="--c:${c}"></button>`).join('');
   } else {
-    $('view').innerHTML = md(n.body);
+    $('view').innerHTML = md(n.body); showPics($('view'));
   }
   $('insideList').innerHTML = T.kids[n.id].map(id => cardHtml(id)).join('') + addCard(n.id);
   // one row of linked notes: the ones this note points at, then the ones that point at it
@@ -300,7 +300,7 @@ const FMT = [
   ['undo', 'undo', 'Undo', 'Z'], ['redo', 'redo', 'Redo', 'Y'], '|', 'style', '|',
   ['bold', 'bold', 'Bold', 'B'], ['italic', 'italic', 'Italic', 'I'], ['underline', 'underline', 'Underline', 'U'],
   ['strike', 'strike', 'Strikethrough', 'Shift+X'], 'color', ['hl', 'highlight', 'Highlight', 'Shift+H'], '|',
-  ['link', 'link', 'Link', 'K'], '|',
+  ['link', 'link', 'Link', 'K'], ['pic', 'image', 'Picture'], '|',
   ['ul', 'list', 'Bulleted list', 'Shift+8'], ['ol', 'listNum', 'Numbered list', 'Shift+7'], ['task', 'listCheck', 'Checklist', 'Shift+9'],
   ['outdent', 'outdent', 'Less indent', '-Shift+Tab'], ['indent', 'indent', 'More indent', '-Tab'], '|',
   ['quote', 'quote', 'Quote'], ['rule', 'rule', 'Divider'], ['clear', 'clearFmt', 'Clear formatting', '\\']
@@ -328,11 +328,11 @@ function linksEditable() { for (const a of $('body').querySelectorAll('a.wiki:no
 function setBody(text) {
   const b = $('body');
   b.innerHTML = md(text) || '<p><br></p>';
-  linksEditable();
+  linksEditable(); showPics(b);
   edEmpty();
 }
 const bodyMarkup = () => toMarkup($('body'));
-function edEmpty() { const b = $('body'); b.classList.toggle('empty', !b.textContent.trim() && !b.querySelector('li, hr')); }
+function edEmpty() { const b = $('body'); b.classList.toggle('empty', !b.textContent.trim() && !b.querySelector('li, hr, img')); }
 
 /* where the caret is */
 let edRange = null;
@@ -424,6 +424,7 @@ function fmt(cmd) {
     case 'strike': return exec('strikeThrough');
     case 'hl': return withCss('hiliteColor', isHighlighted() ? 'transparent' : HIGHLIGHT);
     case 'link': return edLink();
+    case 'pic': return pickImage('note');
     case 'ul': case 'ol': case 'task': return setList(cmd);
     case 'quote': return setQuote();
     case 'rule': return exec('insertHorizontalRule');
@@ -562,13 +563,25 @@ function edInput(e) {
 function edPaste(e) {
   const d = e.clipboardData;
   if (!d) return;
-  const html = d.getData('text/html'), text = d.getData('text/plain');
+  const html = d.getData('text/html'), text = d.getData('text/plain'), pics = [...d.files].filter(isPicture);
+  if (pics.length && !text.trim()) { e.preventDefault(); return addPics(pics); }        // a copied picture; copied text can bring a picture of itself along
   if (!html && !text) return;
   e.preventDefault();
   if (!html) return exec('insertText', text);
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const m = toMarkup(doc.body);
-  if (m) { exec('insertHTML', md(m).replace(/ data-line="\d+"/g, '')); linksEditable(); }
+  if (m) { exec('insertHTML', md(m).replace(/ data-line="\d+"/g, '')); linksEditable(); showPics($('body')); }
+}
+/* Puts picture files into the text where the caret is. */
+async function addPics(files) {
+  const id = currentId;
+  for (const f of files) {
+    const a = await readImage(f, 2000), url = a && await assetUrl(a.id);
+    if (!url) { await ask({ title: `Can't read ${f.name}`, only: true }); continue; }
+    if (!editing || currentId !== id) return;
+    const name = f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ');
+    exec('insertHTML', `<img class="pic" data-pic="${a.id}" src="${url}" alt="${esc(name === 'image' ? '' : name)}">`);
+  }
 }
 /* A click on a checklist box ticks it; Ctrl+click on a link follows it. */
 function edClick(e) {
@@ -631,7 +644,7 @@ function buildExport(notes, scope, withMaps) {
   const layout = {};
   for (const n of notes) {
     const h = hashOf(n);
-    if (n.syncedHash !== h || !n.history.length) { n.history.push(newRev()); if (n.history.length > 60) n.history = n.history.slice(-60); }
+    if (n.syncedHash !== h || !n.history.length) { n.history.push(newRev()); if (n.history.length > 60) n.history = n.history.slice(-60); keepRev(last(n.history), n); }
     n.syncedHash = h; delete n.base;
     if (state.layout[n.id]) layout[n.id] = state.layout[n.id];
   }
@@ -677,7 +690,8 @@ async function doExport() {
   else if (scope === 'sub' && n) { notes = [n, ...descendants(n.id).map(id => state.notes[id])]; label = n.title || 'notes'; what = `“${n.title || 'Untitled'}” and what is inside`; }
   const withMaps = label === 'all' && $('exMaps').checked && mapList().length > 0;
   const data = buildExport(notes, notes.length === allNotes().length ? 'all' : 'part', withMaps);
-  if (withMaps) data.assets = await packAssets(mapList().map(m => m.img).filter(Boolean));
+  const pics = [...(withMaps ? mapList().map(m => m.img).filter(Boolean) : []), ...notes.flatMap(x => picsIn(x.body))];
+  if (pics.length) data.assets = await packAssets(pics);
   const text = JSON.stringify(data);
   if (password) {
     let locked;

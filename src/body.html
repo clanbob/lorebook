@@ -39,6 +39,7 @@
         <div class="actions">
           <button id="showOnMap" class="icon" aria-label="Show on the map" title="Show on the map" hidden></button>
           <button id="showInGraph" class="icon" aria-label="Show in the graph" title="Show in the graph"></button>
+          <button id="showHist" class="icon" aria-label="Older versions" title="Older versions"></button>
           <button id="del" class="icon" aria-label="Delete" title="Delete"></button>
           <button id="toggle">Edit</button>
         </div>
@@ -191,14 +192,26 @@
   </form>
 </dialog>
 
-<dialog id="mergeDlg">
+<dialog id="histDlg" class="big">
+  <header><h2 id="hsTitle"></h2></header>
+  <div class="mgBody">
+    <nav id="hsList" class="mgList" aria-label="Older versions"></nav>
+    <section id="hsDetail" class="mgDetail"></section>
+  </div>
+  <footer>
+    <button id="hsClose">Close</button>
+    <button id="hsBack" class="primary">Bring back</button>
+  </footer>
+</dialog>
+
+<dialog id="mergeDlg" class="big">
   <header>
     <h2 id="mgTitle"></h2>
     <div id="mgSub" class="lbl"></div>
   </header>
   <div class="mgBody">
-    <nav id="mgList" aria-label="Changes"></nav>
-    <section id="mgDetail"></section>
+    <nav id="mgList" class="mgList" aria-label="Changes"></nav>
+    <section id="mgDetail" class="mgDetail"></section>
   </div>
   <footer>
     <span id="mgStatus"></span>

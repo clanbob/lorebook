@@ -324,7 +324,7 @@ function renderInspector() {
   if (!g) return;
   $('insp').style.setProperty('--c', g.color);
   $('inspTitle').textContent = n.title || 'Untitled';
-  $('inspBody').innerHTML = md(n.body);
+  $('inspBody').innerHTML = md(n.body); showPics($('inspBody'));
   const links = n.links.filter(l => state.notes[l]);
   $('inspLinks').hidden = !links.length;
   $('inspLinks').innerHTML = links.map(l =>
