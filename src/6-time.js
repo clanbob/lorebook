@@ -400,10 +400,10 @@ function addEvent(o) {
   doLine({ [it.id]: it });
   selectLine(it.id, 'd'); seeLine(it.id);
 }
-/* A new era over the middle of what is showing, or a new row under the others. */
-function addEra() {
+/* A new era over the middle of what is showing, or from a spot on. And a new row, under the others. */
+function addEra(from) {
   const l = curLine(), W0 = board.clientWidth, left = gutter(), at = f => TL.warp.from(toU(left + (W0 - left) * f));
-  const it = { id: uid(), k: 'a', name: '', col: null, x: r3(at(0.3)), y: r3(at(0.7)), d: '', e: '' };
+  const it = { id: uid(), k: 'a', name: '', col: null, x: r3(from === undefined ? at(0.3) : from), y: r3(from === undefined ? at(0.7) : TL.warp.from(TL.warp.to(from) + (W0 - left) * 0.25 / TL.k)), d: '', e: '' };
   it.d = dateLike(l, it.x); it.e = dateLike(l, it.y); settleDates(it, l);
   doLine({ [it.id]: it });
   selectLine(it.id, 'name');
@@ -468,8 +468,7 @@ function renderTimeEdit(fresh) {
     box.dataset.id = it.id;
     box.innerHTML = field('name', it.name, it.k === 'r' ? 'Row' : it.k === 'a' ? 'Era' : n ? n.title || 'Untitled' : 'Name', 200) +
       (it.k === 'r' ? '' : `<div class="two">${field('d', it.d, it.k === 'a' ? 'From' : 'Date', 80)}${field('e', it.e, 'Until', 80)}</div>`) +
-      `<div class="picks2"><button type="button" class="auto" data-col="" aria-pressed="${it.col == null}">Auto</button>` +
-      PALETTE.map((c, i) => `<button type="button" data-col="${i}" aria-pressed="${it.col === i}" aria-label="${PALETTE_NAMES[i]}" title="${PALETTE_NAMES[i]}" style="--c:${c}"></button>`).join('') + '</div>' +
+      `<div class="picks2">${colorPicks(it.col, 'data-col')}</div>` +
       '<div class="acts">' + (it.k === 'e' ? n ? `<button type="button" class="name" data-do="open" title="Open the note">${esc(clip(n.title || 'Untitled', 30))}</button>` + btn('unlink', 'unlink', 'Unlink the note') : '<button type="button" class="name" data-do="link">Link a note</button>' : '') +
       (it.k === 'r' ? btn('up', 'up', 'Move up') + btn('down', 'down', 'Move down') : '') + '<span></span>' + btn('delete', 'trash', 'Delete') + '</div>';
   }
@@ -494,12 +493,28 @@ function timeEditClick(e) {
   const c = e.target.closest('[data-col]'), b = e.target.closest('[data-do]'), l = curLine(), it = l && l.items[TL.sel];
   if (!it || (!c && !b)) return;
   if (c) { doLine({ [it.id]: Object.assign({}, it, { col: c.dataset.col === '' ? null : +c.dataset.col }) }); return renderTimeEdit(true); }
-  const act = b.dataset.do;
+  const at = $('timeEdit');
+  lineDo(it, b.dataset.do, at.offsetTop + at.offsetHeight - board.offsetTop - 12);
+}
+/* What the form and the right-click menu do with an event, an era or a row. py: how far down the list of notes to link opens. */
+function lineDo(it, act, py) {
   if (act === 'open') { if (lineNoteOf(it)) openNote(it.n, false); }
   else if (act === 'delete') removeLine(it.id);
   else if (act === 'up' || act === 'down') moveRow(it.id, act === 'up' ? -1 : 1);
   else if (act === 'unlink') { doLine({ [it.id]: Object.assign({}, it, { n: null, name: it.name || titleOf(it.n) }) }); renderTimeEdit(true); }
-  else if (act === 'link') { const at = $('timeEdit'); pickEvent({ x: it.x, r: it.r, py: at.offsetTop + at.offsetHeight - board.offsetTop - 12 }, it.id); }
+  else if (act === 'link') pickEvent({ x: it.x, r: it.r, py }, it.id);
+}
+/* What a right-click on the timeline offers, for an event, an era or a row, or for an empty spot. */
+function lineMenu(id, x, y) {
+  const l = curLine(), it = id && l.items[id], at = lineSpot(x, y);
+  if (!it) return [['New event here', () => pickEvent(at)], ['New era here', () => addEra(at.x)], ['New row', addRow], '-', TL.undo.length > 0 && ['Undo', undoLine], ['Fit', fitLine]];
+  const n = lineNoteOf(it), rows = TL.rows.filter(r => r.id), i = rows.findIndex(r => r.id === id);
+  const act = (text, what) => [text, () => { if (curLine() === l && l.items[id]) lineDo(l.items[id], what, at.py); }];
+  return [n && act('Open', 'open'), ['Edit', () => { if (curLine() === l && l.items[id]) { selectLine(id, it.k === 'e' ? 'd' : 'name'); seeLine(id); } }],
+    it.k === 'e' && (n ? act('Unlink the note', 'unlink') : act('Link a note', 'link')),
+    it.k === 'r' && i > 0 && act('Move up', 'up'), it.k === 'r' && i < rows.length - 1 && act('Move down', 'down'),
+    '-', { color: it.col, set: c => { if (curLine() === l && l.items[id]) doLine({ [id]: Object.assign({}, l.items[id], { col: c }) }); } }, '-',
+    act(n ? 'Remove from timeline' : 'Delete', 'delete')];
 }
 /* Events in a row that is removed go back to the top one, and return with it if that is undone. */
 function removeLine(id) { selectLine(null); doLine({ [id]: null }); board.focus({ preventScroll: true }); }
@@ -531,6 +546,15 @@ function showOnLine(line, id) {
   if (state.curTimeline !== line) { resetTime(); state.curTimeline = line; }
   setView('time', true);
   selectLine(id); seeLine(id);
+}
+
+function showNoteOnLine(id) {
+  const all = lineEvents(id), hit = all.find(v => v.l.id === state.curTimeline) || all[0];
+  if (hit) showOnLine(hit.l.id, hit.it.id);
+}
+function putOnLine(id) {
+  if (meta.view !== 'time') setView('time', true);
+  if (state.notes[id] && TL.arm !== id) lineGoTo(id);
 }
 
 /* ---------- timelines: pointer and keys ---------- */

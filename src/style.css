@@ -74,6 +74,15 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
 .menu .t { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .menu .ic { color: var(--accent); }
 .menu hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
+#ctxBack { position: fixed; inset: 0; z-index: 50; }
+#ctxMenu { right: auto; width: max-content; min-width: 180px; max-width: 300px; }
+#ctxMenu:focus { outline: none; }
+#ctxMenu button:focus-visible { outline-offset: -2px; }
+#ctxMenu .picks2 { gap: 5px; padding: 5px 8px; }
+#ctxMenu .picks2 button { width: 18px; height: 18px; padding: 0; border-radius: 5px; background: var(--c); }
+#ctxMenu .picks2 button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--raised), 0 0 0 3.5px var(--c); }
+#ctxMenu .picks2 .auto { width: auto; padding: 0 7px; background: var(--press); color: var(--ink2); font-size: 12px; }
+#ctxMenu .picks2 .auto[aria-pressed=true] { color: var(--ink); box-shadow: 0 0 0 1px var(--muted); }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: 2px; padding: 2px; border-radius: 9px; background: var(--hover); }
 .seg button { height: 28px; padding: 0; border-radius: 7px; background: none; font-size: 13px; color: var(--muted); }
 .seg button:hover { background: none; color: var(--ink); }
@@ -84,7 +93,7 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
 #tree { flex: 1; overflow-y: auto; list-style: none; margin: 0; padding: 4px 8px 12px; display: flex; flex-direction: column; gap: 1px; }
 #tree.droproot { box-shadow: inset 0 0 0 1px var(--accent); border-radius: 8px; }
 #tree .row { display: flex; align-items: center; height: 30px; border-radius: 7px; padding: 0 4px 0 calc(2px + var(--d, 0) * 14px); }
-#tree .row:hover { background: var(--hover); }
+#tree .row:hover, #tree .row.ctx { background: var(--hover); }
 #tree .row[aria-current=true] { background: var(--press); }
 #tree .row.drop { box-shadow: inset 0 0 0 1px var(--accent); }
 #tree .row.before { box-shadow: 0 -2px 0 -0.5px var(--accent); border-radius: 0; }
@@ -132,7 +141,7 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
   transition: background-color 120ms var(--ease);
 }
 .card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--c); }
-.card:hover { background: color-mix(in srgb, var(--c) 23%, var(--card)); }
+.card:hover, .card.ctx { background: color-mix(in srgb, var(--c) 23%, var(--card)); }
 .card .ct { font-weight: 600; font-size: 15px; line-height: 20px; overflow-wrap: anywhere; }
 .card .cs { font-size: 13px; line-height: 18px; color: var(--ink2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .card .cn { margin-top: auto; padding-top: 6px; display: flex; align-items: center; gap: 5px; font-size: 12px; line-height: 16px; color: color-mix(in srgb, var(--c) 55%, var(--ink)); }
@@ -249,7 +258,7 @@ a.wiki.missing { color: var(--muted); }
   display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 7px;
   background: var(--hover); font-size: 13px; color: var(--ink); cursor: pointer; transition: background-color 120ms var(--ease);
 }
-.chip:hover { background: var(--press); }
+.chip:hover, .chip.ctx { background: var(--press); }
 .chip a { cursor: pointer; }
 .chip .x { width: 18px; height: 18px; margin-right: -5px; padding: 0; background: none; border-radius: 5px; display: grid; place-items: center; color: var(--muted); }
 .chip .x:hover { background: color-mix(in srgb, var(--neg) 22%, transparent); color: var(--neg); }
@@ -280,7 +289,7 @@ a.wiki.missing { color: var(--muted); }
 #graph .hub .pill { fill: var(--raised); stroke: var(--line2); stroke-width: 1.5; }
 #graph .node:hover .pill { fill: color-mix(in srgb, var(--c) 38%, var(--card)); }
 #graph .hub:hover .pill { fill: var(--raised); stroke: var(--muted); }
-#graph .node.sel .pill { stroke: var(--ink); stroke-width: 2; }
+#graph .node.sel .pill, #graph .node.ctx .pill { stroke: var(--ink); stroke-width: 2; }
 #graph .node.target .pill { stroke: var(--accent); stroke-width: 2.5; }
 #graph text { font: 12px var(--sans); fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 #graph .d0 text { font: 600 14px var(--sans); }
@@ -321,7 +330,7 @@ a.wiki.missing { color: var(--muted); }
 #world:not([data-tool=select]) .mark { pointer-events: none; }
 #world .hit { fill: transparent; stroke: none; }
 #world .ring { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 7 6; display: none; }
-#world .mark.sel .ring { display: block; }
+#world .mark.sel .ring, #world .mark.ctx .ring { display: block; }
 #world .lab { font: 700 15px var(--sans); fill: #2f2a25; stroke: #f6efdc; stroke-width: 5; stroke-linejoin: round; paint-order: stroke; text-anchor: middle; pointer-events: none; }
 /* Stamps: dark outlines, a few flat fills. The rim underneath is the same drawing, fat and paper-colored. */
 .pf * { fill: none; stroke: var(--pi, #2f2a25); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
@@ -353,7 +362,7 @@ a.wiki.missing { color: var(--muted); }
 #markBar { transform: translate(-50%, -100%); }
 #markBar .name { max-width: 190px; overflow: hidden; text-overflow: ellipsis; background: none; font-weight: 600; padding: 0 8px; }
 #markBar .name:hover { background: var(--press); }
-#pinPick { width: 248px; padding: 6px; display: grid; gap: 4px; }
+#pinPick { z-index: 22; width: 248px; padding: 6px; display: grid; gap: 4px; }
 #pinList { display: grid; gap: 1px; max-height: 240px; overflow-y: auto; }
 #linkPop { z-index: 8; width: 260px; padding: 4px; display: grid; gap: 1px; background: var(--raised); }
 #pinList button, #linkPop button { width: 100%; height: 30px; padding: 0 8px; border-radius: 6px; background: none; display: flex; align-items: center; gap: 6px; text-align: left; color: var(--ink2); }
@@ -389,7 +398,7 @@ a.wiki.missing { color: var(--muted); }
 .ev small { display: block; font: 12px/16px var(--sans); color: var(--ink2); }
 .ev:not(:has(small:not(:empty))) b { line-height: 31px; }
 .ev:hover { background: color-mix(in srgb, var(--c) 28%, var(--card)); }
-.ev.sel, .era.sel { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.ev.sel, .era.sel, .ev.ctx, .era.ctx { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .ev.off { opacity: .22; }
 .ev.live { z-index: 3; cursor: grabbing; }
 .ev.cut { border-top-left-radius: 0; border-bottom-left-radius: 0; }
@@ -406,7 +415,7 @@ a.wiki.missing { color: var(--muted); }
   background: var(--side); border-right: 1px solid var(--line); border-left: 4px solid var(--c, transparent); border-top: 1px solid var(--line); font-weight: 600; font-size: 13px; opacity: 1;
 }
 #tlLabels button:first-child { border-top-color: transparent; }
-#tlLabels button:not(:disabled):hover, #tlLabels button.sel { background: var(--card); }
+#tlLabels button:not(:disabled):hover, #tlLabels button.sel, #tlLabels button.ctx { background: var(--card); }
 #tlLabels span { overflow: hidden; text-overflow: ellipsis; }
 #tlBoard::before { content: ''; position: absolute; left: 0; top: 0; z-index: 4; width: var(--gut, 0); height: var(--head, 0); background: var(--side); }
 #tlHint { position: absolute; left: 0; right: 0; top: 40%; text-align: center; color: var(--muted); pointer-events: none; }

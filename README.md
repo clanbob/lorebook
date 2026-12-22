@@ -10,6 +10,8 @@ Open `lorebook.html` in a browser. There is no server and no account, and the pa
 - **Timeline** puts notes in the order things happened. See [Timelines](#timelines).
 - **Export** saves one file to send to someone. **Import** merges their file into yours and only asks about the places where you both changed the same thing.
 
+Right-click a note, a link, or anything in the graph, on a map or on a timeline for what you can do with it. An empty spot has its own menu.
+
 ## Files with a password
 
 Type a password when exporting and the file is encrypted: nobody can read it without that password, and Import asks for it. Leave it empty for a plain file. A forgotten password cannot be recovered. Send it separately from the file.
@@ -132,7 +134,7 @@ node src/build.js lorebook.html
 | Part | What it holds |
 | --- | --- |
 | `1-core.js` | What is kept and how it is saved, the tree of notes, the text markup and turning it to and from the editor |
-| `2-ui.js` | The sidebar, the notes view and its editor, games, export and its encryption, settings |
+| `2-ui.js` | The sidebar, the notes view and its editor, right-click menus, games, export and its encryption, settings |
 | `3-merge.js` | Comparing and merging two copies, finding the text they share, and the review screen |
 | `4-graph.js` | The graph |
 | `5-map.js` | Pictures, older versions of notes, and maps: stamps, pins, drawing, and how maps merge |

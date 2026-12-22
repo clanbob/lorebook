@@ -85,6 +85,15 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
 .menu .t { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .menu .ic { color: var(--accent); }
 .menu hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
+#ctxBack { position: fixed; inset: 0; z-index: 50; }
+#ctxMenu { right: auto; width: max-content; min-width: 180px; max-width: 300px; }
+#ctxMenu:focus { outline: none; }
+#ctxMenu button:focus-visible { outline-offset: -2px; }
+#ctxMenu .picks2 { gap: 5px; padding: 5px 8px; }
+#ctxMenu .picks2 button { width: 18px; height: 18px; padding: 0; border-radius: 5px; background: var(--c); }
+#ctxMenu .picks2 button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--raised), 0 0 0 3.5px var(--c); }
+#ctxMenu .picks2 .auto { width: auto; padding: 0 7px; background: var(--press); color: var(--ink2); font-size: 12px; }
+#ctxMenu .picks2 .auto[aria-pressed=true] { color: var(--ink); box-shadow: 0 0 0 1px var(--muted); }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: 2px; padding: 2px; border-radius: 9px; background: var(--hover); }
 .seg button { height: 28px; padding: 0; border-radius: 7px; background: none; font-size: 13px; color: var(--muted); }
 .seg button:hover { background: none; color: var(--ink); }
@@ -95,7 +104,7 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
 #tree { flex: 1; overflow-y: auto; list-style: none; margin: 0; padding: 4px 8px 12px; display: flex; flex-direction: column; gap: 1px; }
 #tree.droproot { box-shadow: inset 0 0 0 1px var(--accent); border-radius: 8px; }
 #tree .row { display: flex; align-items: center; height: 30px; border-radius: 7px; padding: 0 4px 0 calc(2px + var(--d, 0) * 14px); }
-#tree .row:hover { background: var(--hover); }
+#tree .row:hover, #tree .row.ctx { background: var(--hover); }
 #tree .row[aria-current=true] { background: var(--press); }
 #tree .row.drop { box-shadow: inset 0 0 0 1px var(--accent); }
 #tree .row.before { box-shadow: 0 -2px 0 -0.5px var(--accent); border-radius: 0; }
@@ -143,7 +152,7 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
   transition: background-color 120ms var(--ease);
 }
 .card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--c); }
-.card:hover { background: color-mix(in srgb, var(--c) 23%, var(--card)); }
+.card:hover, .card.ctx { background: color-mix(in srgb, var(--c) 23%, var(--card)); }
 .card .ct { font-weight: 600; font-size: 15px; line-height: 20px; overflow-wrap: anywhere; }
 .card .cs { font-size: 13px; line-height: 18px; color: var(--ink2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .card .cn { margin-top: auto; padding-top: 6px; display: flex; align-items: center; gap: 5px; font-size: 12px; line-height: 16px; color: color-mix(in srgb, var(--c) 55%, var(--ink)); }
@@ -260,7 +269,7 @@ a.wiki.missing { color: var(--muted); }
   display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 7px;
   background: var(--hover); font-size: 13px; color: var(--ink); cursor: pointer; transition: background-color 120ms var(--ease);
 }
-.chip:hover { background: var(--press); }
+.chip:hover, .chip.ctx { background: var(--press); }
 .chip a { cursor: pointer; }
 .chip .x { width: 18px; height: 18px; margin-right: -5px; padding: 0; background: none; border-radius: 5px; display: grid; place-items: center; color: var(--muted); }
 .chip .x:hover { background: color-mix(in srgb, var(--neg) 22%, transparent); color: var(--neg); }
@@ -291,7 +300,7 @@ a.wiki.missing { color: var(--muted); }
 #graph .hub .pill { fill: var(--raised); stroke: var(--line2); stroke-width: 1.5; }
 #graph .node:hover .pill { fill: color-mix(in srgb, var(--c) 38%, var(--card)); }
 #graph .hub:hover .pill { fill: var(--raised); stroke: var(--muted); }
-#graph .node.sel .pill { stroke: var(--ink); stroke-width: 2; }
+#graph .node.sel .pill, #graph .node.ctx .pill { stroke: var(--ink); stroke-width: 2; }
 #graph .node.target .pill { stroke: var(--accent); stroke-width: 2.5; }
 #graph text { font: 12px var(--sans); fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 #graph .d0 text { font: 600 14px var(--sans); }
@@ -332,7 +341,7 @@ a.wiki.missing { color: var(--muted); }
 #world:not([data-tool=select]) .mark { pointer-events: none; }
 #world .hit { fill: transparent; stroke: none; }
 #world .ring { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 7 6; display: none; }
-#world .mark.sel .ring { display: block; }
+#world .mark.sel .ring, #world .mark.ctx .ring { display: block; }
 #world .lab { font: 700 15px var(--sans); fill: #2f2a25; stroke: #f6efdc; stroke-width: 5; stroke-linejoin: round; paint-order: stroke; text-anchor: middle; pointer-events: none; }
 /* Stamps: dark outlines, a few flat fills. The rim underneath is the same drawing, fat and paper-colored. */
 .pf * { fill: none; stroke: var(--pi, #2f2a25); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
@@ -364,7 +373,7 @@ a.wiki.missing { color: var(--muted); }
 #markBar { transform: translate(-50%, -100%); }
 #markBar .name { max-width: 190px; overflow: hidden; text-overflow: ellipsis; background: none; font-weight: 600; padding: 0 8px; }
 #markBar .name:hover { background: var(--press); }
-#pinPick { width: 248px; padding: 6px; display: grid; gap: 4px; }
+#pinPick { z-index: 22; width: 248px; padding: 6px; display: grid; gap: 4px; }
 #pinList { display: grid; gap: 1px; max-height: 240px; overflow-y: auto; }
 #linkPop { z-index: 8; width: 260px; padding: 4px; display: grid; gap: 1px; background: var(--raised); }
 #pinList button, #linkPop button { width: 100%; height: 30px; padding: 0 8px; border-radius: 6px; background: none; display: flex; align-items: center; gap: 6px; text-align: left; color: var(--ink2); }
@@ -400,7 +409,7 @@ a.wiki.missing { color: var(--muted); }
 .ev small { display: block; font: 12px/16px var(--sans); color: var(--ink2); }
 .ev:not(:has(small:not(:empty))) b { line-height: 31px; }
 .ev:hover { background: color-mix(in srgb, var(--c) 28%, var(--card)); }
-.ev.sel, .era.sel { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.ev.sel, .era.sel, .ev.ctx, .era.ctx { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .ev.off { opacity: .22; }
 .ev.live { z-index: 3; cursor: grabbing; }
 .ev.cut { border-top-left-radius: 0; border-bottom-left-radius: 0; }
@@ -417,7 +426,7 @@ a.wiki.missing { color: var(--muted); }
   background: var(--side); border-right: 1px solid var(--line); border-left: 4px solid var(--c, transparent); border-top: 1px solid var(--line); font-weight: 600; font-size: 13px; opacity: 1;
 }
 #tlLabels button:first-child { border-top-color: transparent; }
-#tlLabels button:not(:disabled):hover, #tlLabels button.sel { background: var(--card); }
+#tlLabels button:not(:disabled):hover, #tlLabels button.sel, #tlLabels button.ctx { background: var(--card); }
 #tlLabels span { overflow: hidden; text-overflow: ellipsis; }
 #tlBoard::before { content: ''; position: absolute; left: 0; top: 0; z-index: 4; width: var(--gut, 0); height: var(--head, 0); background: var(--side); }
 #tlHint { position: absolute; left: 0; right: 0; top: 40%; text-align: center; color: var(--muted); pointer-events: none; }
@@ -735,6 +744,8 @@ dialog.big > footer { display: flex; align-items: center; gap: 8px; padding: 12p
     </div>
     <div id="timeEdit" class="pop" hidden></div>
   </section>
+
+  <div id="ctxBack" hidden><div id="ctxMenu" class="menu" role="menu" tabindex="-1"></div></div>
 
   <div id="toast" hidden role="status">
     <span id="toastText"></span>
@@ -1676,6 +1687,98 @@ function closeMenus() {
   $('graphKeys').hidden = true; $('keysBtn').setAttribute('aria-expanded', 'false');
 }
 
+/* ---------- right-click menus ---------- */
+/* Opens a menu at a spot in the window. rows: [text, what it does], '-' for a line, { color, set } for the colors; false leaves one out.
+   el is what the menu is about, marked while it is open. */
+let CM = null;
+function openContext(x, y, rows, el) {
+  const out = [], back = document.activeElement;
+  let line = false;
+  for (const r of rows) if (r === '-') line = out.length > 0; else if (r) { if (line) out.push('-'); line = false; out.push(r); }
+  if (!out.length) return;
+  closeContext(); closeMenus(); closePinPick(); closeColorMenu();
+  CM = { rows: out, back, el };
+  if (el) el.classList.add('ctx');
+  const menu = $('ctxMenu');
+  menu.innerHTML = out.map((r, i) => r === '-' ? '<hr>' : r.set ? `<div class="picks2">${colorPicks(r.color, 'data-pick')}</div>` : `<button role="menuitem" data-i="${i}">${esc(r[0])}</button>`).join('');
+  $('ctxBack').hidden = false;
+  menu.style.left = Math.max(4, Math.min(innerWidth - menu.offsetWidth - 4, x)) + 'px';
+  menu.style.top = Math.max(4, Math.min(innerHeight - menu.offsetHeight - 4, y)) + 'px';
+  menu.focus({ preventScroll: true });
+}
+function closeContext(refocus) {
+  if (!CM) return;
+  const { back, el } = CM;
+  CM = null;
+  $('ctxBack').hidden = true;
+  if (el) el.classList.remove('ctx');
+  if (refocus && back && back.isConnected) back.focus({ preventScroll: true });
+}
+function contextClick(e) {
+  const b = e.target.closest('button[data-i], button[data-pick]'), was = CM;
+  e.stopPropagation();                                     // what it opens must not take this click as one outside it
+  if (!b || !was) return;
+  closeContext(true);
+  if (b.dataset.i) was.rows[+b.dataset.i][1](); else was.rows.find(r => r.set).set(b.dataset.pick === '' ? null : +b.dataset.pick);
+}
+function contextKey(e) {
+  const all = [...$('ctxMenu').querySelectorAll('button')], i = all.indexOf(document.activeElement), n = all.length;
+  const to = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i < 0 ? n - 1 : i - 1, ArrowLeft: i < 0 ? n - 1 : i - 1, Home: 0, End: n - 1 }[e.key];
+  e.stopPropagation();
+  if (to !== undefined) { e.preventDefault(); all[(to + n) % n].focus(); }
+  else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeContext(true); }
+}
+const colorPicks = (color, at) => `<button type="button" class="auto" ${at}="" aria-pressed="${color == null}">Auto</button>` +
+  PALETTE.map((c, i) => `<button type="button" ${at}="${i}" aria-pressed="${color === i}" aria-label="${PALETTE_NAMES[i]}" title="${PALETTE_NAMES[i]}" style="--c:${c}"></button>`).join('');
+/* What can be done with a note, wherever it is shown. */
+function noteMenu(id) {
+  const n = state.notes[id], graph = meta.view === 'graph', here = meta.view === 'pages' && currentId === id, g = graph && G.byId.get(id);
+  if (!n) return [];
+  const rows = [
+    !here && ['Open', () => openNote(id)],
+    !(here && editing) && ['Edit', () => openNote(id, true)],
+    ['Rename', () => renameNote(id)],
+    ['New note inside', () => addNote(id)],
+    ['Move to…', () => graph ? (selectNode(id), startPick('move')) : pickParent(id)],
+    graph && ['Link to…', () => { selectNode(id); startPick('link'); }],
+    g && g.pin && ['Let it float again', () => floatNode(id)],
+    '-', { color: n.color, set: c => colorNote(id, c) }, '-',
+    !graph && ['Show in graph', () => showInGraph(id)],
+    mapList().length > 0 && (noteMarks(id).length ? ['Show on map', () => showNoteOnMap(id)] : ['Put on map', () => putOnMap(id)]),
+    lineList().length > 0 && (lineEvents(id).length ? ['Show on timeline', () => showNoteOnLine(id)] : ['Put on timeline', () => putOnLine(id)]),
+    '-', ['Delete', () => deleteNote(id)]
+  ];
+  return rows.map(r => Array.isArray(r) ? [r[0], () => { if (state.notes[id]) r[1](); }] : r);
+}
+/* What the empty part of the list and the front page offer. */
+const listMenu = () => [['New note', () => addNote(null)], Object.values(state.order).some(o => o.ids.length) && ['Sort notes A to Z', sortAll]];
+function retitle(n, title) {
+  const was = n.title;
+  edit(n, () => { n.title = title; });
+  renameLinks(was, title);
+  changed();
+}
+async function renameNote(id) {
+  if (meta.view === 'graph') { selectNode(id); return startRename(id, false); }
+  const t = await ask({ title: 'Rename', input: state.notes[id].title, placeholder: 'Name', ok: 'Rename' }), n = state.notes[id];
+  if (!t || !n || t === n.title) return;
+  retitle(n, t.slice(0, 300));
+  if (meta.view === 'pages') { fillEditor(); renderNote(); }
+}
+function colorNote(id, c) {
+  edit(state.notes[id], n => { n.color = c; });
+  changed();
+  if (meta.view === 'pages') renderNote();
+}
+function pickParent(id) {
+  const m = $('ctxMenu').style, at = $('main').getBoundingClientRect(), x = parseFloat(m.left) - at.left + 124, y = parseFloat(m.top) - at.top - 12;
+  openPick({ hint: 'Move to', box: $('main'), back: document.activeElement, spot: () => ({ x, y }), top: !!T.parent[id], skip: to => !canMove(id, to) || T.parent[id] === to, take: to => moveNote(id, to) });
+}
+function showInGraph(id) {
+  setView('graph');
+  if (G.byId.has(id)) { selectNode(id); centerOn(id); }
+}
+
 /* ---------- games ---------- */
 function renderGame() {
   const g = currentGame();
@@ -1885,8 +1988,7 @@ function renderNote() {
   if (editing) {
     const inside = new Set(descendants(n.id));
     $('parent').innerHTML = treeOptions('Nothing', id => id === n.id || inside.has(id), T.parent[n.id]);
-    $('swatches').innerHTML = `<button class="auto" data-c="" aria-pressed="${n.color == null}">Auto</button>` +
-      PALETTE.map((c, i) => `<button data-c="${i}" aria-pressed="${n.color === i}" aria-label="${PALETTE_NAMES[i]}" title="${PALETTE_NAMES[i]}" style="--c:${c}"></button>`).join('');
+    $('swatches').innerHTML = colorPicks(n.color, 'data-c');
   } else {
     $('view').innerHTML = md(n.body); showPics($('view'));
   }
@@ -3373,12 +3475,19 @@ function commitRename(cancel, refocus) {
     if (G.sel === r.id) G.sel = n.parent && state.notes[n.parent] ? n.parent : null;
     changed();
   } else if (n && !cancel && v !== n.title) {
-    const was = n.title;
-    edit(n, () => { n.title = v; });
-    renameLinks(was, v);
-    changed();
+    retitle(n, v);
   }
   if (refocus) svg.focus({ preventScroll: true });
+}
+function floatNode(id) {
+  const g = G.byId.get(id);
+  if (g) { g.pin = false; heat(0.4); renderInspector(); }
+}
+/* What a right-click in the graph offers. id is null for the empty part of it. */
+function graphMenu(id, x, y) {
+  const at = toWorld(x, y);
+  if (id === HUB) return [['Open', goHome], ['New note', () => addBranch(null)], ['Rename', renameGame]];
+  return id ? noteMenu(id) : [['New note', () => addBranch(null, at)], '-', ['Fit', () => fit(true)], ['Tidy up', tidyUp]];
 }
 function startPick(kind) {
   const id = G.sel;
@@ -4238,14 +4347,41 @@ function moveGhost(p) {
   g.setAttribute('transform', markTransform(m, { x: r1(p.x), y: r1(p.y), s: pin ? 1 : W.size }));
 }
 
-/* ---------- choosing a note for a spot on a map or a timeline ---------- */
+/* What a right-click on the map offers, for a stamp or pin, or for a spot on the paper. */
+function worldMenu(id, x, y) {
+  const m = curMap(), it = id && m.items[id], p = toMap(x, y);
+  if (!it) {
+    const line = Object.values(m.items).filter(d => d.k === 'd' && strokeNear(m, d, p.x, p.y, 7 / W.k)).pop();
+    return [['Put a note here', () => openPinPick({ at: p })], line && ['Delete this line', () => doOp({ [line.id]: null })], '-', W.undo.length > 0 && ['Undo', undoMap], ['Fit', fitWorld]];
+  }
+  const n = markNote(it), on = f => () => { if (W.tool !== 'select') setTool('select'); if (curMap() === m && m.items[id]) f(); };
+  return [n && ['Open', () => openNote(it.n)],
+    it.p !== 'pin' && (n ? ['Unlink the note', on(() => changeMark(id, x => { x.n = null; return x; }))] : ['Link a note', on(() => openPinPick({ at: { x: it.x, y: it.y }, item: id }))]),
+    ['Smaller', on(() => resizeMark(id, 0.8))], ['Bigger', on(() => resizeMark(id, 1.25))], '-',
+    [n ? 'Remove from map' : 'Delete', on(() => changeMark(id, () => null))]];
+}
+/* The stamp or pin under a point of the screen, also while drawing, when they let the pointer through. */
+function markAt(x, y) {
+  const tool = world.dataset.tool;
+  world.dataset.tool = 'select';
+  const el = document.elementFromPoint(x, y), mark = el && el.closest('#world .mark');
+  world.dataset.tool = tool;
+  return mark;
+}
+function putOnMap(id) {
+  if (meta.view !== 'map') setView('map', true);
+  if (state.notes[id]) worldGoTo(id);
+}
+
+/* ---------- choosing a note for a spot on a map or a timeline, or to put another one in ---------- */
 /* The one that is open. box: the view it is in; spot: where, in that view; take: what to do with the choice, a note's id, or null and
-   the text for something without a note, which is only offered with plain; back: what gets the keyboard afterwards. */
+   the text for something without a note, which is only offered with plain; back: what gets the keyboard afterwards.
+   skip: which notes to leave out, when only one that exists will do; top: offer the top of the list as well, as null. */
 let PK = null;
 function openPick(o) {
   PK = Object.assign({ i: 0, rows: [] }, o);
   o.box.appendChild($('pinPick'));
-  $('pinInput').value = '';
+  $('pinInput').value = ''; $('pinInput').placeholder = o.hint || 'Note';
   $('pinPick').hidden = false;
   placePinPick(); renderPinList();
   $('pinInput').focus();
@@ -4273,16 +4409,17 @@ function placePinPick() {
 function notesNamed(q, max, skip) {
   const name = n => (n.title || 'Untitled');
   q = q.toLowerCase();
-  return allNotes().filter(n => n.id !== skip && (!q || name(n).toLowerCase().includes(q)))
+  return allNotes().filter(n => !(typeof skip === 'function' ? skip(n.id) : n.id === skip) && (!q || name(n).toLowerCase().includes(q)))
     .sort((a, b) => (name(b).toLowerCase().startsWith(q) - name(a).toLowerCase().startsWith(q)) || byName(name(a), name(b))).slice(0, max);
 }
 function renderPinList() {
-  const p = PK, typed = $('pinInput').value.trim(), q = typed.toLowerCase(), hits = notesNamed(q, 7);
-  const make = q && !allNotes().some(n => n.title.trim().toLowerCase() === q);
-  p.rows = hits.map(n => n.id).concat(make ? ['+'] : [], q && p.plain ? ['-'] : []);
+  const p = PK, typed = $('pinInput').value.trim(), q = typed.toLowerCase(), hits = notesNamed(q, p.top && !q ? 6 : 7, p.skip);
+  const make = q && !p.skip && !allNotes().some(n => n.title.trim().toLowerCase() === q);
+  p.rows = (p.top && !q ? [''] : []).concat(hits.map(n => n.id), make ? ['+'] : [], q && p.plain ? ['-'] : []);
   p.i = Math.max(0, Math.min(p.i, p.rows.length - 1));
-  $('pinList').innerHTML = hits.map((n, i) => `<button data-i="${i}" aria-current="${i === p.i}"><span class="t">${esc(n.title || 'Untitled')}</span></button>`).join('') +
-    p.rows.map((r, i) => r === '+' || r === '-' ? `<button data-i="${i}" aria-current="${i === p.i}">${icon(r === '+' ? 'plus' : 'timeline', 14)}<span class="t">${esc(typed)}</span><span class="c">${r === '+' ? p.plain ? 'new note' : '' : 'no note'}</span></button>` : '').join('');
+  $('pinList').innerHTML = p.rows.map((r, i) => `<button data-i="${i}" aria-current="${i === p.i}">` + (r === '+' || r === '-'
+    ? `${icon(r === '+' ? 'plus' : 'timeline', 14)}<span class="t">${esc(typed)}</span><span class="c">${r === '+' ? p.plain ? 'new note' : '' : 'no note'}</span>`
+    : `<span class="t">${r ? esc(titleOf(r)) : 'Top'}</span>`) + '</button>').join('');
 }
 function choosePin(i) {
   const p = PK, text = $('pinInput').value.trim().slice(0, 300);
@@ -4291,7 +4428,7 @@ function choosePin(i) {
   if (id === '+') { id = createNote({ title: text }).id; changed(); }
   closePinPick();
   p.back.focus({ preventScroll: true });
-  p.take(id === '-' ? null : id, text);
+  p.take(id === '-' || !id ? null : id, text);
 }
 function pinKey(e) {
   const p = PK;
@@ -4853,10 +4990,10 @@ function addEvent(o) {
   doLine({ [it.id]: it });
   selectLine(it.id, 'd'); seeLine(it.id);
 }
-/* A new era over the middle of what is showing, or a new row under the others. */
-function addEra() {
+/* A new era over the middle of what is showing, or from a spot on. And a new row, under the others. */
+function addEra(from) {
   const l = curLine(), W0 = board.clientWidth, left = gutter(), at = f => TL.warp.from(toU(left + (W0 - left) * f));
-  const it = { id: uid(), k: 'a', name: '', col: null, x: r3(at(0.3)), y: r3(at(0.7)), d: '', e: '' };
+  const it = { id: uid(), k: 'a', name: '', col: null, x: r3(from === undefined ? at(0.3) : from), y: r3(from === undefined ? at(0.7) : TL.warp.from(TL.warp.to(from) + (W0 - left) * 0.25 / TL.k)), d: '', e: '' };
   it.d = dateLike(l, it.x); it.e = dateLike(l, it.y); settleDates(it, l);
   doLine({ [it.id]: it });
   selectLine(it.id, 'name');
@@ -4921,8 +5058,7 @@ function renderTimeEdit(fresh) {
     box.dataset.id = it.id;
     box.innerHTML = field('name', it.name, it.k === 'r' ? 'Row' : it.k === 'a' ? 'Era' : n ? n.title || 'Untitled' : 'Name', 200) +
       (it.k === 'r' ? '' : `<div class="two">${field('d', it.d, it.k === 'a' ? 'From' : 'Date', 80)}${field('e', it.e, 'Until', 80)}</div>`) +
-      `<div class="picks2"><button type="button" class="auto" data-col="" aria-pressed="${it.col == null}">Auto</button>` +
-      PALETTE.map((c, i) => `<button type="button" data-col="${i}" aria-pressed="${it.col === i}" aria-label="${PALETTE_NAMES[i]}" title="${PALETTE_NAMES[i]}" style="--c:${c}"></button>`).join('') + '</div>' +
+      `<div class="picks2">${colorPicks(it.col, 'data-col')}</div>` +
       '<div class="acts">' + (it.k === 'e' ? n ? `<button type="button" class="name" data-do="open" title="Open the note">${esc(clip(n.title || 'Untitled', 30))}</button>` + btn('unlink', 'unlink', 'Unlink the note') : '<button type="button" class="name" data-do="link">Link a note</button>' : '') +
       (it.k === 'r' ? btn('up', 'up', 'Move up') + btn('down', 'down', 'Move down') : '') + '<span></span>' + btn('delete', 'trash', 'Delete') + '</div>';
   }
@@ -4947,12 +5083,28 @@ function timeEditClick(e) {
   const c = e.target.closest('[data-col]'), b = e.target.closest('[data-do]'), l = curLine(), it = l && l.items[TL.sel];
   if (!it || (!c && !b)) return;
   if (c) { doLine({ [it.id]: Object.assign({}, it, { col: c.dataset.col === '' ? null : +c.dataset.col }) }); return renderTimeEdit(true); }
-  const act = b.dataset.do;
+  const at = $('timeEdit');
+  lineDo(it, b.dataset.do, at.offsetTop + at.offsetHeight - board.offsetTop - 12);
+}
+/* What the form and the right-click menu do with an event, an era or a row. py: how far down the list of notes to link opens. */
+function lineDo(it, act, py) {
   if (act === 'open') { if (lineNoteOf(it)) openNote(it.n, false); }
   else if (act === 'delete') removeLine(it.id);
   else if (act === 'up' || act === 'down') moveRow(it.id, act === 'up' ? -1 : 1);
   else if (act === 'unlink') { doLine({ [it.id]: Object.assign({}, it, { n: null, name: it.name || titleOf(it.n) }) }); renderTimeEdit(true); }
-  else if (act === 'link') { const at = $('timeEdit'); pickEvent({ x: it.x, r: it.r, py: at.offsetTop + at.offsetHeight - board.offsetTop - 12 }, it.id); }
+  else if (act === 'link') pickEvent({ x: it.x, r: it.r, py }, it.id);
+}
+/* What a right-click on the timeline offers, for an event, an era or a row, or for an empty spot. */
+function lineMenu(id, x, y) {
+  const l = curLine(), it = id && l.items[id], at = lineSpot(x, y);
+  if (!it) return [['New event here', () => pickEvent(at)], ['New era here', () => addEra(at.x)], ['New row', addRow], '-', TL.undo.length > 0 && ['Undo', undoLine], ['Fit', fitLine]];
+  const n = lineNoteOf(it), rows = TL.rows.filter(r => r.id), i = rows.findIndex(r => r.id === id);
+  const act = (text, what) => [text, () => { if (curLine() === l && l.items[id]) lineDo(l.items[id], what, at.py); }];
+  return [n && act('Open', 'open'), ['Edit', () => { if (curLine() === l && l.items[id]) { selectLine(id, it.k === 'e' ? 'd' : 'name'); seeLine(id); } }],
+    it.k === 'e' && (n ? act('Unlink the note', 'unlink') : act('Link a note', 'link')),
+    it.k === 'r' && i > 0 && act('Move up', 'up'), it.k === 'r' && i < rows.length - 1 && act('Move down', 'down'),
+    '-', { color: it.col, set: c => { if (curLine() === l && l.items[id]) doLine({ [id]: Object.assign({}, l.items[id], { col: c }) }); } }, '-',
+    act(n ? 'Remove from timeline' : 'Delete', 'delete')];
 }
 /* Events in a row that is removed go back to the top one, and return with it if that is undone. */
 function removeLine(id) { selectLine(null); doLine({ [id]: null }); board.focus({ preventScroll: true }); }
@@ -4984,6 +5136,15 @@ function showOnLine(line, id) {
   if (state.curTimeline !== line) { resetTime(); state.curTimeline = line; }
   setView('time', true);
   selectLine(id); seeLine(id);
+}
+
+function showNoteOnLine(id) {
+  const all = lineEvents(id), hit = all.find(v => v.l.id === state.curTimeline) || all[0];
+  if (hit) showOnLine(hit.l.id, hit.it.id);
+}
+function putOnLine(id) {
+  if (meta.view !== 'time') setView('time', true);
+  if (state.notes[id] && TL.arm !== id) lineGoTo(id);
 }
 
 /* ---------- timelines: pointer and keys ---------- */
@@ -5221,7 +5382,7 @@ const stampOf = f => f.time + ':' + f.size;
 /* What the others would see of this copy. When it changes, there is something to write. */
 const shareSig = () => H([versionCode(), JSON.stringify([state.order, state.deleted, state.mapsGone, state.timelinesGone, allNotes().map(n => n.undeleted || 0)]), meta.name, currentGame().title, currentGame().password || '']);
 /* Nothing is merged in while a dialog is open or something is being dragged, named or undone. */
-const syncFree = () => !document.querySelector('dialog[open]') && !dragId && !ptr && !W.ptr && !TL.ptr && !PK && !G.pick && !G.renaming && !(undoSnap && Date.now() - toastAt < 3e4);
+const syncFree = () => !document.querySelector('dialog[open]') && !dragId && !ptr && !W.ptr && !TL.ptr && !PK && !CM && !G.pick && !G.renaming && !(undoSnap && Date.now() - toastAt < 3e4);
 /* flush: 1 writes without waiting for a pause in the changes, 2 also when an undo is still on offer, for closing the app. */
 function sync(flush = 0) {
   if (!desk || LK.still || (SY.queued && !flush)) return SY.run;
@@ -5781,6 +5942,62 @@ document.addEventListener('click', e => {
   if (PK && !e.target.closest('#pinPick, #markBar, #world, #tlBoard, #timeEdit, #timeTools')) closePinPick();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenus(); closePinPick(); closeColorMenu(); } });
+
+/* Right-clicks. What is under the pointer decides what the menu offers: { rows, el }, 'done' when there is nothing more to do, or null
+   to leave it to the browser, as in a text, where that has spelling and paste. keyed: asked for with the keyboard, so about what is selected. */
+function contextAt(t, x, y, keyed) {
+  if (t.closest('dialog, input, textarea, select, [contenteditable], a[href], #linkPop, #pinPick, #toast')) return null;
+  const s = getSelection(), top = t.closest('#gameBtn, #mapBtn, #timeBtn'), row = t.closest('#tree .row'), link = t.closest('a[data-id], a[data-wiki]');
+  if (!s.isCollapsed && t.closest('.prose') && s.containsNode(t, true)) return null;      // copying what is selected
+  if (top) { top.click(); return 'done'; }
+  if (row) return { rows: noteMenu(row.dataset.id), el: row };
+  if (t.closest('#tree')) return { rows: listMenu() };
+  const n = link && (link.dataset.id ? state.notes[link.dataset.id] : findByTitle(link.dataset.wiki));
+  if (n) return { rows: noteMenu(n.id), el: link };
+  if (!desk && t.closest('img')) return null;
+  if (t.closest('#pageView')) return { rows: state.notes[currentId] ? noteMenu(currentId) : listMenu() };
+  if (t.closest('#insp')) return { rows: noteMenu(G.sel) };
+  if (t.closest('#graph')) {
+    if (ptr) graphUp({}, true);
+    if (G.pick) { endPick(); return 'done'; }
+    const id = keyed ? G.sel : idOf(nodeAt(t));
+    commitRename(false);
+    const g = id && G.byId.has(id) ? id : null;
+    return { rows: graphMenu(g, x, y), el: g && $('nodes').querySelector(`[data-id="${g}"]`) };
+  }
+  if (t.closest('#world') && curMap()) {
+    if (W.ptr) worldUp({}, true);
+    const el = keyed ? W.sel && $('wmarks').querySelector(`[data-id="${W.sel}"]`) : markAt(x, y);
+    return { rows: worldMenu(el && el.getAttribute('data-id'), x, y), el };
+  }
+  if (t.closest('#tlBoard') && curLine()) {
+    if (TL.ptr) lineUp({}, true);
+    if (TL.arm) { TL.arm = null; moveLineGhost(null); renderSide(); return 'done'; }
+    const at = t.closest('[data-id], [data-row]'), id = keyed ? TL.sel : at && (at.dataset.id || at.dataset.row) || null;
+    selectLine(null);                                    // what was being typed in its form counts, and may move things
+    const it = id && curLine().items[id];
+    return { rows: lineMenu(it ? id : null, x, y), el: it && (it.k === 'r' ? $('tlLabels').querySelector(`[data-row="${id}"]`) : (TL.els.get(id) || {}).el) };
+  }
+  return null;
+}
+document.addEventListener('contextmenu', e => {
+  let t = e.target;
+  if (t.closest('#ctxMenu')) { e.preventDefault(); return; }
+  if (CM) { closeContext(); t = document.elementFromPoint(e.clientX, e.clientY) || document.body; }
+  if (!started) return;
+  const keyed = e.pointerType === '' && e.button !== 2 && !e.ctrlKey, hit = contextAt(t, e.clientX, e.clientY, keyed);
+  if (!hit) return;
+  e.preventDefault();
+  if (hit === 'done') return;
+  const r = keyed && (hit.el || t).getBoundingClientRect();
+  if (r) openContext(hit.el ? r.left + 12 : e.clientX, hit.el ? r.bottom - 4 : e.clientY, hit.rows, hit.el); else openContext(e.clientX, e.clientY, hit.rows, hit.el);
+});
+$('ctxBack').addEventListener('pointerdown', e => { if (!e.target.closest('#ctxMenu')) { e.preventDefault(); closeContext(true); } });
+$('ctxBack').addEventListener('wheel', () => closeContext(true), { passive: true });
+$('ctxMenu').addEventListener('click', contextClick);
+$('ctxMenu').addEventListener('keydown', contextKey);
+window.addEventListener('blur', () => closeContext());
+window.addEventListener('resize', () => closeContext());
 $('search').oninput = e => setSearch(e.target.value);
 $('newNote').onclick = () => addNote(newNoteTarget());
 $('homeTitle').oninput = e => setGameTitle(e.target.value);
@@ -5879,10 +6096,8 @@ $('title').addEventListener('change', () => {
 });
 $('parent').onchange = e => moveNote(currentId, e.target.value || null);
 $('swatches').onclick = e => {
-  const b = e.target.closest('button'), n = state.notes[currentId];
-  if (!b || !n) return;
-  edit(n, () => { n.color = b.dataset.c === '' ? null : +b.dataset.c; });
-  changed(); renderNote();
+  const b = e.target.closest('button');
+  if (b && state.notes[currentId]) colorNote(currentId, b.dataset.c === '' ? null : +b.dataset.c);
 };
 $('toggle').onclick = () => { editing = !editing; fillEditor(); renderNote(); if (editing) $('body').focus(); };
 $('del').onclick = () => deleteNote(currentId);
@@ -5890,7 +6105,7 @@ $('showHist').onclick = () => openHistory(currentId);
 $('hsList').onclick = e => { const b = e.target.closest('button[data-i]'); if (b && HS) { HS.sel = +b.dataset.i; renderHistory(); } };
 $('hsClose').onclick = () => $('histDlg').close();
 $('hsBack').onclick = bringBack;
-$('showInGraph').onclick = () => { const id = currentId; setView('graph'); if (state.notes[id]) centerOn(id); };
+$('showInGraph').onclick = () => showInGraph(currentId);
 $('showOnMap').onclick = () => showNoteOnMap(currentId);
 $('pageView').addEventListener('click', pageClick);
 $('pageView').addEventListener('keydown', pageClick);
@@ -5933,11 +6148,11 @@ $('insp').addEventListener('click', e => {
     return;
   }
   if (!act) return;
-  const k = act.dataset.act, g = G.byId.get(id);
+  const k = act.dataset.act;
   if (k === 'open') openNote(id, false);
   else if (k === 'branch') addBranch(id);
   else if (k === 'link' || k === 'move') startPick(k);
-  else if (k === 'unpin' && g) { g.pin = false; heat(0.4); renderInspector(); }
+  else if (k === 'unpin') floatNode(id);
   else if (k === 'delete') deleteNote(id);
 });
 

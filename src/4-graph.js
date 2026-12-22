@@ -379,12 +379,19 @@ function commitRename(cancel, refocus) {
     if (G.sel === r.id) G.sel = n.parent && state.notes[n.parent] ? n.parent : null;
     changed();
   } else if (n && !cancel && v !== n.title) {
-    const was = n.title;
-    edit(n, () => { n.title = v; });
-    renameLinks(was, v);
-    changed();
+    retitle(n, v);
   }
   if (refocus) svg.focus({ preventScroll: true });
+}
+function floatNode(id) {
+  const g = G.byId.get(id);
+  if (g) { g.pin = false; heat(0.4); renderInspector(); }
+}
+/* What a right-click in the graph offers. id is null for the empty part of it. */
+function graphMenu(id, x, y) {
+  const at = toWorld(x, y);
+  if (id === HUB) return [['Open', goHome], ['New note', () => addBranch(null)], ['Rename', renameGame]];
+  return id ? noteMenu(id) : [['New note', () => addBranch(null, at)], '-', ['Fit', () => fit(true)], ['Tidy up', tidyUp]];
 }
 function startPick(kind) {
   const id = G.sel;

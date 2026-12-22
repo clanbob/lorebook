@@ -47,6 +47,98 @@ function closeMenus() {
   $('graphKeys').hidden = true; $('keysBtn').setAttribute('aria-expanded', 'false');
 }
 
+/* ---------- right-click menus ---------- */
+/* Opens a menu at a spot in the window. rows: [text, what it does], '-' for a line, { color, set } for the colors; false leaves one out.
+   el is what the menu is about, marked while it is open. */
+let CM = null;
+function openContext(x, y, rows, el) {
+  const out = [], back = document.activeElement;
+  let line = false;
+  for (const r of rows) if (r === '-') line = out.length > 0; else if (r) { if (line) out.push('-'); line = false; out.push(r); }
+  if (!out.length) return;
+  closeContext(); closeMenus(); closePinPick(); closeColorMenu();
+  CM = { rows: out, back, el };
+  if (el) el.classList.add('ctx');
+  const menu = $('ctxMenu');
+  menu.innerHTML = out.map((r, i) => r === '-' ? '<hr>' : r.set ? `<div class="picks2">${colorPicks(r.color, 'data-pick')}</div>` : `<button role="menuitem" data-i="${i}">${esc(r[0])}</button>`).join('');
+  $('ctxBack').hidden = false;
+  menu.style.left = Math.max(4, Math.min(innerWidth - menu.offsetWidth - 4, x)) + 'px';
+  menu.style.top = Math.max(4, Math.min(innerHeight - menu.offsetHeight - 4, y)) + 'px';
+  menu.focus({ preventScroll: true });
+}
+function closeContext(refocus) {
+  if (!CM) return;
+  const { back, el } = CM;
+  CM = null;
+  $('ctxBack').hidden = true;
+  if (el) el.classList.remove('ctx');
+  if (refocus && back && back.isConnected) back.focus({ preventScroll: true });
+}
+function contextClick(e) {
+  const b = e.target.closest('button[data-i], button[data-pick]'), was = CM;
+  e.stopPropagation();                                     // what it opens must not take this click as one outside it
+  if (!b || !was) return;
+  closeContext(true);
+  if (b.dataset.i) was.rows[+b.dataset.i][1](); else was.rows.find(r => r.set).set(b.dataset.pick === '' ? null : +b.dataset.pick);
+}
+function contextKey(e) {
+  const all = [...$('ctxMenu').querySelectorAll('button')], i = all.indexOf(document.activeElement), n = all.length;
+  const to = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i < 0 ? n - 1 : i - 1, ArrowLeft: i < 0 ? n - 1 : i - 1, Home: 0, End: n - 1 }[e.key];
+  e.stopPropagation();
+  if (to !== undefined) { e.preventDefault(); all[(to + n) % n].focus(); }
+  else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeContext(true); }
+}
+const colorPicks = (color, at) => `<button type="button" class="auto" ${at}="" aria-pressed="${color == null}">Auto</button>` +
+  PALETTE.map((c, i) => `<button type="button" ${at}="${i}" aria-pressed="${color === i}" aria-label="${PALETTE_NAMES[i]}" title="${PALETTE_NAMES[i]}" style="--c:${c}"></button>`).join('');
+/* What can be done with a note, wherever it is shown. */
+function noteMenu(id) {
+  const n = state.notes[id], graph = meta.view === 'graph', here = meta.view === 'pages' && currentId === id, g = graph && G.byId.get(id);
+  if (!n) return [];
+  const rows = [
+    !here && ['Open', () => openNote(id)],
+    !(here && editing) && ['Edit', () => openNote(id, true)],
+    ['Rename', () => renameNote(id)],
+    ['New note inside', () => addNote(id)],
+    ['Move to…', () => graph ? (selectNode(id), startPick('move')) : pickParent(id)],
+    graph && ['Link to…', () => { selectNode(id); startPick('link'); }],
+    g && g.pin && ['Let it float again', () => floatNode(id)],
+    '-', { color: n.color, set: c => colorNote(id, c) }, '-',
+    !graph && ['Show in graph', () => showInGraph(id)],
+    mapList().length > 0 && (noteMarks(id).length ? ['Show on map', () => showNoteOnMap(id)] : ['Put on map', () => putOnMap(id)]),
+    lineList().length > 0 && (lineEvents(id).length ? ['Show on timeline', () => showNoteOnLine(id)] : ['Put on timeline', () => putOnLine(id)]),
+    '-', ['Delete', () => deleteNote(id)]
+  ];
+  return rows.map(r => Array.isArray(r) ? [r[0], () => { if (state.notes[id]) r[1](); }] : r);
+}
+/* What the empty part of the list and the front page offer. */
+const listMenu = () => [['New note', () => addNote(null)], Object.values(state.order).some(o => o.ids.length) && ['Sort notes A to Z', sortAll]];
+function retitle(n, title) {
+  const was = n.title;
+  edit(n, () => { n.title = title; });
+  renameLinks(was, title);
+  changed();
+}
+async function renameNote(id) {
+  if (meta.view === 'graph') { selectNode(id); return startRename(id, false); }
+  const t = await ask({ title: 'Rename', input: state.notes[id].title, placeholder: 'Name', ok: 'Rename' }), n = state.notes[id];
+  if (!t || !n || t === n.title) return;
+  retitle(n, t.slice(0, 300));
+  if (meta.view === 'pages') { fillEditor(); renderNote(); }
+}
+function colorNote(id, c) {
+  edit(state.notes[id], n => { n.color = c; });
+  changed();
+  if (meta.view === 'pages') renderNote();
+}
+function pickParent(id) {
+  const m = $('ctxMenu').style, at = $('main').getBoundingClientRect(), x = parseFloat(m.left) - at.left + 124, y = parseFloat(m.top) - at.top - 12;
+  openPick({ hint: 'Move to', box: $('main'), back: document.activeElement, spot: () => ({ x, y }), top: !!T.parent[id], skip: to => !canMove(id, to) || T.parent[id] === to, take: to => moveNote(id, to) });
+}
+function showInGraph(id) {
+  setView('graph');
+  if (G.byId.has(id)) { selectNode(id); centerOn(id); }
+}
+
 /* ---------- games ---------- */
 function renderGame() {
   const g = currentGame();
@@ -256,8 +348,7 @@ function renderNote() {
   if (editing) {
     const inside = new Set(descendants(n.id));
     $('parent').innerHTML = treeOptions('Nothing', id => id === n.id || inside.has(id), T.parent[n.id]);
-    $('swatches').innerHTML = `<button class="auto" data-c="" aria-pressed="${n.color == null}">Auto</button>` +
-      PALETTE.map((c, i) => `<button data-c="${i}" aria-pressed="${n.color === i}" aria-label="${PALETTE_NAMES[i]}" title="${PALETTE_NAMES[i]}" style="--c:${c}"></button>`).join('');
+    $('swatches').innerHTML = colorPicks(n.color, 'data-c');
   } else {
     $('view').innerHTML = md(n.body); showPics($('view'));
   }

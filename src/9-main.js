@@ -20,6 +20,62 @@ document.addEventListener('click', e => {
   if (PK && !e.target.closest('#pinPick, #markBar, #world, #tlBoard, #timeEdit, #timeTools')) closePinPick();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenus(); closePinPick(); closeColorMenu(); } });
+
+/* Right-clicks. What is under the pointer decides what the menu offers: { rows, el }, 'done' when there is nothing more to do, or null
+   to leave it to the browser, as in a text, where that has spelling and paste. keyed: asked for with the keyboard, so about what is selected. */
+function contextAt(t, x, y, keyed) {
+  if (t.closest('dialog, input, textarea, select, [contenteditable], a[href], #linkPop, #pinPick, #toast')) return null;
+  const s = getSelection(), top = t.closest('#gameBtn, #mapBtn, #timeBtn'), row = t.closest('#tree .row'), link = t.closest('a[data-id], a[data-wiki]');
+  if (!s.isCollapsed && t.closest('.prose') && s.containsNode(t, true)) return null;      // copying what is selected
+  if (top) { top.click(); return 'done'; }
+  if (row) return { rows: noteMenu(row.dataset.id), el: row };
+  if (t.closest('#tree')) return { rows: listMenu() };
+  const n = link && (link.dataset.id ? state.notes[link.dataset.id] : findByTitle(link.dataset.wiki));
+  if (n) return { rows: noteMenu(n.id), el: link };
+  if (!desk && t.closest('img')) return null;
+  if (t.closest('#pageView')) return { rows: state.notes[currentId] ? noteMenu(currentId) : listMenu() };
+  if (t.closest('#insp')) return { rows: noteMenu(G.sel) };
+  if (t.closest('#graph')) {
+    if (ptr) graphUp({}, true);
+    if (G.pick) { endPick(); return 'done'; }
+    const id = keyed ? G.sel : idOf(nodeAt(t));
+    commitRename(false);
+    const g = id && G.byId.has(id) ? id : null;
+    return { rows: graphMenu(g, x, y), el: g && $('nodes').querySelector(`[data-id="${g}"]`) };
+  }
+  if (t.closest('#world') && curMap()) {
+    if (W.ptr) worldUp({}, true);
+    const el = keyed ? W.sel && $('wmarks').querySelector(`[data-id="${W.sel}"]`) : markAt(x, y);
+    return { rows: worldMenu(el && el.getAttribute('data-id'), x, y), el };
+  }
+  if (t.closest('#tlBoard') && curLine()) {
+    if (TL.ptr) lineUp({}, true);
+    if (TL.arm) { TL.arm = null; moveLineGhost(null); renderSide(); return 'done'; }
+    const at = t.closest('[data-id], [data-row]'), id = keyed ? TL.sel : at && (at.dataset.id || at.dataset.row) || null;
+    selectLine(null);                                    // what was being typed in its form counts, and may move things
+    const it = id && curLine().items[id];
+    return { rows: lineMenu(it ? id : null, x, y), el: it && (it.k === 'r' ? $('tlLabels').querySelector(`[data-row="${id}"]`) : (TL.els.get(id) || {}).el) };
+  }
+  return null;
+}
+document.addEventListener('contextmenu', e => {
+  let t = e.target;
+  if (t.closest('#ctxMenu')) { e.preventDefault(); return; }
+  if (CM) { closeContext(); t = document.elementFromPoint(e.clientX, e.clientY) || document.body; }
+  if (!started) return;
+  const keyed = e.pointerType === '' && e.button !== 2 && !e.ctrlKey, hit = contextAt(t, e.clientX, e.clientY, keyed);
+  if (!hit) return;
+  e.preventDefault();
+  if (hit === 'done') return;
+  const r = keyed && (hit.el || t).getBoundingClientRect();
+  if (r) openContext(hit.el ? r.left + 12 : e.clientX, hit.el ? r.bottom - 4 : e.clientY, hit.rows, hit.el); else openContext(e.clientX, e.clientY, hit.rows, hit.el);
+});
+$('ctxBack').addEventListener('pointerdown', e => { if (!e.target.closest('#ctxMenu')) { e.preventDefault(); closeContext(true); } });
+$('ctxBack').addEventListener('wheel', () => closeContext(true), { passive: true });
+$('ctxMenu').addEventListener('click', contextClick);
+$('ctxMenu').addEventListener('keydown', contextKey);
+window.addEventListener('blur', () => closeContext());
+window.addEventListener('resize', () => closeContext());
 $('search').oninput = e => setSearch(e.target.value);
 $('newNote').onclick = () => addNote(newNoteTarget());
 $('homeTitle').oninput = e => setGameTitle(e.target.value);
@@ -118,10 +174,8 @@ $('title').addEventListener('change', () => {
 });
 $('parent').onchange = e => moveNote(currentId, e.target.value || null);
 $('swatches').onclick = e => {
-  const b = e.target.closest('button'), n = state.notes[currentId];
-  if (!b || !n) return;
-  edit(n, () => { n.color = b.dataset.c === '' ? null : +b.dataset.c; });
-  changed(); renderNote();
+  const b = e.target.closest('button');
+  if (b && state.notes[currentId]) colorNote(currentId, b.dataset.c === '' ? null : +b.dataset.c);
 };
 $('toggle').onclick = () => { editing = !editing; fillEditor(); renderNote(); if (editing) $('body').focus(); };
 $('del').onclick = () => deleteNote(currentId);
@@ -129,7 +183,7 @@ $('showHist').onclick = () => openHistory(currentId);
 $('hsList').onclick = e => { const b = e.target.closest('button[data-i]'); if (b && HS) { HS.sel = +b.dataset.i; renderHistory(); } };
 $('hsClose').onclick = () => $('histDlg').close();
 $('hsBack').onclick = bringBack;
-$('showInGraph').onclick = () => { const id = currentId; setView('graph'); if (state.notes[id]) centerOn(id); };
+$('showInGraph').onclick = () => showInGraph(currentId);
 $('showOnMap').onclick = () => showNoteOnMap(currentId);
 $('pageView').addEventListener('click', pageClick);
 $('pageView').addEventListener('keydown', pageClick);
@@ -172,11 +226,11 @@ $('insp').addEventListener('click', e => {
     return;
   }
   if (!act) return;
-  const k = act.dataset.act, g = G.byId.get(id);
+  const k = act.dataset.act;
   if (k === 'open') openNote(id, false);
   else if (k === 'branch') addBranch(id);
   else if (k === 'link' || k === 'move') startPick(k);
-  else if (k === 'unpin' && g) { g.pin = false; heat(0.4); renderInspector(); }
+  else if (k === 'unpin') floatNode(id);
   else if (k === 'delete') deleteNote(id);
 });
 

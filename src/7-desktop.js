@@ -109,7 +109,7 @@ const stampOf = f => f.time + ':' + f.size;
 /* What the others would see of this copy. When it changes, there is something to write. */
 const shareSig = () => H([versionCode(), JSON.stringify([state.order, state.deleted, state.mapsGone, state.timelinesGone, allNotes().map(n => n.undeleted || 0)]), meta.name, currentGame().title, currentGame().password || '']);
 /* Nothing is merged in while a dialog is open or something is being dragged, named or undone. */
-const syncFree = () => !document.querySelector('dialog[open]') && !dragId && !ptr && !W.ptr && !TL.ptr && !PK && !G.pick && !G.renaming && !(undoSnap && Date.now() - toastAt < 3e4);
+const syncFree = () => !document.querySelector('dialog[open]') && !dragId && !ptr && !W.ptr && !TL.ptr && !PK && !CM && !G.pick && !G.renaming && !(undoSnap && Date.now() - toastAt < 3e4);
 /* flush: 1 writes without waiting for a pause in the changes, 2 also when an undo is still on offer, for closing the app. */
 function sync(flush = 0) {
   if (!desk || LK.still || (SY.queued && !flush)) return SY.run;

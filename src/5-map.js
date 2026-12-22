@@ -725,14 +725,41 @@ function moveGhost(p) {
   g.setAttribute('transform', markTransform(m, { x: r1(p.x), y: r1(p.y), s: pin ? 1 : W.size }));
 }
 
-/* ---------- choosing a note for a spot on a map or a timeline ---------- */
+/* What a right-click on the map offers, for a stamp or pin, or for a spot on the paper. */
+function worldMenu(id, x, y) {
+  const m = curMap(), it = id && m.items[id], p = toMap(x, y);
+  if (!it) {
+    const line = Object.values(m.items).filter(d => d.k === 'd' && strokeNear(m, d, p.x, p.y, 7 / W.k)).pop();
+    return [['Put a note here', () => openPinPick({ at: p })], line && ['Delete this line', () => doOp({ [line.id]: null })], '-', W.undo.length > 0 && ['Undo', undoMap], ['Fit', fitWorld]];
+  }
+  const n = markNote(it), on = f => () => { if (W.tool !== 'select') setTool('select'); if (curMap() === m && m.items[id]) f(); };
+  return [n && ['Open', () => openNote(it.n)],
+    it.p !== 'pin' && (n ? ['Unlink the note', on(() => changeMark(id, x => { x.n = null; return x; }))] : ['Link a note', on(() => openPinPick({ at: { x: it.x, y: it.y }, item: id }))]),
+    ['Smaller', on(() => resizeMark(id, 0.8))], ['Bigger', on(() => resizeMark(id, 1.25))], '-',
+    [n ? 'Remove from map' : 'Delete', on(() => changeMark(id, () => null))]];
+}
+/* The stamp or pin under a point of the screen, also while drawing, when they let the pointer through. */
+function markAt(x, y) {
+  const tool = world.dataset.tool;
+  world.dataset.tool = 'select';
+  const el = document.elementFromPoint(x, y), mark = el && el.closest('#world .mark');
+  world.dataset.tool = tool;
+  return mark;
+}
+function putOnMap(id) {
+  if (meta.view !== 'map') setView('map', true);
+  if (state.notes[id]) worldGoTo(id);
+}
+
+/* ---------- choosing a note for a spot on a map or a timeline, or to put another one in ---------- */
 /* The one that is open. box: the view it is in; spot: where, in that view; take: what to do with the choice, a note's id, or null and
-   the text for something without a note, which is only offered with plain; back: what gets the keyboard afterwards. */
+   the text for something without a note, which is only offered with plain; back: what gets the keyboard afterwards.
+   skip: which notes to leave out, when only one that exists will do; top: offer the top of the list as well, as null. */
 let PK = null;
 function openPick(o) {
   PK = Object.assign({ i: 0, rows: [] }, o);
   o.box.appendChild($('pinPick'));
-  $('pinInput').value = '';
+  $('pinInput').value = ''; $('pinInput').placeholder = o.hint || 'Note';
   $('pinPick').hidden = false;
   placePinPick(); renderPinList();
   $('pinInput').focus();
@@ -760,16 +787,17 @@ function placePinPick() {
 function notesNamed(q, max, skip) {
   const name = n => (n.title || 'Untitled');
   q = q.toLowerCase();
-  return allNotes().filter(n => n.id !== skip && (!q || name(n).toLowerCase().includes(q)))
+  return allNotes().filter(n => !(typeof skip === 'function' ? skip(n.id) : n.id === skip) && (!q || name(n).toLowerCase().includes(q)))
     .sort((a, b) => (name(b).toLowerCase().startsWith(q) - name(a).toLowerCase().startsWith(q)) || byName(name(a), name(b))).slice(0, max);
 }
 function renderPinList() {
-  const p = PK, typed = $('pinInput').value.trim(), q = typed.toLowerCase(), hits = notesNamed(q, 7);
-  const make = q && !allNotes().some(n => n.title.trim().toLowerCase() === q);
-  p.rows = hits.map(n => n.id).concat(make ? ['+'] : [], q && p.plain ? ['-'] : []);
+  const p = PK, typed = $('pinInput').value.trim(), q = typed.toLowerCase(), hits = notesNamed(q, p.top && !q ? 6 : 7, p.skip);
+  const make = q && !p.skip && !allNotes().some(n => n.title.trim().toLowerCase() === q);
+  p.rows = (p.top && !q ? [''] : []).concat(hits.map(n => n.id), make ? ['+'] : [], q && p.plain ? ['-'] : []);
   p.i = Math.max(0, Math.min(p.i, p.rows.length - 1));
-  $('pinList').innerHTML = hits.map((n, i) => `<button data-i="${i}" aria-current="${i === p.i}"><span class="t">${esc(n.title || 'Untitled')}</span></button>`).join('') +
-    p.rows.map((r, i) => r === '+' || r === '-' ? `<button data-i="${i}" aria-current="${i === p.i}">${icon(r === '+' ? 'plus' : 'timeline', 14)}<span class="t">${esc(typed)}</span><span class="c">${r === '+' ? p.plain ? 'new note' : '' : 'no note'}</span></button>` : '').join('');
+  $('pinList').innerHTML = p.rows.map((r, i) => `<button data-i="${i}" aria-current="${i === p.i}">` + (r === '+' || r === '-'
+    ? `${icon(r === '+' ? 'plus' : 'timeline', 14)}<span class="t">${esc(typed)}</span><span class="c">${r === '+' ? p.plain ? 'new note' : '' : 'no note'}</span>`
+    : `<span class="t">${r ? esc(titleOf(r)) : 'Top'}</span>`) + '</button>').join('');
 }
 function choosePin(i) {
   const p = PK, text = $('pinInput').value.trim().slice(0, 300);
@@ -778,7 +806,7 @@ function choosePin(i) {
   if (id === '+') { id = createNote({ title: text }).id; changed(); }
   closePinPick();
   p.back.focus({ preventScroll: true });
-  p.take(id === '-' ? null : id, text);
+  p.take(id === '-' || !id ? null : id, text);
 }
 function pinKey(e) {
   const p = PK;
