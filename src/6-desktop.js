@@ -112,7 +112,10 @@ async function openShared(gid, name) {
   try { f = JSON.parse(await desk.readFolder(gid, name)); } catch (e) { return null; }
   const parts = f && f.format === LOCKED ? readLocked(f) : null, g = meta.games.find(x => x.id === gid);
   if (!parts || !g) return null;
-  try { return JSON.parse(await decryptText(parts, g.password || '')); } catch (e) { return 'locked'; }
+  for (const password of [g.password || '', g.before]) {
+    if (password !== undefined) try { return JSON.parse(await decryptText(parts, password)); } catch (e) {}
+  }
+  return 'locked';
 }
 async function syncOnce(flush) {
   const gid = meta.current, here = () => meta.current === gid;
@@ -212,7 +215,7 @@ async function syncClick() {
       try { f = readLocked(JSON.parse(await desk.readFolder(meta.current, name))); } catch (e) {}
       const opened = f && await unlock(f, 'the shared folder', true);
       if (!opened) return;
-      currentGame().password = opened.password; save();
+      setPassword(currentGame(), opened.password); save();
       break;
     }
     return sync(1);
@@ -240,7 +243,7 @@ async function linkFolder() {
     try { data = JSON.parse(opened.text); } catch (e) {}
     if (!data || data.format !== 'lorebook') return ask({ title: "Can't read the files in that folder", only: true });
     if (!(await chooseGame(data))) return;
-    currentGame().password = opened.password;
+    setPassword(currentGame(), opened.password);
   } else if (!currentGame().password) currentGame().password = makePassword();
   save();
   await desk.keepFolder(meta.current);

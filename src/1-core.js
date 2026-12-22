@@ -94,6 +94,8 @@ const last = a => a[a.length - 1];
 const clip = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
 const byName = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
 const currentGame = () => meta.games.find(g => g.id === meta.current);
+/* The last password is remembered too, for files in the shared folder from people who have not got the new one yet. */
+function setPassword(g, password) { if (g.password && g.password !== password) g.before = g.password; g.password = password; }
 function fmtDate(t) { return new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); }
 function uid() {
   const b = crypto.getRandomValues(new Uint8Array(12));
@@ -200,6 +202,7 @@ function loadAll() {
     meta.theme = THEMES.some(t => t[0] === m.theme) ? m.theme : 'slate';
     meta.games = m.games.filter(g => g && isId(g.id)).map(g => ({ id: g.id, title: String(g.title || NO_NAME).slice(0, 80),
       ...(typeof g.password === 'string' && g.password ? { password: g.password.slice(0, 80) } : {}),            // saved for exports, only on this device
+      ...(typeof g.before === 'string' ? { before: g.before.slice(0, 80) } : {}),                                // the one it had before that
       ...(typeof g.sent === 'string' ? { sent: g.sent, sentFor: g.sentFor } : {}) }));                          // what was last put in the shared folder
     if (isId(m.device)) meta.device = m.device;
     meta.current = meta.games.some(g => g.id === m.current) ? m.current : (meta.games[0] ? meta.games[0].id : null);

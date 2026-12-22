@@ -698,7 +698,7 @@ async function doExport() {
     try { locked = await encryptText(text, password); } catch (e) { await ask({ title: "Couldn't encrypt the file", text: 'Nothing was exported.', only: true }); return; }
     download(locked, 'encrypted');                    // no titles in the name, since anyone can read it
   } else download(text, slug(data.game.title) || 'game', slug(label) || 'notes');
-  if (!keep) delete g.password; else if (password) g.password = password;
+  if (!keep) delete g.password; else if (password) setPassword(g, password);
   logEvent(`Exported ${what}${withMaps ? ', with maps' : ''}${password ? ', encrypted' : ''}`);
   save();
 }

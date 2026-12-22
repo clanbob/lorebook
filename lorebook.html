@@ -822,6 +822,8 @@ const last = a => a[a.length - 1];
 const clip = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
 const byName = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
 const currentGame = () => meta.games.find(g => g.id === meta.current);
+/* The last password is remembered too, for files in the shared folder from people who have not got the new one yet. */
+function setPassword(g, password) { if (g.password && g.password !== password) g.before = g.password; g.password = password; }
 function fmtDate(t) { return new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); }
 function uid() {
   const b = crypto.getRandomValues(new Uint8Array(12));
@@ -928,6 +930,7 @@ function loadAll() {
     meta.theme = THEMES.some(t => t[0] === m.theme) ? m.theme : 'slate';
     meta.games = m.games.filter(g => g && isId(g.id)).map(g => ({ id: g.id, title: String(g.title || NO_NAME).slice(0, 80),
       ...(typeof g.password === 'string' && g.password ? { password: g.password.slice(0, 80) } : {}),            // saved for exports, only on this device
+      ...(typeof g.before === 'string' ? { before: g.before.slice(0, 80) } : {}),                                // the one it had before that
       ...(typeof g.sent === 'string' ? { sent: g.sent, sentFor: g.sentFor } : {}) }));                          // what was last put in the shared folder
     if (isId(m.device)) meta.device = m.device;
     meta.current = meta.games.some(g => g.id === m.current) ? m.current : (meta.games[0] ? meta.games[0].id : null);
@@ -2184,7 +2187,7 @@ async function doExport() {
     try { locked = await encryptText(text, password); } catch (e) { await ask({ title: "Couldn't encrypt the file", text: 'Nothing was exported.', only: true }); return; }
     download(locked, 'encrypted');                    // no titles in the name, since anyone can read it
   } else download(text, slug(data.game.title) || 'game', slug(label) || 'notes');
-  if (!keep) delete g.password; else if (password) g.password = password;
+  if (!keep) delete g.password; else if (password) setPassword(g, password);
   logEvent(`Exported ${what}${withMaps ? ', with maps' : ''}${password ? ', encrypted' : ''}`);
   save();
 }
@@ -2774,7 +2777,7 @@ async function importFiles(files) {
       continue;
     }
     if (!(await chooseGame(data))) continue;
-    if (opened && opened.keep) { currentGame().password = opened.password; save(); }
+    if (opened && opened.keep) { setPassword(currentGame(), opened.password); save(); }
     const plan = planMerge(data, f.name, await basesFor(data));
     if (!plan.items.length) {
       applyMerge(plan, true);
@@ -4316,7 +4319,10 @@ async function openShared(gid, name) {
   try { f = JSON.parse(await desk.readFolder(gid, name)); } catch (e) { return null; }
   const parts = f && f.format === LOCKED ? readLocked(f) : null, g = meta.games.find(x => x.id === gid);
   if (!parts || !g) return null;
-  try { return JSON.parse(await decryptText(parts, g.password || '')); } catch (e) { return 'locked'; }
+  for (const password of [g.password || '', g.before]) {
+    if (password !== undefined) try { return JSON.parse(await decryptText(parts, password)); } catch (e) {}
+  }
+  return 'locked';
 }
 async function syncOnce(flush) {
   const gid = meta.current, here = () => meta.current === gid;
@@ -4416,7 +4422,7 @@ async function syncClick() {
       try { f = readLocked(JSON.parse(await desk.readFolder(meta.current, name))); } catch (e) {}
       const opened = f && await unlock(f, 'the shared folder', true);
       if (!opened) return;
-      currentGame().password = opened.password; save();
+      setPassword(currentGame(), opened.password); save();
       break;
     }
     return sync(1);
@@ -4444,7 +4450,7 @@ async function linkFolder() {
     try { data = JSON.parse(opened.text); } catch (e) {}
     if (!data || data.format !== 'lorebook') return ask({ title: "Can't read the files in that folder", only: true });
     if (!(await chooseGame(data))) return;
-    currentGame().password = opened.password;
+    setPassword(currentGame(), opened.password);
   } else if (!currentGame().password) currentGame().password = makePassword();
   save();
   await desk.keepFolder(meta.current);

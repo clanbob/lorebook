@@ -573,7 +573,7 @@ async function importFiles(files) {
       continue;
     }
     if (!(await chooseGame(data))) continue;
-    if (opened && opened.keep) { currentGame().password = opened.password; save(); }
+    if (opened && opened.keep) { setPassword(currentGame(), opened.password); save(); }
     const plan = planMerge(data, f.name, await basesFor(data));
     if (!plan.items.length) {
       applyMerge(plan, true);
