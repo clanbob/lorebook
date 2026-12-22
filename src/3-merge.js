@@ -159,6 +159,7 @@ function cleanNote(raw) {
     createdAt: num(raw.createdAt), updatedAt: num(raw.updatedAt), editedBy: str(raw.editedBy, 60),
     history: Array.isArray(raw.history) ? raw.history.filter(h => typeof h === 'string' && REV_RE.test(h)).slice(-60) : []
   };
+  if (num(raw.undeleted) > 0) n.undeleted = raw.undeleted;    // when it was brought back after being deleted
   if (isId(raw.parent) && raw.parent !== raw.id) n.parent = raw.parent;
   else if (typeof raw.category === 'string' && raw.category.trim()) n.parent = sectionId(raw.category.slice(0, 100));
   if (!n.history.length) n.history.push(hashOf(n));        // files from before versions were tracked
@@ -207,7 +208,7 @@ function planMerge(data, fileName, bases = new Map()) {
   for (const R of Object.values(inc)) {
     const hR = hashOf(R), revR = last(R.history), L = state.notes[R.id], tomb = state.deleted[R.id];
     if (!L) {
-      if (!tomb) plan.items.push({ id: R.id, kind: 'add', R });
+      if (!tomb || (R.undeleted || 0) >= tomb.t) plan.items.push({ id: R.id, kind: 'add', R });
       else if (hR === tomb.h || tomb.hist.includes(revR) || (!tomb.h && !tomb.hist.length && R.updatedAt <= tomb.t)) plan.gone++;
       else plan.items.push({ id: R.id, kind: 'revive', R, pick: null });
       continue;
@@ -254,9 +255,14 @@ function settled(it) {
 }
 
 /* ---------- applying a merge ---------- */
-function applyMerge(plan, quiet) {
-  const snap = JSON.stringify(state), count = { add: 0, update: 0, merge: 0, settled: 0, delete: 0, maps: 0 };
-  for (const R of Object.values(plan.incoming)) keepRev(last(R.history), R);
+/* how: nothing for a merge someone reviewed, true to say nothing about it, 'sync' for one that came in from the shared folder by itself. */
+function applyMerge(plan, how) {
+  const bySelf = how === 'sync', snap = how ? '' : JSON.stringify(state), count = { add: 0, update: 0, merge: 0, settled: 0, delete: 0, maps: 0 };
+  for (const R of Object.values(plan.incoming)) {
+    const L = state.notes[R.id];
+    if (!L || !L.history.includes(last(R.history))) keepRev(last(R.history), R);
+    if (L && R.undeleted > (L.undeleted || 0)) L.undeleted = R.undeleted;
+  }
   for (const it of plan.items) if (it.L && state.notes[it.id]) keepVersion(state.notes[it.id], true);
   const adopt = R => { state.notes[R.id] = Object.assign({}, R, { syncedHash: hashOf(R) }); delete state.deleted[R.id]; };
   // After combining, the note counts as "their version plus your changes on top", which is what the next merge compares against.
@@ -280,7 +286,7 @@ function applyMerge(plan, quiet) {
     if (it.kind === 'add') { adopt(R); count.add++; }
     else if (it.kind === 'revive') {
       const tb = state.deleted[it.id];
-      if (it.pick === 'theirs') adopt(R);
+      if (it.pick === 'theirs') { adopt(R); state.notes[R.id].undeleted = Date.now(); }
       else if (tb && !tb.hist.includes(last(R.history))) tb.hist.push(last(R.history));
       count.settled++;
     }
@@ -309,37 +315,46 @@ function applyMerge(plan, quiet) {
     if (!isId(id) || !state.notes[id] || state.layout[id] || G.byId.has(id) || !l || typeof l.x !== 'number' || typeof l.y !== 'number' || !isFinite(l.x) || !isFinite(l.y)) continue;
     state.layout[id] = { x: cap(l.x), y: cap(l.y), p: l.p ? 1 : 0 };
   }
-  for (const [key, o] of Object.entries(plan.order)) if (!state.order[key] || o.t > state.order[key].t) state.order[key] = o;     // whoever arranged them last
-  if (!quiet) {
-    const parts = [];
-    if (count.add) parts.push(count.add + ' new');
-    if (count.update) parts.push(count.update + ' changed');
-    if (count.merge) parts.push(count.merge + ' combined');
-    if (count.settled) parts.push(count.settled + ' settled');
-    if (count.delete) parts.push(count.delete + ' deleted');
-    if (count.maps) parts.push(plural(count.maps, 'map'));
+  let moved = false;
+  for (const [key, o] of Object.entries(plan.order)) if (!state.order[key] || o.t > state.order[key].t) { state.order[key] = o; moved = true; }     // whoever arranged them last
+  const parts = [];
+  if (count.add) parts.push(count.add + ' new');
+  if (count.update) parts.push(count.update + ' changed');
+  if (count.merge) parts.push(count.merge + ' combined');
+  if (count.settled) parts.push(count.settled + ' settled');
+  if (count.delete) parts.push(count.delete + ' deleted');
+  if (count.maps) parts.push(plural(count.maps, 'map'));
+  if (bySelf) {
+    if (!parts.length && !moved) return save();
+    const said = `From ${plan.from}: ${parts.join(', ') || 'new order'}`;
+    forgetMerge(); logEvent(said);
+    if (!undoFn) toast(said);
+  } else if (!how) {
     logEvent(`Merged ${plan.file}: ${parts.join(', ')}`);
     undoSnap = { game: meta.current, json: snap, from: plan.from };
     toast('Merged: ' + parts.join(', '), undoMerge);
   }
-  afterBulkChange();
+  afterBulkChange(bySelf, count.maps > 0);
 }
-function afterBulkChange() {
+/* bySelf: the change came in by itself, so the note being written in and the map being worked on are left as they are. */
+function afterBulkChange(bySelf, maps) {
   index();
   if (currentId && !state.notes[currentId]) { currentId = null; editing = false; }
   if (G.sel && !state.notes[G.sel]) G.sel = null;
-  Object.assign(W, { sel: null, arm: null, undo: [], redo: [] });
-  changed(); fillEditor(); renderNote();
-  if (meta.view === 'map') showWorld();
+  if (!bySelf || maps) Object.assign(W, { sel: null, arm: null, undo: [], redo: [] });
+  changed();
+  if (!bySelf || !editing) fillEditor();
+  renderNote();
+  if (meta.view === 'map' && (!bySelf || maps)) showWorld();
 }
 function undoMerge() {
   const u = undoSnap;
   if (!u || u.game !== meta.current) return;
   state = JSON.parse(u.json);
   undoSnap = null; hideToast();
-  logEvent('Undid a merge');
+  logEvent(u.restore ? 'Undid a restore' : 'Undid a merge');
   afterBulkChange();
-  toast('Merge undone');
+  toast(u.restore ? 'Restore undone' : 'Merge undone');
 }
 
 /* ---------- showing a diff ---------- */
@@ -529,16 +544,17 @@ async function chooseGame(data) {
   if (a === true) { meta.games.push({ id: g.id, title }); switchGame(g.id); }
   return !!a;
 }
-/* Tries the passwords saved on this device, then asks until one fits. Gives the text inside and the password to save, if any, or null if you give up. */
-async function unlock(parts, fileName) {
+/* Tries the passwords saved on this device, then asks until one fits. Gives the text inside, the password, and whether to
+   save it (keep), or null if you give up. always: it is saved in any case, so that is not asked. */
+async function unlock(parts, fileName, always) {
   for (const password of new Set([currentGame(), ...meta.games].map(g => g.password).filter(Boolean))) {
-    try { return { text: await decryptText(parts, password) }; } catch (e) {}
+    try { return { text: await decryptText(parts, password), password }; } catch (e) {}
   }
   for (let title = `Password for ${fileName}`, keep = false; ; title = "That password doesn't work") {
-    const password = await ask({ title, input: '', placeholder: 'Password', ok: 'Open', secret: true, save: keep });
+    const password = await ask({ title, input: '', placeholder: 'Password', ok: 'Open', secret: true, save: always ? undefined : keep });
     if (password === null) return null;
     keep = $('askSave').checked;
-    try { return { text: await decryptText(parts, password), keep: keep ? password : '' }; } catch (e) {}
+    try { return { text: await decryptText(parts, password), password, keep }; } catch (e) {}
   }
 }
 async function importFiles(files) {
@@ -551,12 +567,13 @@ async function importFiles(files) {
       if (!opened) continue;
       try { data = JSON.parse(opened.text); } catch (e) { data = null; }
     }
+    if (isBackup(data)) { await importBackup(data); continue; }
     if (!data || data.format !== 'lorebook' || !Array.isArray(data.notes)) {
       await ask({ title: `Can't read ${f.name}`, only: true });
       continue;
     }
     if (!(await chooseGame(data))) continue;
-    if (opened && opened.keep) { currentGame().password = opened.keep; save(); }
+    if (opened && opened.keep) { currentGame().password = opened.password; save(); }
     const plan = planMerge(data, f.name, await basesFor(data));
     if (!plan.items.length) {
       applyMerge(plan, true);

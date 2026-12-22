@@ -269,6 +269,12 @@ $('exportDlg').addEventListener('change', e => {
   $('exMaps').disabled = !all; $('exMaps').checked = all;
 });
 $('settings').onclick = openSettings;
+$('shareBox').onclick = shareClick;
+$('bkRestore').onclick = () => { const d = $('bkPick').value; $('setDlg').close(); if (d) restoreBackup(d); };
+$('bkShow').onclick = () => desk.showBackups(meta.current);
+$('verCheck').onclick = checkUpdate;
+$('syncLine').onclick = syncClick;
+$('updateBtn').onclick = takeUpdate;
 $('name').oninput = e => { meta.name = e.target.value.trim().slice(0, 60); save(); };
 $('themes').onclick = e => {
   const b = e.target.closest('button[data-theme]');
@@ -319,7 +325,7 @@ loadAll();
 applyTheme();
 index();
 for (const [id, ic] of [['zoomOut', 'minus'], ['zoomIn', 'plus'], ['zoomFit', 'fit'], ['tidy', 'tidy'], ['keysBtn', 'keys'], ['toastClose', 'x'], ['settings', 'gear'],
-  ['showOnMap', 'pin'], ['showInGraph', 'graph'], ['showHist', 'history'], ['del', 'trash'], ['mapUndo', 'undo'], ['mapRedo', 'redo'], ['mapFit', 'fit']]) $(id).innerHTML = icon(ic);
+  ['showOnMap', 'pin'], ['showInGraph', 'graph'], ['showHist', 'history'], ['del', 'trash'], ['bkShow', 'folder'], ['mapUndo', 'undo'], ['mapRedo', 'redo'], ['mapFit', 'fit']]) $(id).innerHTML = icon(ic);
 for (const b of document.querySelectorAll('#mapTools [data-tool]')) b.innerHTML = icon({ select: 'cursor', pin: 'pin', stamp: 'castle', pen: 'pen', erase: 'eraser' }[b.dataset.tool]);
 for (const b of document.querySelectorAll('#insp [data-act]')) { const ic = { branch: 'plus', link: 'link', move: 'move', unpin: 'tack', delete: 'trash' }[b.dataset.act]; if (ic) b.innerHTML = icon(ic); }
 $('gameBtn').insertAdjacentHTML('beforeend', icon('updown'));
@@ -329,3 +335,4 @@ setView(meta.view, true);
 renderNote();
 saveNow();
 setTimeout(assetGC, 5000);
+startDesk();

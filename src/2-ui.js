@@ -11,7 +11,7 @@ function ask(o) {
     $('askText').textContent = o.text || ''; $('askText').hidden = !o.text;
     inp.hidden = !typed; inp.value = o.input || ''; inp.placeholder = o.placeholder || '';
     inp.spellcheck = !o.secret; inp.autocomplete = o.secret ? 'off' : '';
-    $('askSaveRow').hidden = !o.secret; $('askSave').checked = !!o.save;
+    $('askSaveRow').hidden = o.save === undefined; $('askSave').checked = !!o.save;
     $('askOk').textContent = o.ok || 'OK'; $('askOk').className = o.danger ? 'danger' : 'primary';
     $('askAlt').hidden = !o.alt; $('askAlt').textContent = o.alt || '';
     $('askCancel').hidden = !!o.only;
@@ -21,10 +21,10 @@ function ask(o) {
   });
 }
 /* A line at the bottom of the page. undo is what its Undo button does; without ms, one with an Undo stays until it is dismissed. */
-let toastTimer = 0, undoFn = null;
+let toastTimer = 0, undoFn = null, toastAt = 0;
 function toast(text, undo, ms) {
   $('toastText').textContent = text;
-  undoFn = undo || null;
+  undoFn = undo || null; toastAt = Date.now();
   $('toastUndo').hidden = !undo;
   $('toast').hidden = false;
   clearTimeout(toastTimer);
@@ -62,7 +62,7 @@ const gameMenuHtml = () => meta.games.map(g =>
 function switchGame(id, dropOld) {
   if (!dropOld) saveNow();
   meta.current = id;
-  state = readGame(id);
+  state = readGame(id); BK.saves = saves;
   currentId = null; editing = false; query = ''; $('search').value = '';
   undoSnap = null; hideToast();
   resetGraph(); resetWorld();
@@ -653,7 +653,7 @@ function buildExport(notes, scope, withMaps) {
     format: 'lorebook', version: 4, game: { id: g.id, title: g.title }, exportedAt: Date.now(), exportedBy: meta.name,
     code: versionCode(), scope,
     notes: notes.map(n => ({ id: n.id, title: n.title, parent: n.parent, tags: n.tags, links: n.links, color: n.color, body: n.body,
-      createdAt: n.createdAt, updatedAt: n.updatedAt, editedBy: n.editedBy, history: n.history })),
+      createdAt: n.createdAt, updatedAt: n.updatedAt, editedBy: n.editedBy, history: n.history, undeleted: n.undeleted })),
     deleted: state.deleted, layout, order: state.order
   };
   if (withMaps) { data.maps = state.maps; data.mapsGone = state.mapsGone; }
@@ -707,7 +707,7 @@ function openSettings() {
   renderThemes();
   $('logBox').hidden = !state.log.length;
   $('logList').innerHTML = state.log.map(e => `<li><span class="when">${esc(fmtDate(e.t))}</span><span>${esc(e.text)}</span></li>`).join('');
-  $('setDlg').showModal();
+  renderDesk().then(() => { if (!$('setDlg').open && !document.querySelector('dialog[open]')) $('setDlg').showModal(); });
 }
 function renderThemes() {
   $('themes').innerHTML = THEMES.map(([k, name, c]) => `<button type="button" data-theme="${k}" aria-pressed="${k === meta.theme}"><i style="background:${c}"></i>${name}</button>`).join('');

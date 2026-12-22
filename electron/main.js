@@ -1,8 +1,12 @@
 // The desktop app: one window showing lorebook.html, nothing else.
 // The page keeps everything in its own storage (localStorage and IndexedDB), so it is served from a fixed
 // address (app://lorebook/) that stays the same wherever the app is installed and across updates.
-const { app, BrowserWindow, Menu, protocol, shell, screen } = require('electron');
+// files.js keeps backups and reads and writes shared folders, update.js gets new versions, preload.js is how the page asks for either.
+const { app, BrowserWindow, Menu, protocol, shell, screen, ipcMain, dialog } = require('electron');
 const path = require('path'), fs = require('fs');
+const files = require('./files')(app.getPath('userData'));
+const tellPage = (name, ...a) => { if (win && !win.isDestroyed()) win.webContents.send('lorebook:' + name, ...a); };
+const update = require('./update')(u => tellPage('update', u));
 
 const ORIGIN = 'app://lorebook';
 const PAGE = path.join(__dirname, '..', 'lorebook.html');
@@ -36,17 +40,59 @@ function openOutside(url) {
   if (/^(https?:|mailto:)/i.test(url)) shell.openExternal(url);
 }
 
+/* Closing: the page first gets a moment to write a last backup and to put its changes in the shared folder. */
+let leaving = '', quitting = false, updating = false;
+function closing(e) {
+  saveBounds();
+  if (leaving) { leaving = 'now'; return; }              // done, or asked twice
+  e.preventDefault();
+  leaving = 'asked';
+  tellPage('closing');
+  setTimeout(leave, 6000);
+}
+function leave() {
+  if (leaving !== 'asked') return;
+  leaving = 'now';
+  if (updating) update.install(); else if (quitting) app.quit(); else if (win && !win.isDestroyed()) win.close();
+}
+
+/* What the page can ask for. Only the page this app serves is answered. */
+const API = {
+  backup: files.backup, backups: files.backups, readBackup: files.readBackup,
+  showBackups: async id => { await shell.openPath(await files.gameDir(id) || files.root); },
+  folder: files.folder, keepFolder: files.keep, stopFolder: files.stop, listFolder: files.list, readFolder: files.read, writeFolder: files.write,
+  showFolder: async id => { const dir = await files.folder(id); if (dir) await shell.openPath(dir); },
+  pickFolder: async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Shared folder', buttonLabel: 'Use this folder', properties: ['openDirectory', 'createDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    files.pick(r.filePaths[0]);
+    return r.filePaths[0];
+  },
+  version: () => app.getVersion(), checkUpdate: update.check,
+  takeUpdate: async () => {
+    const s = await update.take();
+    if (s.state === 'ready' && win && !win.isDestroyed()) { updating = true; setTimeout(() => win.close(), 300); }
+    return s;
+  },
+  readyToClose: leave
+};
+for (const [name, run] of Object.entries(API)) ipcMain.handle('lorebook:' + name, (e, ...a) => {
+  if (!e.senderFrame || !e.senderFrame.url.startsWith(ORIGIN + '/')) throw new Error('not allowed');
+  return run(...a);
+});
+
 function createWindow() {
   const b = loadBounds();
+  leaving = '';
   win = new BrowserWindow({
     x: b.x, y: b.y, width: b.width, height: b.height, minWidth: 720, minHeight: 480,
     title: 'Lorebook', backgroundColor: '#17181c', show: false, autoHideMenuBar: true,
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true }
   });
   if (b.maximized) win.maximize();
   win.once('ready-to-show', () => win.show());
-  win.on('close', saveBounds);
+  win.on('close', closing);
 
   // Links in notes open in the normal browser; the window itself never leaves the page.
   win.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
@@ -79,6 +125,7 @@ Menu.setApplicationMenu(Menu.buildFromTemplate([
   { role: 'windowMenu' }
 ]));
 
+app.on('before-quit', () => { quitting = true; });
 app.on('second-instance', () => {
   if (!win) return;
   if (win.isMinimized()) win.restore();

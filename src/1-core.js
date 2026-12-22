@@ -50,6 +50,7 @@ const ICON = {
   underline: '<path d="M6 4v6a6 6 0 0 0 12 0V4"/><path d="M4 20h16"/>',
   strike: '<path d="M16 4H9a3 3 0 0 0-2.830 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><path d="M4 12h16"/>',
   textColor: '<path d="m6 15 6-12 6 12"/><path d="M8.500 10h7"/>',
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.900a2 2 0 0 1-1.690-.900L9.600 3.900A2 2 0 0 0 7.930 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   highlight: '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.600 4.600a2 2 0 0 1-2.800 0l-5.200-5.200a2 2 0 0 1 0-2.800L14 4"/>',
   list: '<path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/>',
   listNum: '<path d="M10 6h11"/><path d="M10 12h11"/><path d="M10 18h11"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.500-2-1"/>',
@@ -198,10 +199,13 @@ function loadAll() {
     meta.view = m.v === 2 ? (['graph', 'map'].includes(m.view) ? m.view : 'pages') : (m.view === 'map' ? 'graph' : 'pages');
     meta.theme = THEMES.some(t => t[0] === m.theme) ? m.theme : 'slate';
     meta.games = m.games.filter(g => g && isId(g.id)).map(g => ({ id: g.id, title: String(g.title || NO_NAME).slice(0, 80),
-      ...(typeof g.password === 'string' && g.password ? { password: g.password.slice(0, 80) } : {}) }));      // saved for exports, only on this device
+      ...(typeof g.password === 'string' && g.password ? { password: g.password.slice(0, 80) } : {}),            // saved for exports, only on this device
+      ...(typeof g.sent === 'string' ? { sent: g.sent, sentFor: g.sentFor } : {}) }));                          // what was last put in the shared folder
+    if (isId(m.device)) meta.device = m.device;
     meta.current = meta.games.some(g => g.id === m.current) ? m.current : (meta.games[0] ? meta.games[0].id : null);
   }
   meta.v = 2;
+  meta.device = meta.device || uid();             // names this copy's own file in a shared folder
   if (meta.games.length) { state = readGame(meta.current); return; }
   const g = { id: uid(), title: NO_NAME };
   meta.games = [g]; meta.current = g.id;
@@ -213,7 +217,8 @@ function loadAll() {
     upgradeGame(state);
   }
 }
-function save() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
+let saves = 0;                                    // goes up with every change, so a backup knows if there is anything new
+function save() { saves++; clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
 function saveNow() {
   clearTimeout(saveTimer);
   try {
@@ -714,6 +719,7 @@ async function deleteNote(id) {
       state.notes[x.id] = x;
       if (at) state.layout[x.id] = at;
       if (fold) state.collapsed[x.id] = fold;
+      if (state.deleted[x.id]) x.undeleted = Date.now();        // in case the deletion reached someone already
       if (tomb) state.deleted[x.id] = tomb; else delete state.deleted[x.id];
     }
     if (meta.view === 'pages' && was.currentId && state.notes[was.currentId]) { currentId = was.currentId; editing = false; }

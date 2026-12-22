@@ -15,6 +15,8 @@
   <ul id="tree"></ul>
   <footer>
     <div id="warn" hidden>Not saving. Export to keep your work.</div>
+    <button id="updateBtn" class="primary" hidden></button>
+    <button id="syncLine" hidden></button>
     <div class="trio">
       <button id="import">Import</button>
       <button id="export">Export</button>
@@ -187,7 +189,12 @@
     <h2>Settings</h2>
     <label class="fld">Your name <input type="text" id="name" maxlength="60"></label>
     <div class="fld">Colors <div id="themes" class="picks"></div></div>
+    <div class="fld" id="deskShare" hidden>Shared folder <div id="shareBox"></div></div>
+    <div class="fld" id="deskBack" hidden><label for="bkPick">Backups</label>
+      <div class="pass"><select id="bkPick"></select><button type="button" id="bkRestore">Restore</button><button type="button" id="bkShow" class="icon" aria-label="Open the folder" title="Open the folder"></button></div>
+    </div>
     <div class="fld" id="logBox">History <ul id="logList"></ul></div>
+    <div id="deskVer" class="lbl" hidden><span id="verText"></span><button type="button" class="link" id="verCheck">Check for updates</button></div>
     <menu><button value="ok" class="primary">Done</button></menu>
   </form>
 </dialog>

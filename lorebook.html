@@ -117,6 +117,9 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
 #tree .c { font-size: 12px; line-height: 16px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #side footer { padding: 8px 12px 12px; display: grid; gap: 8px; }
 .trio { display: grid; grid-template-columns: 1fr 1fr 32px; gap: 6px; }
+#syncLine { height: 24px; padding: 0 6px; display: flex; align-items: center; gap: 6px; background: none; font-size: 12px; color: var(--muted); text-align: left; }
+#syncLine:hover { color: var(--ink); background: var(--hover); }
+#syncLine.todo { color: var(--warn); }
 #warn { font-size: 12px; line-height: 16px; color: var(--neg); }
 
 /* Notes */
@@ -386,6 +389,13 @@ dialog .fld { margin-top: 16px; }
 dialog .pass { display: flex; gap: 8px; }
 dialog .pass button { flex: none; font-size: 14px; color: var(--ink); }
 dialog label.opt.save { margin-top: 8px; accent-color: var(--accent); }
+.fld select { font-size: 14px; color: var(--ink); }
+#shareBox { display: grid; gap: 8px; justify-items: start; }
+#shareBox > button:not(.link) { font-size: 14px; color: var(--ink); }
+#shareBox .pass { width: 100%; }
+#shareBox .path { display: flex; align-items: center; gap: 6px; max-width: 100%; }
+#shareBox .path span { overflow: hidden; text-overflow: ellipsis; }
+#deskVer { display: flex; gap: 10px; margin-top: 16px; }
 #askInput { margin-top: 14px; }
 .picks { display: flex; flex-wrap: wrap; gap: 6px; }
 .picks button { white-space: normal; height: auto; min-height: 32px; padding: 4px 12px; text-align: left; display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; }
@@ -499,6 +509,8 @@ dialog.big > footer { display: flex; align-items: center; gap: 8px; padding: 12p
   <ul id="tree"></ul>
   <footer>
     <div id="warn" hidden>Not saving. Export to keep your work.</div>
+    <button id="updateBtn" class="primary" hidden></button>
+    <button id="syncLine" hidden></button>
     <div class="trio">
       <button id="import">Import</button>
       <button id="export">Export</button>
@@ -671,7 +683,12 @@ dialog.big > footer { display: flex; align-items: center; gap: 8px; padding: 12p
     <h2>Settings</h2>
     <label class="fld">Your name <input type="text" id="name" maxlength="60"></label>
     <div class="fld">Colors <div id="themes" class="picks"></div></div>
+    <div class="fld" id="deskShare" hidden>Shared folder <div id="shareBox"></div></div>
+    <div class="fld" id="deskBack" hidden><label for="bkPick">Backups</label>
+      <div class="pass"><select id="bkPick"></select><button type="button" id="bkRestore">Restore</button><button type="button" id="bkShow" class="icon" aria-label="Open the folder" title="Open the folder"></button></div>
+    </div>
     <div class="fld" id="logBox">History <ul id="logList"></ul></div>
+    <div id="deskVer" class="lbl" hidden><span id="verText"></span><button type="button" class="link" id="verCheck">Check for updates</button></div>
     <menu><button value="ok" class="primary">Done</button></menu>
   </form>
 </dialog>
@@ -761,6 +778,7 @@ const ICON = {
   underline: '<path d="M6 4v6a6 6 0 0 0 12 0V4"/><path d="M4 20h16"/>',
   strike: '<path d="M16 4H9a3 3 0 0 0-2.830 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><path d="M4 12h16"/>',
   textColor: '<path d="m6 15 6-12 6 12"/><path d="M8.500 10h7"/>',
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.900a2 2 0 0 1-1.690-.900L9.600 3.900A2 2 0 0 0 7.930 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   highlight: '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.600 4.600a2 2 0 0 1-2.800 0l-5.200-5.200a2 2 0 0 1 0-2.800L14 4"/>',
   list: '<path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/>',
   listNum: '<path d="M10 6h11"/><path d="M10 12h11"/><path d="M10 18h11"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.500-2-1"/>',
@@ -909,10 +927,13 @@ function loadAll() {
     meta.view = m.v === 2 ? (['graph', 'map'].includes(m.view) ? m.view : 'pages') : (m.view === 'map' ? 'graph' : 'pages');
     meta.theme = THEMES.some(t => t[0] === m.theme) ? m.theme : 'slate';
     meta.games = m.games.filter(g => g && isId(g.id)).map(g => ({ id: g.id, title: String(g.title || NO_NAME).slice(0, 80),
-      ...(typeof g.password === 'string' && g.password ? { password: g.password.slice(0, 80) } : {}) }));      // saved for exports, only on this device
+      ...(typeof g.password === 'string' && g.password ? { password: g.password.slice(0, 80) } : {}),            // saved for exports, only on this device
+      ...(typeof g.sent === 'string' ? { sent: g.sent, sentFor: g.sentFor } : {}) }));                          // what was last put in the shared folder
+    if (isId(m.device)) meta.device = m.device;
     meta.current = meta.games.some(g => g.id === m.current) ? m.current : (meta.games[0] ? meta.games[0].id : null);
   }
   meta.v = 2;
+  meta.device = meta.device || uid();             // names this copy's own file in a shared folder
   if (meta.games.length) { state = readGame(meta.current); return; }
   const g = { id: uid(), title: NO_NAME };
   meta.games = [g]; meta.current = g.id;
@@ -924,7 +945,8 @@ function loadAll() {
     upgradeGame(state);
   }
 }
-function save() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
+let saves = 0;                                    // goes up with every change, so a backup knows if there is anything new
+function save() { saves++; clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
 function saveNow() {
   clearTimeout(saveTimer);
   try {
@@ -1425,6 +1447,7 @@ async function deleteNote(id) {
       state.notes[x.id] = x;
       if (at) state.layout[x.id] = at;
       if (fold) state.collapsed[x.id] = fold;
+      if (state.deleted[x.id]) x.undeleted = Date.now();        // in case the deletion reached someone already
       if (tomb) state.deleted[x.id] = tomb; else delete state.deleted[x.id];
     }
     if (meta.view === 'pages' && was.currentId && state.notes[was.currentId]) { currentId = was.currentId; editing = false; }
@@ -1474,7 +1497,7 @@ function ask(o) {
     $('askText').textContent = o.text || ''; $('askText').hidden = !o.text;
     inp.hidden = !typed; inp.value = o.input || ''; inp.placeholder = o.placeholder || '';
     inp.spellcheck = !o.secret; inp.autocomplete = o.secret ? 'off' : '';
-    $('askSaveRow').hidden = !o.secret; $('askSave').checked = !!o.save;
+    $('askSaveRow').hidden = o.save === undefined; $('askSave').checked = !!o.save;
     $('askOk').textContent = o.ok || 'OK'; $('askOk').className = o.danger ? 'danger' : 'primary';
     $('askAlt').hidden = !o.alt; $('askAlt').textContent = o.alt || '';
     $('askCancel').hidden = !!o.only;
@@ -1484,10 +1507,10 @@ function ask(o) {
   });
 }
 /* A line at the bottom of the page. undo is what its Undo button does; without ms, one with an Undo stays until it is dismissed. */
-let toastTimer = 0, undoFn = null;
+let toastTimer = 0, undoFn = null, toastAt = 0;
 function toast(text, undo, ms) {
   $('toastText').textContent = text;
-  undoFn = undo || null;
+  undoFn = undo || null; toastAt = Date.now();
   $('toastUndo').hidden = !undo;
   $('toast').hidden = false;
   clearTimeout(toastTimer);
@@ -1525,7 +1548,7 @@ const gameMenuHtml = () => meta.games.map(g =>
 function switchGame(id, dropOld) {
   if (!dropOld) saveNow();
   meta.current = id;
-  state = readGame(id);
+  state = readGame(id); BK.saves = saves;
   currentId = null; editing = false; query = ''; $('search').value = '';
   undoSnap = null; hideToast();
   resetGraph(); resetWorld();
@@ -2116,7 +2139,7 @@ function buildExport(notes, scope, withMaps) {
     format: 'lorebook', version: 4, game: { id: g.id, title: g.title }, exportedAt: Date.now(), exportedBy: meta.name,
     code: versionCode(), scope,
     notes: notes.map(n => ({ id: n.id, title: n.title, parent: n.parent, tags: n.tags, links: n.links, color: n.color, body: n.body,
-      createdAt: n.createdAt, updatedAt: n.updatedAt, editedBy: n.editedBy, history: n.history })),
+      createdAt: n.createdAt, updatedAt: n.updatedAt, editedBy: n.editedBy, history: n.history, undeleted: n.undeleted })),
     deleted: state.deleted, layout, order: state.order
   };
   if (withMaps) { data.maps = state.maps; data.mapsGone = state.mapsGone; }
@@ -2170,7 +2193,7 @@ function openSettings() {
   renderThemes();
   $('logBox').hidden = !state.log.length;
   $('logList').innerHTML = state.log.map(e => `<li><span class="when">${esc(fmtDate(e.t))}</span><span>${esc(e.text)}</span></li>`).join('');
-  $('setDlg').showModal();
+  renderDesk().then(() => { if (!$('setDlg').open && !document.querySelector('dialog[open]')) $('setDlg').showModal(); });
 }
 function renderThemes() {
   $('themes').innerHTML = THEMES.map(([k, name, c]) => `<button type="button" data-theme="${k}" aria-pressed="${k === meta.theme}"><i style="background:${c}"></i>${name}</button>`).join('');
@@ -2337,6 +2360,7 @@ function cleanNote(raw) {
     createdAt: num(raw.createdAt), updatedAt: num(raw.updatedAt), editedBy: str(raw.editedBy, 60),
     history: Array.isArray(raw.history) ? raw.history.filter(h => typeof h === 'string' && REV_RE.test(h)).slice(-60) : []
   };
+  if (num(raw.undeleted) > 0) n.undeleted = raw.undeleted;    // when it was brought back after being deleted
   if (isId(raw.parent) && raw.parent !== raw.id) n.parent = raw.parent;
   else if (typeof raw.category === 'string' && raw.category.trim()) n.parent = sectionId(raw.category.slice(0, 100));
   if (!n.history.length) n.history.push(hashOf(n));        // files from before versions were tracked
@@ -2385,7 +2409,7 @@ function planMerge(data, fileName, bases = new Map()) {
   for (const R of Object.values(inc)) {
     const hR = hashOf(R), revR = last(R.history), L = state.notes[R.id], tomb = state.deleted[R.id];
     if (!L) {
-      if (!tomb) plan.items.push({ id: R.id, kind: 'add', R });
+      if (!tomb || (R.undeleted || 0) >= tomb.t) plan.items.push({ id: R.id, kind: 'add', R });
       else if (hR === tomb.h || tomb.hist.includes(revR) || (!tomb.h && !tomb.hist.length && R.updatedAt <= tomb.t)) plan.gone++;
       else plan.items.push({ id: R.id, kind: 'revive', R, pick: null });
       continue;
@@ -2432,9 +2456,14 @@ function settled(it) {
 }
 
 /* ---------- applying a merge ---------- */
-function applyMerge(plan, quiet) {
-  const snap = JSON.stringify(state), count = { add: 0, update: 0, merge: 0, settled: 0, delete: 0, maps: 0 };
-  for (const R of Object.values(plan.incoming)) keepRev(last(R.history), R);
+/* how: nothing for a merge someone reviewed, true to say nothing about it, 'sync' for one that came in from the shared folder by itself. */
+function applyMerge(plan, how) {
+  const bySelf = how === 'sync', snap = how ? '' : JSON.stringify(state), count = { add: 0, update: 0, merge: 0, settled: 0, delete: 0, maps: 0 };
+  for (const R of Object.values(plan.incoming)) {
+    const L = state.notes[R.id];
+    if (!L || !L.history.includes(last(R.history))) keepRev(last(R.history), R);
+    if (L && R.undeleted > (L.undeleted || 0)) L.undeleted = R.undeleted;
+  }
   for (const it of plan.items) if (it.L && state.notes[it.id]) keepVersion(state.notes[it.id], true);
   const adopt = R => { state.notes[R.id] = Object.assign({}, R, { syncedHash: hashOf(R) }); delete state.deleted[R.id]; };
   // After combining, the note counts as "their version plus your changes on top", which is what the next merge compares against.
@@ -2458,7 +2487,7 @@ function applyMerge(plan, quiet) {
     if (it.kind === 'add') { adopt(R); count.add++; }
     else if (it.kind === 'revive') {
       const tb = state.deleted[it.id];
-      if (it.pick === 'theirs') adopt(R);
+      if (it.pick === 'theirs') { adopt(R); state.notes[R.id].undeleted = Date.now(); }
       else if (tb && !tb.hist.includes(last(R.history))) tb.hist.push(last(R.history));
       count.settled++;
     }
@@ -2487,37 +2516,46 @@ function applyMerge(plan, quiet) {
     if (!isId(id) || !state.notes[id] || state.layout[id] || G.byId.has(id) || !l || typeof l.x !== 'number' || typeof l.y !== 'number' || !isFinite(l.x) || !isFinite(l.y)) continue;
     state.layout[id] = { x: cap(l.x), y: cap(l.y), p: l.p ? 1 : 0 };
   }
-  for (const [key, o] of Object.entries(plan.order)) if (!state.order[key] || o.t > state.order[key].t) state.order[key] = o;     // whoever arranged them last
-  if (!quiet) {
-    const parts = [];
-    if (count.add) parts.push(count.add + ' new');
-    if (count.update) parts.push(count.update + ' changed');
-    if (count.merge) parts.push(count.merge + ' combined');
-    if (count.settled) parts.push(count.settled + ' settled');
-    if (count.delete) parts.push(count.delete + ' deleted');
-    if (count.maps) parts.push(plural(count.maps, 'map'));
+  let moved = false;
+  for (const [key, o] of Object.entries(plan.order)) if (!state.order[key] || o.t > state.order[key].t) { state.order[key] = o; moved = true; }     // whoever arranged them last
+  const parts = [];
+  if (count.add) parts.push(count.add + ' new');
+  if (count.update) parts.push(count.update + ' changed');
+  if (count.merge) parts.push(count.merge + ' combined');
+  if (count.settled) parts.push(count.settled + ' settled');
+  if (count.delete) parts.push(count.delete + ' deleted');
+  if (count.maps) parts.push(plural(count.maps, 'map'));
+  if (bySelf) {
+    if (!parts.length && !moved) return save();
+    const said = `From ${plan.from}: ${parts.join(', ') || 'new order'}`;
+    forgetMerge(); logEvent(said);
+    if (!undoFn) toast(said);
+  } else if (!how) {
     logEvent(`Merged ${plan.file}: ${parts.join(', ')}`);
     undoSnap = { game: meta.current, json: snap, from: plan.from };
     toast('Merged: ' + parts.join(', '), undoMerge);
   }
-  afterBulkChange();
+  afterBulkChange(bySelf, count.maps > 0);
 }
-function afterBulkChange() {
+/* bySelf: the change came in by itself, so the note being written in and the map being worked on are left as they are. */
+function afterBulkChange(bySelf, maps) {
   index();
   if (currentId && !state.notes[currentId]) { currentId = null; editing = false; }
   if (G.sel && !state.notes[G.sel]) G.sel = null;
-  Object.assign(W, { sel: null, arm: null, undo: [], redo: [] });
-  changed(); fillEditor(); renderNote();
-  if (meta.view === 'map') showWorld();
+  if (!bySelf || maps) Object.assign(W, { sel: null, arm: null, undo: [], redo: [] });
+  changed();
+  if (!bySelf || !editing) fillEditor();
+  renderNote();
+  if (meta.view === 'map' && (!bySelf || maps)) showWorld();
 }
 function undoMerge() {
   const u = undoSnap;
   if (!u || u.game !== meta.current) return;
   state = JSON.parse(u.json);
   undoSnap = null; hideToast();
-  logEvent('Undid a merge');
+  logEvent(u.restore ? 'Undid a restore' : 'Undid a merge');
   afterBulkChange();
-  toast('Merge undone');
+  toast(u.restore ? 'Restore undone' : 'Merge undone');
 }
 
 /* ---------- showing a diff ---------- */
@@ -2707,16 +2745,17 @@ async function chooseGame(data) {
   if (a === true) { meta.games.push({ id: g.id, title }); switchGame(g.id); }
   return !!a;
 }
-/* Tries the passwords saved on this device, then asks until one fits. Gives the text inside and the password to save, if any, or null if you give up. */
-async function unlock(parts, fileName) {
+/* Tries the passwords saved on this device, then asks until one fits. Gives the text inside, the password, and whether to
+   save it (keep), or null if you give up. always: it is saved in any case, so that is not asked. */
+async function unlock(parts, fileName, always) {
   for (const password of new Set([currentGame(), ...meta.games].map(g => g.password).filter(Boolean))) {
-    try { return { text: await decryptText(parts, password) }; } catch (e) {}
+    try { return { text: await decryptText(parts, password), password }; } catch (e) {}
   }
   for (let title = `Password for ${fileName}`, keep = false; ; title = "That password doesn't work") {
-    const password = await ask({ title, input: '', placeholder: 'Password', ok: 'Open', secret: true, save: keep });
+    const password = await ask({ title, input: '', placeholder: 'Password', ok: 'Open', secret: true, save: always ? undefined : keep });
     if (password === null) return null;
     keep = $('askSave').checked;
-    try { return { text: await decryptText(parts, password), keep: keep ? password : '' }; } catch (e) {}
+    try { return { text: await decryptText(parts, password), password, keep }; } catch (e) {}
   }
 }
 async function importFiles(files) {
@@ -2729,12 +2768,13 @@ async function importFiles(files) {
       if (!opened) continue;
       try { data = JSON.parse(opened.text); } catch (e) { data = null; }
     }
+    if (isBackup(data)) { await importBackup(data); continue; }
     if (!data || data.format !== 'lorebook' || !Array.isArray(data.notes)) {
       await ask({ title: `Can't read ${f.name}`, only: true });
       continue;
     }
     if (!(await chooseGame(data))) continue;
-    if (opened && opened.keep) { currentGame().password = opened.keep; save(); }
+    if (opened && opened.keep) { currentGame().password = opened.password; save(); }
     const plan = planMerge(data, f.name, await basesFor(data));
     if (!plan.items.length) {
       applyMerge(plan, true);
@@ -4163,6 +4203,322 @@ function worldKey(e) {
 }
 
 
+/* ---------- the desktop app ---------- */
+/* In the desktop app, window.desktop (electron/preload.js) can keep backups, use a shared folder and update the app.
+   A browser has none of that, and everything here stays off. */
+const desk = window.desktop || null;
+/* Every picture the open game uses, on maps and in notes. */
+const usedPics = () => [...new Set([...mapList().map(m => m.img).filter(Boolean), ...allNotes().flatMap(n => picsIn(n.body))])];
+
+/* ---------- backups ---------- */
+/* The app keeps a copy of each game for every day it changed, pictures and all. */
+const BACKUP_GAP = 6e5, BK = { saves: -1, t: 0, told: false };
+async function backupText() {
+  const g = currentGame(), { notes, deleted, layout, order, maps, mapsGone, log } = state;
+  const head = JSON.stringify({ id: g.id, title: g.title }), kept = JSON.stringify({ notes, deleted, layout, order, maps, mapsGone, log }), pics = usedPics();
+  return `{"format":"lorebook-backup","version":1,"game":${head},"state":${kept},"assets":${JSON.stringify(await packAssets(pics))}}`;
+}
+async function backupNow(before) {
+  if (!desk || (!Object.keys(state.notes).length && !Object.keys(state.maps).length)) return;
+  const g = currentGame();
+  BK.saves = saves; BK.t = Date.now();
+  try { await desk.backup(g.id, g.title, await backupText(), !!before); }
+  catch (e) { if (!BK.told) { BK.told = true; toast("Couldn't write a backup"); } if (before) throw e; }
+}
+const backupDue = () => { if (BK.saves !== saves && Date.now() - BK.t > BACKUP_GAP) return backupNow(); };
+const backupName = d => new Date(d.slice(0, 10) + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + (d.endsWith('-before') ? ', before a restore' : '');
+async function restoreBackup(name) {
+  const g = currentGame();
+  let d = null;
+  try { d = JSON.parse(await desk.readBackup(g.id, name)); } catch (e) {}
+  if (!isBackup(d)) return ask({ title: "Can't read that backup", only: true });
+  if (!(await ask({ title: `Go back to ${backupName(name)}?`, text: 'Changes made since then are undone.', ok: 'Restore', danger: true })) || meta.current !== g.id) return;
+  try { await backupNow(true); } catch (e) { return ask({ title: "Couldn't save a copy first", text: 'Nothing was restored.', only: true }); }
+  if (meta.current === g.id) rewind(d);
+}
+const isBackup = d => !!d && d.format === 'lorebook-backup' && !!d.game && isId(d.game.id) && !!d.state && typeof d.state === 'object' && !!d.state.notes && typeof d.state.notes === 'object';
+/* A backup picked with Import, on a new computer or for a game that was deleted. */
+async function importBackup(d) {
+  const title = String(d.game.title || NO_NAME).slice(0, 80);
+  if (!meta.games.some(g => g.id === d.game.id)) { meta.games.push({ id: d.game.id, title }); switchGame(d.game.id); }
+  else {
+    if (d.game.id !== meta.current) switchGame(d.game.id);
+    if ((Object.keys(state.notes).length || Object.keys(state.maps).length) &&
+      !(await ask({ title: `Restore “${title}”?`, text: 'What you have now is replaced by the backup.', ok: 'Restore', danger: true }))) return;
+    if (desk) await backupNow(true).catch(() => {});
+  }
+  if (meta.current === d.game.id) rewind(d);
+}
+/* Puts the game back to what a backup holds. It is done as changes made now, on top of what other people already have,
+   so their copies follow it instead of bringing the newer text straight back. */
+function rewind(d) {
+  const now = Date.now(), snap = JSON.stringify(state), old = d.state, want = {};
+  for (const raw of Object.values(old.notes)) {
+    const n = cleanNote(raw);
+    if (n) { n.syncedHash = raw.syncedHash === hashOf(n) ? raw.syncedHash : null; want[n.id] = n; }
+  }
+  for (const id of Object.keys(state.notes)) if (!want[id]) { keepVersion(state.notes[id], true); removeNote(id); }
+  for (const n of Object.values(want)) {
+    const cur = state.notes[n.id], tomb = state.deleted[n.id];
+    if (!cur) {
+      if (tomb) { n.history = mergeHist(n.history, tomb.hist); n.syncedHash = null; n.undeleted = now; delete state.deleted[n.id]; }
+      state.notes[n.id] = n;
+    } else if (hashOf(cur) !== hashOf(n)) { keepVersion(cur, true); edit(cur, () => Object.assign(cur, content(n))); }
+  }
+  const maps = cleanMaps(old.maps);
+  for (const id of Object.keys(state.maps)) if (!maps[id]) { delete state.maps[id]; state.mapsGone[id] = now; }
+  for (const m of Object.values(maps)) {
+    const cur = state.maps[m.id];
+    if (cur) {
+      for (const it of Object.values(m.items)) { const c = cur.items[it.id]; it.t = c && itemSig(c) === itemSig(it) ? c.t : now; }
+      m.gone = Object.assign({}, cur.gone, m.gone);
+      for (const id of Object.keys(cur.items)) m.gone[id] = now;
+      for (const id of Object.keys(m.items)) delete m.gone[id];
+    }
+    m.t = now;
+    state.maps[m.id] = m; delete state.mapsGone[m.id];
+  }
+  if (!state.maps[state.curMap]) state.curMap = null;
+  const order = cleanOrder(old.order);
+  for (const key of new Set([...Object.keys(state.order), ...Object.keys(order)])) state.order[key] = { ids: order[key] ? order[key].ids : [], t: now };
+  state.layout = {};
+  for (const [id, l] of Object.entries(old.layout || {})) if (state.notes[id] && l && Number.isFinite(l.x) && Number.isFinite(l.y)) state.layout[id] = { x: l.x, y: l.y, p: l.p ? 1 : 0 };
+  if (d.assets && typeof d.assets === 'object') for (const id of usedPics()) takeAsset(d.assets, id);
+  resetGraph();
+  logEvent('Restored a backup');
+  undoSnap = { game: meta.current, json: snap, restore: true };
+  afterBulkChange();
+  if (meta.view === 'graph') showGraph();
+  toast('Restored', undoMerge);
+}
+
+/* ---------- the shared folder ---------- */
+/* Everyone picks the same folder, one that a service like OneDrive or Google Drive keeps the same on all their computers.
+   Each person's app writes only its own file there, encrypted, and merges in everyone else's. What merges cleanly goes in by
+   itself. What two people changed in the same place waits until someone settles it. Pictures are files of their own, written once. */
+const SYNC_EVERY = 1e4, SY = { game: null, run: Promise.resolve(), queued: 0 };
+const syncReset = game => Object.assign(SY, { game, path: null, status: '', seen: new Map(), open: new Map(), clashes: new Set(), have: new Set(), tried: new Map(), sig: '', since: 0 });
+const myFile = () => `lorebook-notes-${meta.device}.json`, picFile = id => `lorebook-pic-${id}.json`;
+const stampOf = f => f.time + ':' + f.size;
+/* What the others would see of this copy. When it changes, there is something to write. */
+const shareSig = () => H([versionCode(), JSON.stringify([state.order, state.deleted, state.mapsGone, allNotes().map(n => n.undeleted || 0)]), meta.name, currentGame().title, currentGame().password || '']);
+/* Nothing is merged in while a dialog is open or something is being dragged, named or undone. */
+const syncFree = () => !document.querySelector('dialog[open]') && !dragId && !ptr && !W.ptr && !W.pick && !G.pick && !G.renaming && !(undoSnap && Date.now() - toastAt < 3e4);
+/* flush: 1 writes without waiting for a pause in the changes, 2 also when an undo is still on offer, for closing the app. */
+function sync(flush = 0) {
+  if (!desk || (SY.queued && !flush)) return SY.run;
+  SY.queued++;
+  return SY.run = SY.run.then(() => syncOnce(flush)).catch(() => { if (SY.path) SY.status = 'gone'; }).then(() => { SY.queued--; renderSync(); });
+}
+/* A file from the folder, opened. null when it is not all there yet, 'locked' when the password does not fit. */
+async function openShared(gid, name) {
+  let f = null;
+  try { f = JSON.parse(await desk.readFolder(gid, name)); } catch (e) { return null; }
+  const parts = f && f.format === LOCKED ? readLocked(f) : null, g = meta.games.find(x => x.id === gid);
+  if (!parts || !g) return null;
+  try { return JSON.parse(await decryptText(parts, g.password || '')); } catch (e) { return 'locked'; }
+}
+async function syncOnce(flush) {
+  const gid = meta.current, here = () => meta.current === gid;
+  if (SY.game !== gid) { syncReset(gid); SY.path = await desk.folder(gid); }
+  if (!SY.path || !here()) return;
+  const files = await desk.listFolder(gid);
+  if (!here()) return;
+  if (!files) { SY.status = 'gone'; return; }
+  let locked = false;
+  for (const f of files) {
+    if (!f.name.startsWith('lorebook-notes-') || f.name === myFile() || SY.seen.get(f.name) === stampOf(f)) continue;
+    const key = stampOf(f) + ':' + (currentGame().password || '');
+    let was = SY.open.get(f.name);
+    if (!was || was.key !== key) { was = { key, data: await openShared(gid, f.name) }; if (was.data) SY.open.set(f.name, was); }
+    if (!here()) return;
+    if (was.data === 'locked') { locked = true; continue; }
+    if (!was.data || was.data.format !== 'lorebook' || !Array.isArray(was.data.notes)) continue;
+    const bases = await basesFor(was.data);
+    if (!here()) return;
+    if (syncFree() && takeShared(was.data, f.name, bases)) SY.seen.set(f.name, stampOf(f));
+  }
+  for (const name of [...SY.clashes]) if (!files.some(f => f.name === name)) SY.clashes.delete(name);
+  await sharedPics(gid, files);
+  if (!here()) return;
+  await publish(gid, files, flush);
+  if (here()) SY.status = locked ? 'locked' : 'ok';
+}
+/* Merges in what needs no answer. False when something has to wait because its note is being written in right now. */
+function takeShared(data, name, bases) {
+  const plan = planMerge(data, name, bases), busy = editing && meta.view === 'pages' ? currentId : null, all = plan.items;
+  plan.items = all.filter(it => !isClash(it) && it.id !== busy);
+  if (all.some(isClash)) SY.clashes.add(name); else SY.clashes.delete(name);
+  applyMerge(plan, 'sync');
+  return !all.some(it => !isClash(it) && it.id === busy);
+}
+/* Fetches pictures used here that only the folder has. */
+async function sharedPics(gid, files) {
+  let got = false;
+  for (const id of usedPics()) {
+    if (SY.have.has(id)) continue;
+    if (AS.blobs.has(id) || await idb('readonly', s => s.getKey(id))) { SY.have.add(id); continue; }
+    const f = files.find(x => x.name === picFile(id));
+    if (!f || SY.tried.get(id) === stampOf(f)) continue;
+    const d = await openShared(gid, f.name);
+    if (meta.current !== gid) return;
+    if (!d || d === 'locked') continue;
+    SY.tried.set(id, stampOf(f));
+    takeAsset({ [id]: d.pic }, id);
+    if (AS.blobs.has(id)) { SY.have.add(id); got = true; }
+  }
+  if (!got) return;
+  for (const el of [$('body'), $('view'), $('inspBody')]) showPics(el);
+  if (meta.view === 'map' && !W.ptr) renderWorld();
+}
+async function publish(gid, files, flush) {
+  const g = currentGame(), mine = files.some(f => f.name === myFile()), now = Date.now();
+  let sig = shareSig();
+  if (mine && sig === g.sent) { SY.since = 0; return; }
+  if (!flush && mine) {                                 // wait for a pause in the changes, but not for more than a minute
+    const still = SY.sig === sig;
+    SY.sig = sig; SY.since = SY.since || now;
+    if (!still && now - SY.since < 6e4) return;
+  }
+  if (undoFn && flush < 2) {                            // an undo after others have the change would not reach them
+    if (now - toastAt < 3e4) return;
+    undoSnap = null; hideToast();
+  }
+  if (!g.password) g.password = makePassword();
+  const lock = H([g.password]), again = g.sentFor !== lock;       // a new password: the pictures are written again too
+  for (const id of usedPics()) {
+    if (!again && files.some(f => f.name === picFile(id))) continue;
+    const pic = (await packAssets([id]))[id];
+    if (pic) await desk.writeFolder(gid, picFile(id), await encryptText(JSON.stringify({ pic }), g.password));
+    if (meta.current !== gid) return;
+  }
+  const data = buildExport(allNotes().filter(n => !isBlank(n.id)), 'all', true);
+  sig = shareSig();
+  await desk.writeFolder(gid, myFile(), await encryptText(JSON.stringify(data), g.password));
+  g.sent = sig; g.sentFor = lock; SY.since = 0;
+  save();
+}
+/* The line above Import and Export that says how the folder is doing. Pressing it does what it asks for. */
+function renderSync() {
+  const b = $('syncLine'), n = SY.clashes ? SY.clashes.size : 0, on = !!desk && SY.game === meta.current && !!SY.path && !!SY.status;
+  b.hidden = !on;
+  if (!on) return;
+  const [text, todo] = SY.status === 'gone' ? ["Can't reach the shared folder", 1] : SY.status === 'locked' ? ['Shared folder needs a password', 1]
+    : n ? ['Changes to settle', 1] : SY.since ? ['Syncing', 0] : ['Synced', 0];
+  b.innerHTML = icon(todo ? 'alert' : 'folder', 14) + `<span>${text}</span>`;
+  b.classList.toggle('todo', !!todo);
+}
+async function syncClick() {
+  if (SY.status === 'locked') {
+    for (const [name, was] of SY.open) {
+      if (was.data !== 'locked') continue;
+      let f = null;
+      try { f = readLocked(JSON.parse(await desk.readFolder(meta.current, name))); } catch (e) {}
+      const opened = f && await unlock(f, 'the shared folder', true);
+      if (!opened) return;
+      currentGame().password = opened.password; save();
+      break;
+    }
+    return sync(1);
+  }
+  if (SY.status === 'gone') { openSettings(); return sync(); }
+  for (const name of [...SY.clashes]) {
+    const was = SY.open.get(name), gid = meta.current;
+    if (!was || !was.data.notes) { SY.clashes.delete(name); continue; }
+    const plan = planMerge(was.data, name, await basesFor(was.data));
+    plan.file = 'Shared folder';
+    if (plan.items.length) { if (!(await review(plan)) || meta.current !== gid) return renderSync(); applyMerge(plan); }
+    SY.clashes.delete(name);
+  }
+  return sync(1);
+}
+async function linkFolder() {
+  const path = await desk.pickFolder();
+  if (!path) return;
+  const files = (await desk.listFolder('picked') || []).filter(f => f.name.startsWith('lorebook-notes-')).sort((a, b) => b.time - a.time);
+  if (files.length) {                                    // someone is already in it: their game and password are the ones to use
+    let f = null, data = null;
+    try { f = readLocked(JSON.parse(await desk.readFolder('picked', files[0].name))); } catch (e) {}
+    const opened = f && await unlock(f, 'this folder', true);
+    if (f && !opened) return;
+    try { data = JSON.parse(opened.text); } catch (e) {}
+    if (!data || data.format !== 'lorebook') return ask({ title: "Can't read the files in that folder", only: true });
+    if (!(await chooseGame(data))) return;
+    currentGame().password = opened.password;
+  } else if (!currentGame().password) currentGame().password = makePassword();
+  save();
+  await desk.keepFolder(meta.current);
+  SY.game = null;
+  await sync(1);
+}
+async function unlinkFolder() {
+  await desk.stopFolder(meta.current);
+  SY.game = null;
+  await sync();
+}
+
+/* ---------- the app's part of the settings ---------- */
+async function renderDesk() {
+  $('deskShare').hidden = $('deskBack').hidden = $('deskVer').hidden = !desk;
+  if (!desk) return;
+  const g = currentGame(), [path, days, version] = await Promise.all([desk.folder(g.id), desk.backups(g.id), desk.version()]);
+  $('shareBox').innerHTML = path
+    ? `<button type="button" class="path" data-share="show" title="Open the folder">${icon('folder', 14)}<span>${esc(path)}</span></button>` +
+      `<div class="pass"><input type="text" id="sharePass" readonly aria-label="Password for the shared folder" value="${esc(g.password || '')}"><button type="button" data-share="copy">Copy password</button></div>` +
+      '<button type="button" class="link" data-share="stop">Stop sharing</button>'
+    : '<button type="button" data-share="pick">Choose a folder</button>';
+  $('bkPick').innerHTML = days.map(d => `<option value="${d}">${esc(backupName(d))}</option>`).join('') || '<option value="">None yet</option>';
+  $('bkPick').disabled = $('bkRestore').disabled = !days.length;
+  $('verText').textContent = 'Lorebook ' + version;
+}
+async function shareClick(e) {
+  const b = e.target.closest('[data-share]'), what = b && b.dataset.share;
+  if (what === 'show') return desk.showFolder(meta.current);
+  if (what === 'copy') { $('sharePass').select(); document.execCommand('copy'); b.textContent = 'Copied'; return; }
+  if (what === 'pick') { $('setDlg').close(); await linkFolder(); if ((await desk.folder(meta.current)) && !document.querySelector('dialog[open]')) openSettings(); return; }
+  if (what === 'stop') { await unlinkFolder(); renderDesk(); }
+}
+
+/* ---------- updates ---------- */
+let UP = { state: 'none', version: '' };
+function renderUpdate(u) {
+  UP = u;
+  const b = $('updateBtn');
+  b.hidden = !['available', 'downloading', 'ready'].includes(u.state);
+  b.disabled = u.state !== 'available';
+  b.textContent = u.state === 'available' ? 'Update to ' + u.version : u.state === 'ready' ? 'Restarting' : `Updating ${u.percent || 0}%`;
+}
+async function takeUpdate() {
+  saveNow();
+  const u = await desk.takeUpdate();
+  renderUpdate(u);
+  if (u.failed) toast("Couldn't get the update");
+}
+async function checkUpdate() {
+  $('verCheck').textContent = 'Checking';
+  const u = await desk.checkUpdate();
+  renderUpdate(u);
+  $('verCheck').textContent = u.failed ? "Can't check right now" : u.state === 'none' ? 'Up to date' : 'Version ' + u.version + ' is out';
+}
+
+function startDesk() {
+  if (!desk) return;
+  desk.onUpdate(renderUpdate);
+  desk.onClosing(async () => {                            // the app is closing: a last backup, and the folder gets the last changes
+    try { saveNow(); await Promise.all([BK.saves !== saves ? backupNow() : null, sync(2)]); saveNow(); }
+    finally { desk.readyToClose(); }
+  });
+  sync();
+  setInterval(sync, SYNC_EVERY);
+  setInterval(backupDue, 6e4);
+  setTimeout(backupDue, 15000);
+  window.addEventListener('focus', () => sync());
+  window.addEventListener('blur', () => sync(1));
+  setTimeout(checkUpdate, 8000);
+  setInterval(checkUpdate, 6 * 36e5);
+}
+
+
 /* ---------- wiring ---------- */
 $('viewPages').onclick = () => { if (meta.view === 'pages') goHome(); else setView('pages'); };
 $('viewGraph').onclick = () => setView('graph');
@@ -4433,6 +4789,12 @@ $('exportDlg').addEventListener('change', e => {
   $('exMaps').disabled = !all; $('exMaps').checked = all;
 });
 $('settings').onclick = openSettings;
+$('shareBox').onclick = shareClick;
+$('bkRestore').onclick = () => { const d = $('bkPick').value; $('setDlg').close(); if (d) restoreBackup(d); };
+$('bkShow').onclick = () => desk.showBackups(meta.current);
+$('verCheck').onclick = checkUpdate;
+$('syncLine').onclick = syncClick;
+$('updateBtn').onclick = takeUpdate;
 $('name').oninput = e => { meta.name = e.target.value.trim().slice(0, 60); save(); };
 $('themes').onclick = e => {
   const b = e.target.closest('button[data-theme]');
@@ -4483,7 +4845,7 @@ loadAll();
 applyTheme();
 index();
 for (const [id, ic] of [['zoomOut', 'minus'], ['zoomIn', 'plus'], ['zoomFit', 'fit'], ['tidy', 'tidy'], ['keysBtn', 'keys'], ['toastClose', 'x'], ['settings', 'gear'],
-  ['showOnMap', 'pin'], ['showInGraph', 'graph'], ['showHist', 'history'], ['del', 'trash'], ['mapUndo', 'undo'], ['mapRedo', 'redo'], ['mapFit', 'fit']]) $(id).innerHTML = icon(ic);
+  ['showOnMap', 'pin'], ['showInGraph', 'graph'], ['showHist', 'history'], ['del', 'trash'], ['bkShow', 'folder'], ['mapUndo', 'undo'], ['mapRedo', 'redo'], ['mapFit', 'fit']]) $(id).innerHTML = icon(ic);
 for (const b of document.querySelectorAll('#mapTools [data-tool]')) b.innerHTML = icon({ select: 'cursor', pin: 'pin', stamp: 'castle', pen: 'pen', erase: 'eraser' }[b.dataset.tool]);
 for (const b of document.querySelectorAll('#insp [data-act]')) { const ic = { branch: 'plus', link: 'link', move: 'move', unpin: 'tack', delete: 'trash' }[b.dataset.act]; if (ic) b.innerHTML = icon(ic); }
 $('gameBtn').insertAdjacentHTML('beforeend', icon('updown'));
@@ -4493,6 +4855,7 @@ setView(meta.view, true);
 renderNote();
 saveNow();
 setTimeout(assetGC, 5000);
+startDesk();
 </script>
 </body>
 </html>
