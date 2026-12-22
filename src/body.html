@@ -151,6 +151,7 @@
     <h2 id="askTitle"></h2>
     <p id="askText"></p>
     <input type="text" id="askInput" maxlength="80" hidden>
+    <label class="opt save" id="askSaveRow" hidden><input type="checkbox" id="askSave"> <span>Save on this device</span></label>
     <menu>
       <button type="button" id="askCancel">Cancel</button>
       <button type="button" id="askAlt" hidden></button>
@@ -168,6 +169,10 @@
       <label class="opt" id="exNoteRow"><input type="radio" name="scope" value="note"> <span id="exNote"></span></label>
       <label class="opt gap" id="exMapsRow"><input type="checkbox" id="exMaps" checked> <span>Maps</span></label>
     </div>
+    <div class="fld"><label for="exPass">Password</label>
+      <div class="pass"><input type="text" id="exPass" maxlength="80" placeholder="Optional" autocomplete="off" spellcheck="false"><button type="button" id="exMake">Generate</button></div>
+    </div>
+    <label class="opt save"><input type="checkbox" id="exSave"> <span>Save on this device</span></label>
     <menu>
       <button type="button" id="exCancel">Cancel</button>
       <button value="ok" class="primary">Download</button>

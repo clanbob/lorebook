@@ -96,6 +96,17 @@ function uid() {
   return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
 }
 const newRev = () => uid().slice(0, 12);
+/* Bytes as text and back. toB64 gives '' if they could not be read; fromB64 throws on text that is not base64. */
+const toB64 = blob => new Promise(res => {
+  const fr = new FileReader();
+  fr.onload = () => res(String(fr.result).replace(/^[^,]*,?/, '')); fr.onerror = () => res('');
+  fr.readAsDataURL(blob);
+});
+function fromB64(s) {
+  const bin = atob(s), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
 function H(parts) {
   const s = parts.join('\u0001');
   let h1 = 0x811c9dc5, h2 = 0x1b873593;
@@ -176,7 +187,8 @@ function loadAll() {
     // before world maps existed, the graph was called the map
     meta.view = m.v === 2 ? (['graph', 'map'].includes(m.view) ? m.view : 'pages') : (m.view === 'map' ? 'graph' : 'pages');
     meta.theme = THEMES.some(t => t[0] === m.theme) ? m.theme : 'slate';
-    meta.games = m.games.filter(g => g && isId(g.id)).map(g => ({ id: g.id, title: String(g.title || NO_NAME).slice(0, 80) }));
+    meta.games = m.games.filter(g => g && isId(g.id)).map(g => ({ id: g.id, title: String(g.title || NO_NAME).slice(0, 80),
+      ...(typeof g.password === 'string' && g.password ? { password: g.password.slice(0, 80) } : {}) }));      // saved for exports, only on this device
     meta.current = meta.games.some(g => g.id === m.current) ? m.current : (meta.games[0] ? meta.games[0].id : null);
   }
   meta.v = 2;

@@ -233,6 +233,7 @@ $('import').onclick = () => $('file').click();
 $('file').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) takeFiles(f); };
 $('export').onclick = openExport;
 $('exCancel').onclick = () => $('exportDlg').close();
+$('exMake').onclick = () => { $('exPass').value = makePassword(); $('exSave').checked = true; $('exPass').focus(); $('exPass').select(); };
 $('exportDlg').querySelector('form').onsubmit = e => { e.preventDefault(); $('exportDlg').close(); doExport(); };
 $('exportDlg').addEventListener('change', e => {
   if (e.target.name !== 'scope') return;

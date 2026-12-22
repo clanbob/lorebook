@@ -374,6 +374,9 @@ dialog label.opt { display: flex; gap: 8px; padding: 4px 0; overflow-wrap: anywh
 dialog label.opt.gap { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 dialog .opts { margin-top: 12px; accent-color: var(--accent); }
 dialog .fld { margin-top: 16px; }
+dialog .pass { display: flex; gap: 8px; }
+dialog .pass button { flex: none; font-size: 14px; color: var(--ink); }
+dialog label.opt.save { margin-top: 8px; accent-color: var(--accent); }
 #askInput { margin-top: 14px; }
 .picks { display: flex; flex-wrap: wrap; gap: 6px; }
 .picks button { white-space: normal; height: auto; min-height: 32px; padding: 4px 12px; text-align: left; display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; }
@@ -619,6 +622,7 @@ body.dragging #drop { display: grid; }
     <h2 id="askTitle"></h2>
     <p id="askText"></p>
     <input type="text" id="askInput" maxlength="80" hidden>
+    <label class="opt save" id="askSaveRow" hidden><input type="checkbox" id="askSave"> <span>Save on this device</span></label>
     <menu>
       <button type="button" id="askCancel">Cancel</button>
       <button type="button" id="askAlt" hidden></button>
@@ -636,6 +640,10 @@ body.dragging #drop { display: grid; }
       <label class="opt" id="exNoteRow"><input type="radio" name="scope" value="note"> <span id="exNote"></span></label>
       <label class="opt gap" id="exMapsRow"><input type="checkbox" id="exMaps" checked> <span>Maps</span></label>
     </div>
+    <div class="fld"><label for="exPass">Password</label>
+      <div class="pass"><input type="text" id="exPass" maxlength="80" placeholder="Optional" autocomplete="off" spellcheck="false"><button type="button" id="exMake">Generate</button></div>
+    </div>
+    <label class="opt save"><input type="checkbox" id="exSave"> <span>Save on this device</span></label>
     <menu>
       <button type="button" id="exCancel">Cancel</button>
       <button value="ok" class="primary">Download</button>
@@ -772,6 +780,17 @@ function uid() {
   return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
 }
 const newRev = () => uid().slice(0, 12);
+/* Bytes as text and back. toB64 gives '' if they could not be read; fromB64 throws on text that is not base64. */
+const toB64 = blob => new Promise(res => {
+  const fr = new FileReader();
+  fr.onload = () => res(String(fr.result).replace(/^[^,]*,?/, '')); fr.onerror = () => res('');
+  fr.readAsDataURL(blob);
+});
+function fromB64(s) {
+  const bin = atob(s), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
 function H(parts) {
   const s = parts.join('\u0001');
   let h1 = 0x811c9dc5, h2 = 0x1b873593;
@@ -852,7 +871,8 @@ function loadAll() {
     // before world maps existed, the graph was called the map
     meta.view = m.v === 2 ? (['graph', 'map'].includes(m.view) ? m.view : 'pages') : (m.view === 'map' ? 'graph' : 'pages');
     meta.theme = THEMES.some(t => t[0] === m.theme) ? m.theme : 'slate';
-    meta.games = m.games.filter(g => g && isId(g.id)).map(g => ({ id: g.id, title: String(g.title || NO_NAME).slice(0, 80) }));
+    meta.games = m.games.filter(g => g && isId(g.id)).map(g => ({ id: g.id, title: String(g.title || NO_NAME).slice(0, 80),
+      ...(typeof g.password === 'string' && g.password ? { password: g.password.slice(0, 80) } : {}) }));      // saved for exports, only on this device
     meta.current = meta.games.some(g => g.id === m.current) ? m.current : (meta.games[0] ? meta.games[0].id : null);
   }
   meta.v = 2;
@@ -1373,6 +1393,8 @@ function ask(o) {
     $('askTitle').textContent = o.title || '';
     $('askText').textContent = o.text || ''; $('askText').hidden = !o.text;
     inp.hidden = !typed; inp.value = o.input || ''; inp.placeholder = o.placeholder || '';
+    inp.spellcheck = !o.secret; inp.autocomplete = o.secret ? 'off' : '';
+    $('askSaveRow').hidden = !o.secret; $('askSave').checked = !!o.save;
     $('askOk').textContent = o.ok || 'OK'; $('askOk').className = o.danger ? 'danger' : 'primary';
     $('askAlt').hidden = !o.alt; $('askAlt').textContent = o.alt || '';
     $('askCancel').hidden = !!o.only;
@@ -1887,6 +1909,38 @@ function toggleTask(line) {
   changed(); renderNote();
 }
 
+/* ---------- files with a password ---------- */
+/* The whole export is encrypted with AES-256-GCM, under a key made from the password with PBKDF2. The salt, the iv
+   and the number of rounds are not secret and travel in the file. The password never does. It is kept on this device,
+   with the game, only if you choose to save it. */
+const LOCKED = 'lorebook-encrypted', KEY_ROUNDS = 600000;
+/* Someone who has the file can try passwords as fast as their computers go, so a made one is too long to guess: 140 random bits. */
+const PW_CHARS = '0123456789abcdefghjkmnpqrstvwxyz';      // 32 of them; i, l, o and u are left out as easy to misread
+const makePassword = () => Array.from(crypto.getRandomValues(new Uint8Array(28)), b => PW_CHARS[b & 31]).join('').match(/.{4}/g).join('-');
+async function keyFrom(password, salt, rounds) {
+  // normalized, because Mac and Windows can type the same accented letter as different bytes
+  const raw = await crypto.subtle.importKey('raw', new TextEncoder().encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, raw, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function encryptText(text, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const buf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyFrom(password, salt, KEY_ROUNDS), new TextEncoder().encode(text));
+  const [s, i, data] = await Promise.all([salt, iv, buf].map(x => toB64(new Blob([x]))));
+  if (!s || !i || !data) throw new Error('could not encode the file');
+  return JSON.stringify({ format: LOCKED, version: 1, rounds: KEY_ROUNDS, salt: s, iv: i, data });
+}
+/* The parts of an encrypted file, or null if it is damaged. The rounds are capped so a bad file cannot hang the page. */
+function readLocked(f) {
+  try {
+    const p = { rounds: f.rounds, salt: fromB64(f.salt), iv: fromB64(f.iv), data: fromB64(f.data) };
+    return f.version === 1 && Number.isInteger(p.rounds) && p.rounds > 0 && p.rounds <= 5e6 && p.salt.length === 16 && p.iv.length === 12 ? p : null;
+  } catch (e) { return null; }
+}
+/* Throws if the password is wrong or the file was changed; the two cannot be told apart. */
+async function decryptText(p, password) {
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: p.iv }, await keyFrom(password, p.salt, p.rounds), p.data));
+}
+
 /* ---------- export ---------- */
 let exportTarget = null;
 /* Exporting is publishing: each note that changed gets a new version id, and is then counted as shared. */
@@ -1910,11 +1964,11 @@ function buildExport(notes, scope, withMaps) {
   return data;
 }
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32);
-function download(data, label) {
+function download(text, ...name) {
   const d = new Date(), date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-  a.download = ['lorebook', slug(data.game.title) || 'game', slug(label) || 'notes', date].join('-') + '.json';
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = ['lorebook', ...name, date].join('-') + '.json';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
@@ -1926,10 +1980,14 @@ function openExport() {
   $('exSubRow').hidden = !sub; $('exSub').textContent = `“${name}” and what is inside`;
   $('exNoteRow').hidden = !cur; $('exNote').textContent = `Only “${name}”`;
   $('exMapsRow').hidden = !maps; $('exMaps').checked = true; $('exMaps').disabled = false;
+  const saved = currentGame().password || '';
+  $('exPass').value = saved; $('exSave').checked = !!saved;
   document.querySelector('input[name=scope][value=all]').checked = true;
   $('exportDlg').showModal();
 }
 async function doExport() {
+  const password = $('exPass').value.trim(), g = currentGame(), keep = $('exSave').checked;      // trimmed, as the one typed on import is
+  $('exPass').value = '';
   const scope = document.querySelector('input[name=scope]:checked').value, n = state.notes[exportTarget];
   let notes = allNotes(), label = 'all', what = 'everything';
   if (scope === 'note' && n) { notes = [n]; label = n.title || 'note'; what = `“${n.title || 'Untitled'}”`; }
@@ -1937,8 +1995,14 @@ async function doExport() {
   const withMaps = label === 'all' && $('exMaps').checked && mapList().length > 0;
   const data = buildExport(notes, notes.length === allNotes().length ? 'all' : 'part', withMaps);
   if (withMaps) data.assets = await packAssets(mapList().map(m => m.img).filter(Boolean));
-  download(data, label);
-  logEvent(`Exported ${what}${withMaps ? ', with maps' : ''}`);
+  const text = JSON.stringify(data);
+  if (password) {
+    let locked;
+    try { locked = await encryptText(text, password); } catch (e) { await ask({ title: "Couldn't encrypt the file", text: 'Nothing was exported.', only: true }); return; }
+    download(locked, 'encrypted');                    // no titles in the name, since anyone can read it
+  } else download(text, slug(data.game.title) || 'game', slug(label) || 'notes');
+  if (!keep) delete g.password; else if (password) g.password = password;
+  logEvent(`Exported ${what}${withMaps ? ', with maps' : ''}${password ? ', encrypted' : ''}`);
   save();
 }
 function openSettings() {
@@ -2466,15 +2530,34 @@ async function chooseGame(data) {
   if (a === true) { meta.games.push({ id: g.id, title }); switchGame(g.id); }
   return !!a;
 }
+/* Tries the passwords saved on this device, then asks until one fits. Gives the text inside and the password to save, if any, or null if you give up. */
+async function unlock(parts, fileName) {
+  for (const password of new Set([currentGame(), ...meta.games].map(g => g.password).filter(Boolean))) {
+    try { return { text: await decryptText(parts, password) }; } catch (e) {}
+  }
+  for (let title = `Password for ${fileName}`, keep = false; ; title = "That password doesn't work") {
+    const password = await ask({ title, input: '', placeholder: 'Password', ok: 'Open', secret: true, save: keep });
+    if (password === null) return null;
+    keep = $('askSave').checked;
+    try { return { text: await decryptText(parts, password), keep: keep ? password : '' }; } catch (e) {}
+  }
+}
 async function importFiles(files) {
   for (const f of files) {
-    let data = null;
+    let data = null, opened = null;
     try { data = JSON.parse(await f.text()); } catch (e) {}
+    const parts = data && data.format === LOCKED ? readLocked(data) : null;
+    if (parts) {
+      opened = await unlock(parts, f.name);
+      if (!opened) continue;
+      try { data = JSON.parse(opened.text); } catch (e) { data = null; }
+    }
     if (!data || data.format !== 'lorebook' || !Array.isArray(data.notes)) {
       await ask({ title: `Can't read ${f.name}`, only: true });
       continue;
     }
     if (!(await chooseGame(data))) continue;
+    if (opened && opened.keep) { currentGame().password = opened.keep; save(); }
     const plan = planMerge(data, f.name);
     if (!plan.items.length) {
       applyMerge(plan, true);
@@ -3060,9 +3143,8 @@ async function packAssets(ids) {
   for (const id of new Set(ids)) {
     const b = await assetBlob(id), info = AS.info.get(id);
     if (!b || !info) continue;
-    const url = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = () => res(''); fr.readAsDataURL(b); });
-    const i = url.indexOf(',');
-    if (i > 0) out[id] = { type: info.type, w: info.w, h: info.h, data: url.slice(i + 1) };
+    const data = await toB64(b);
+    if (data) out[id] = { type: info.type, w: info.w, h: info.h, data };
   }
   return out;
 }
@@ -3071,10 +3153,8 @@ function takeAsset(src, id) {
   if (!id || AS.blobs.has(id) || !src || !Object.prototype.hasOwnProperty.call(src, id)) return;
   const raw = src[id];
   if (!raw || typeof raw !== 'object' || !IMG_TYPES.includes(raw.type) || typeof raw.data !== 'string' || raw.data.length > 4e7) return;
-  let bin;
-  try { bin = atob(raw.data); } catch (e) { return; }
-  const buf = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  let buf;
+  try { buf = fromB64(raw.data); } catch (e) { return; }
   const side = v => typeof v === 'number' && isFinite(v) ? Math.max(1, Math.min(16384, Math.round(v))) : 1;
   assetPut({ id, type: raw.type, w: side(raw.w), h: side(raw.h), blob: new Blob([buf], { type: raw.type }) });
 }
@@ -4055,6 +4135,7 @@ $('import').onclick = () => $('file').click();
 $('file').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) takeFiles(f); };
 $('export').onclick = openExport;
 $('exCancel').onclick = () => $('exportDlg').close();
+$('exMake').onclick = () => { $('exPass').value = makePassword(); $('exSave').checked = true; $('exPass').focus(); $('exPass').select(); };
 $('exportDlg').querySelector('form').onsubmit = e => { e.preventDefault(); $('exportDlg').close(); doExport(); };
 $('exportDlg').addEventListener('change', e => {
   if (e.target.name !== 'scope') return;

@@ -10,6 +10,8 @@ function ask(o) {
     $('askTitle').textContent = o.title || '';
     $('askText').textContent = o.text || ''; $('askText').hidden = !o.text;
     inp.hidden = !typed; inp.value = o.input || ''; inp.placeholder = o.placeholder || '';
+    inp.spellcheck = !o.secret; inp.autocomplete = o.secret ? 'off' : '';
+    $('askSaveRow').hidden = !o.secret; $('askSave').checked = !!o.save;
     $('askOk').textContent = o.ok || 'OK'; $('askOk').className = o.danger ? 'danger' : 'primary';
     $('askAlt').hidden = !o.alt; $('askAlt').textContent = o.alt || '';
     $('askCancel').hidden = !!o.only;
@@ -524,6 +526,38 @@ function toggleTask(line) {
   changed(); renderNote();
 }
 
+/* ---------- files with a password ---------- */
+/* The whole export is encrypted with AES-256-GCM, under a key made from the password with PBKDF2. The salt, the iv
+   and the number of rounds are not secret and travel in the file. The password never does. It is kept on this device,
+   with the game, only if you choose to save it. */
+const LOCKED = 'lorebook-encrypted', KEY_ROUNDS = 600000;
+/* Someone who has the file can try passwords as fast as their computers go, so a made one is too long to guess: 140 random bits. */
+const PW_CHARS = '0123456789abcdefghjkmnpqrstvwxyz';      // 32 of them; i, l, o and u are left out as easy to misread
+const makePassword = () => Array.from(crypto.getRandomValues(new Uint8Array(28)), b => PW_CHARS[b & 31]).join('').match(/.{4}/g).join('-');
+async function keyFrom(password, salt, rounds) {
+  // normalized, because Mac and Windows can type the same accented letter as different bytes
+  const raw = await crypto.subtle.importKey('raw', new TextEncoder().encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, raw, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function encryptText(text, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const buf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyFrom(password, salt, KEY_ROUNDS), new TextEncoder().encode(text));
+  const [s, i, data] = await Promise.all([salt, iv, buf].map(x => toB64(new Blob([x]))));
+  if (!s || !i || !data) throw new Error('could not encode the file');
+  return JSON.stringify({ format: LOCKED, version: 1, rounds: KEY_ROUNDS, salt: s, iv: i, data });
+}
+/* The parts of an encrypted file, or null if it is damaged. The rounds are capped so a bad file cannot hang the page. */
+function readLocked(f) {
+  try {
+    const p = { rounds: f.rounds, salt: fromB64(f.salt), iv: fromB64(f.iv), data: fromB64(f.data) };
+    return f.version === 1 && Number.isInteger(p.rounds) && p.rounds > 0 && p.rounds <= 5e6 && p.salt.length === 16 && p.iv.length === 12 ? p : null;
+  } catch (e) { return null; }
+}
+/* Throws if the password is wrong or the file was changed; the two cannot be told apart. */
+async function decryptText(p, password) {
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: p.iv }, await keyFrom(password, p.salt, p.rounds), p.data));
+}
+
 /* ---------- export ---------- */
 let exportTarget = null;
 /* Exporting is publishing: each note that changed gets a new version id, and is then counted as shared. */
@@ -547,11 +581,11 @@ function buildExport(notes, scope, withMaps) {
   return data;
 }
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32);
-function download(data, label) {
+function download(text, ...name) {
   const d = new Date(), date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-  a.download = ['lorebook', slug(data.game.title) || 'game', slug(label) || 'notes', date].join('-') + '.json';
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = ['lorebook', ...name, date].join('-') + '.json';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
@@ -563,10 +597,14 @@ function openExport() {
   $('exSubRow').hidden = !sub; $('exSub').textContent = `“${name}” and what is inside`;
   $('exNoteRow').hidden = !cur; $('exNote').textContent = `Only “${name}”`;
   $('exMapsRow').hidden = !maps; $('exMaps').checked = true; $('exMaps').disabled = false;
+  const saved = currentGame().password || '';
+  $('exPass').value = saved; $('exSave').checked = !!saved;
   document.querySelector('input[name=scope][value=all]').checked = true;
   $('exportDlg').showModal();
 }
 async function doExport() {
+  const password = $('exPass').value.trim(), g = currentGame(), keep = $('exSave').checked;      // trimmed, as the one typed on import is
+  $('exPass').value = '';
   const scope = document.querySelector('input[name=scope]:checked').value, n = state.notes[exportTarget];
   let notes = allNotes(), label = 'all', what = 'everything';
   if (scope === 'note' && n) { notes = [n]; label = n.title || 'note'; what = `“${n.title || 'Untitled'}”`; }
@@ -574,8 +612,14 @@ async function doExport() {
   const withMaps = label === 'all' && $('exMaps').checked && mapList().length > 0;
   const data = buildExport(notes, notes.length === allNotes().length ? 'all' : 'part', withMaps);
   if (withMaps) data.assets = await packAssets(mapList().map(m => m.img).filter(Boolean));
-  download(data, label);
-  logEvent(`Exported ${what}${withMaps ? ', with maps' : ''}`);
+  const text = JSON.stringify(data);
+  if (password) {
+    let locked;
+    try { locked = await encryptText(text, password); } catch (e) { await ask({ title: "Couldn't encrypt the file", text: 'Nothing was exported.', only: true }); return; }
+    download(locked, 'encrypted');                    // no titles in the name, since anyone can read it
+  } else download(text, slug(data.game.title) || 'game', slug(label) || 'notes');
+  if (!keep) delete g.password; else if (password) g.password = password;
+  logEvent(`Exported ${what}${withMaps ? ', with maps' : ''}${password ? ', encrypted' : ''}`);
   save();
 }
 function openSettings() {

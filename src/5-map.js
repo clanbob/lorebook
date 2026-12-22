@@ -54,9 +54,8 @@ async function packAssets(ids) {
   for (const id of new Set(ids)) {
     const b = await assetBlob(id), info = AS.info.get(id);
     if (!b || !info) continue;
-    const url = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = () => res(''); fr.readAsDataURL(b); });
-    const i = url.indexOf(',');
-    if (i > 0) out[id] = { type: info.type, w: info.w, h: info.h, data: url.slice(i + 1) };
+    const data = await toB64(b);
+    if (data) out[id] = { type: info.type, w: info.w, h: info.h, data };
   }
   return out;
 }
@@ -65,10 +64,8 @@ function takeAsset(src, id) {
   if (!id || AS.blobs.has(id) || !src || !Object.prototype.hasOwnProperty.call(src, id)) return;
   const raw = src[id];
   if (!raw || typeof raw !== 'object' || !IMG_TYPES.includes(raw.type) || typeof raw.data !== 'string' || raw.data.length > 4e7) return;
-  let bin;
-  try { bin = atob(raw.data); } catch (e) { return; }
-  const buf = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  let buf;
+  try { buf = fromB64(raw.data); } catch (e) { return; }
   const side = v => typeof v === 'number' && isFinite(v) ? Math.max(1, Math.min(16384, Math.round(v))) : 1;
   assetPut({ id, type: raw.type, w: side(raw.w), h: side(raw.h), blob: new Blob([buf], { type: raw.type }) });
 }

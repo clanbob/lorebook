@@ -363,6 +363,9 @@ dialog label.opt { display: flex; gap: 8px; padding: 4px 0; overflow-wrap: anywh
 dialog label.opt.gap { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 dialog .opts { margin-top: 12px; accent-color: var(--accent); }
 dialog .fld { margin-top: 16px; }
+dialog .pass { display: flex; gap: 8px; }
+dialog .pass button { flex: none; font-size: 14px; color: var(--ink); }
+dialog label.opt.save { margin-top: 8px; accent-color: var(--accent); }
 #askInput { margin-top: 14px; }
 .picks { display: flex; flex-wrap: wrap; gap: 6px; }
 .picks button { white-space: normal; height: auto; min-height: 32px; padding: 4px 12px; text-align: left; display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; }

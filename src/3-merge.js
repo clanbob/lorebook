@@ -512,15 +512,34 @@ async function chooseGame(data) {
   if (a === true) { meta.games.push({ id: g.id, title }); switchGame(g.id); }
   return !!a;
 }
+/* Tries the passwords saved on this device, then asks until one fits. Gives the text inside and the password to save, if any, or null if you give up. */
+async function unlock(parts, fileName) {
+  for (const password of new Set([currentGame(), ...meta.games].map(g => g.password).filter(Boolean))) {
+    try { return { text: await decryptText(parts, password) }; } catch (e) {}
+  }
+  for (let title = `Password for ${fileName}`, keep = false; ; title = "That password doesn't work") {
+    const password = await ask({ title, input: '', placeholder: 'Password', ok: 'Open', secret: true, save: keep });
+    if (password === null) return null;
+    keep = $('askSave').checked;
+    try { return { text: await decryptText(parts, password), keep: keep ? password : '' }; } catch (e) {}
+  }
+}
 async function importFiles(files) {
   for (const f of files) {
-    let data = null;
+    let data = null, opened = null;
     try { data = JSON.parse(await f.text()); } catch (e) {}
+    const parts = data && data.format === LOCKED ? readLocked(data) : null;
+    if (parts) {
+      opened = await unlock(parts, f.name);
+      if (!opened) continue;
+      try { data = JSON.parse(opened.text); } catch (e) { data = null; }
+    }
     if (!data || data.format !== 'lorebook' || !Array.isArray(data.notes)) {
       await ask({ title: `Can't read ${f.name}`, only: true });
       continue;
     }
     if (!(await chooseGame(data))) continue;
+    if (opened && opened.keep) { currentGame().password = opened.keep; save(); }
     const plan = planMerge(data, f.name);
     if (!plan.items.length) {
       applyMerge(plan, true);

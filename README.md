@@ -9,11 +9,21 @@ Open `lorebook.html` in a browser. There is no server and no account, and the pa
 - **Map** holds maps of the world: a picture or blank paper, with notes pinned on it, stamps and drawing.
 - **Export** saves one file to send to someone. **Import** merges their file into yours and only asks about the places where you both changed the same thing.
 
+## Files with a password
+
+Type a password when exporting and the file is encrypted: nobody can read it without that password, and Import asks for it. Leave it empty for a plain file. A forgotten password cannot be recovered. Send it separately from the file.
+
+**Generate** makes a password too long to guess. **Save on this device** keeps it for that game, so exports fill it in and imports open without asking. Untick it on an export to forget it. A saved password is stored as plain text next to your notes and is never put in an exported file.
+
+Notes, maps, pictures, titles and your name are all inside the encrypted part, and the file name leaves out the titles. It uses AES-256-GCM, with the key made from the password by PBKDF2-SHA256 (600,000 rounds). Someone who has the file can try as many passwords as they like, so a short one can be guessed. Use Generate or a long one. Lorebook 1.1.0 and older cannot open these files.
+
+Notes kept in the browser or the app are not encrypted, only the exported file.
+
 ## Writing notes
 
 A note's text is edited the way a word processor shows it, with a toolbar for headings, bold, italic, underline, strikethrough, text color, highlight, links, bulleted, numbered and check lists, quotes and dividers. Ctrl+B, I and U work, as do Ctrl+Shift+7, 8 and 9 for lists, Ctrl+Alt+1 to 3 for headings, Ctrl+K for a link and Tab to nest a list. Typing `- `, `1. `, `[] `, `# ` or `> ` at the start of a line does the same. Boxes in a checklist tick with a click, also when the note is not being edited.
 
-Underneath, the text is kept as plain markup, so it merges line by line and reads fine in an exported file:
+Underneath, the text is kept as plain markup, so it merges line by line and reads fine in a file exported without a password:
 
 | Markup | Shows as |
 | --- | --- |
@@ -67,7 +77,7 @@ node src/build.js lorebook.html
 | Part | What it holds |
 | --- | --- |
 | `1-core.js` | What is kept and how it is saved, the tree of notes, the text markup and turning it to and from the editor |
-| `2-ui.js` | The sidebar, the notes view and its editor, games, export, settings |
+| `2-ui.js` | The sidebar, the notes view and its editor, games, export and its encryption, settings |
 | `3-merge.js` | Comparing and merging two copies, and the review screen |
 | `4-graph.js` | The graph |
 | `5-map.js` | Maps: pictures, stamps, pins, drawing, and how maps merge |
