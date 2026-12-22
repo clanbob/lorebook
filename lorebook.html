@@ -98,6 +98,8 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
 #tree .row:hover { background: var(--hover); }
 #tree .row[aria-current=true] { background: var(--press); }
 #tree .row.drop { box-shadow: inset 0 0 0 1px var(--accent); }
+#tree .row.before { box-shadow: 0 -2px 0 -0.5px var(--accent); border-radius: 0; }
+#tree .row.after { box-shadow: 0 2px 0 -0.5px var(--accent); border-radius: 0; }
 #tree .caret { width: 20px; height: 20px; flex: none; display: grid; place-items: center; background: none; padding: 0; border-radius: 5px; color: var(--muted); }
 #tree .caret:hover { color: var(--ink); background: none; }
 #tree .caret svg { transition: transform 120ms var(--ease); }
@@ -161,6 +163,7 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
 .head .actions #toggle { margin-left: 6px; min-width: 60px; }
 #tagrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 #tagrow:empty { display: none; }
+button.tag:hover { background: color-mix(in srgb, var(--c) 30%, transparent); }
 .tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; color: color-mix(in srgb, var(--c) 60%, var(--ink)); background: color-mix(in srgb, var(--c) 17%, transparent); }
 #fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
 #fields label, #fields .field, .fld { font-size: 12px; line-height: 16px; color: var(--muted); display: grid; gap: 4px; }
@@ -358,9 +361,12 @@ a.wiki.missing { color: var(--muted); }
 #markBar .name:hover { background: var(--press); }
 #pinPick { width: 248px; padding: 6px; display: grid; gap: 4px; }
 #pinList { display: grid; gap: 1px; max-height: 240px; overflow-y: auto; }
-#pinList button { width: 100%; height: 30px; padding: 0 8px; border-radius: 6px; background: none; display: flex; align-items: center; gap: 6px; text-align: left; color: var(--ink2); }
-#pinList button:hover, #pinList button[aria-current=true] { background: var(--press); color: var(--ink); }
-#pinList .t { overflow: hidden; text-overflow: ellipsis; }
+#linkPop { z-index: 8; width: 260px; padding: 4px; display: grid; gap: 1px; background: var(--raised); }
+#pinList button, #linkPop button { width: 100%; height: 30px; padding: 0 8px; border-radius: 6px; background: none; display: flex; align-items: center; gap: 6px; text-align: left; color: var(--ink2); }
+#linkPop button { justify-content: space-between; }
+#linkPop .c { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; flex-shrink: 2; }
+#pinList button:hover, #pinList button[aria-current=true], #linkPop button:hover, #linkPop button[aria-current=true] { background: var(--press); color: var(--ink); }
+#pinList .t, #linkPop .t { overflow: hidden; text-overflow: ellipsis; }
 
 /* Dialogs */
 dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line2); border-radius: 14px; padding: 20px; width: min(420px, 92vw); max-height: 88vh; overflow-y: auto; }
@@ -524,6 +530,7 @@ body.dragging #drop { display: grid; }
         <div id="fmtBar" role="toolbar" aria-label="Formatting"></div>
         <div id="colorMenu" role="menu" aria-label="Text color" hidden></div>
         <div id="body" class="prose" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note text" spellcheck="true" data-placeholder="Write here. [[Note name]] links to another note."></div>
+        <div id="linkPop" class="pop" hidden></div>
       </div>
       <div id="view" class="prose"></div>
       <div class="cards" id="insideList"></div>
@@ -748,12 +755,13 @@ const icon = (name, size) => `<svg class="ic" viewBox="0 0 24 24" width="${size 
 
 /* What is kept:
    meta  - your name, the colors you chose, the list of games, which one is open
-   state - the open game: notes, tombstones of deleted notes, graph positions, folded tree rows,
+   state - the open game: notes, tombstones of deleted notes, graph positions, folded tree rows, the order you dragged notes into,
            maps (and tombstones of deleted maps), the log of exports and merges
    There is only one kind of thing in the list: a note. A note with no parent sits at the top.
    A note: id, title, parent (the note it sits inside), tags, links (see also), color, body,
            history (the versions of it that have been shared, newest last),
            syncedHash (its content when last shared), base (that content, kept while you have unshared edits).
+   An order: for the notes inside one note (or at the 'top'), their ids as you arranged them and when. Notes not in it follow, A to Z.
    A map:  id, name, img (the picture it is drawn on, kept apart in the browser's database), w and h,
            items (stamps, note pins and pen strokes, each with the time it last changed), gone (when items were removed). */
 let meta = { name: '', view: 'pages', theme: 'slate', current: null, games: [] };
@@ -765,7 +773,7 @@ const G = { nodes: [], byId: new Map(), edges: [], k: 1, tx: 0, ty: 0, alpha: 0,
 const W = { k: 1, tx: 0, ty: 0, fitK: 1, tool: 'select', stamp: 'castle', size: 1, ink: 0, pen: 1,
   sel: null, arm: null, ptr: null, pick: null, space: false, undo: [], redo: [], fitted: false };
 
-function blankGame() { return { notes: {}, deleted: {}, layout: {}, collapsed: {}, maps: {}, mapsGone: {}, curMap: null, log: [] }; }
+function blankGame() { return { notes: {}, deleted: {}, layout: {}, collapsed: {}, order: {}, maps: {}, mapsGone: {}, curMap: null, log: [] }; }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const allNotes = () => Object.values(state.notes);
 const titleOf = id => (state.notes[id] && state.notes[id].title) || 'Untitled';
@@ -844,16 +852,23 @@ function upgradeGame(g) {
     else if (!t || typeof t !== 'object') delete g.deleted[id];
     else { if (!Array.isArray(t.hist)) t.hist = []; if (t.h === undefined) t.h = null; }
   }
+  g.order = cleanOrder(g.order);
   g.maps = cleanMaps(g.maps);
   g.mapsGone = cleanTimes(g.mapsGone);
   if (!g.maps[g.curMap]) g.curMap = null;
+}
+function cleanOrder(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object') for (const [key, o] of Object.entries(raw))
+    if ((key === 'top' || isId(key)) && o && Array.isArray(o.ids) && typeof o.t === 'number' && isFinite(o.t)) out[key] = { ids: [...new Set(o.ids.filter(isId))].slice(0, 5000), t: o.t };
+  return out;
 }
 function readGame(id) {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(GAME_KEY + id) || 'null'); } catch (e) { storageOk = false; }
   const g = blankGame();
   if (s && typeof s === 'object') {
-    for (const k of ['notes', 'deleted', 'layout', 'collapsed', 'maps', 'mapsGone']) if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) g[k] = s[k];
+    for (const k of ['notes', 'deleted', 'layout', 'collapsed', 'order', 'maps', 'mapsGone']) if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) g[k] = s[k];
     if (Array.isArray(s.log)) g.log = s.log;
     if (typeof s.curMap === 'string') g.curMap = s.curMap;
   }
@@ -908,13 +923,17 @@ function index() {
     while (cur && steps++ <= ids.length) { if (cur === id) { parent[id] = null; break; } cur = parent[cur]; }
   }
   const cmp = (a, b) => byName(N[a].title || 'Untitled', N[b].title || 'Untitled') || (a < b ? -1 : 1);
+  const arranged = (list, key) => {
+    const at = new Map(((state.order[key] || {}).ids || []).map((id, i) => [id, i])), rank = id => at.has(id) ? at.get(id) : at.size;
+    list.sort((a, b) => rank(a) - rank(b) || cmp(a, b));
+  };
   for (const id of ids) {
     (parent[id] ? kids[parent[id]] : roots).push(id);
     const key = N[id].title.trim().toLowerCase();
     if (key && !byTitle.has(key)) byTitle.set(key, id);
   }
-  roots.sort(cmp);
-  for (const id of ids) if (kids[id].length > 1) kids[id].sort(cmp);
+  arranged(roots, 'top');
+  for (const id of ids) if (kids[id].length > 1) arranged(kids[id], id);
   T = { parent, kids, roots, byTitle };
 }
 function pathOf(id) { const out = []; let cur = T.parent[id]; while (cur) { out.unshift(cur); cur = T.parent[cur]; } return out; }
@@ -1329,6 +1348,26 @@ function moveNote(id, to) {
   if (meta.view === 'pages') renderNote();
   return true;
 }
+/* Puts a note inside another (or at the top), right before one of the notes there, or after them all. */
+function arrange(id, to, before) {
+  to = to || null;
+  if (!canMove(id, to) || id === before) return false;
+  const ids = (to ? T.kids[to] : T.roots).filter(x => x !== id), i = before ? ids.indexOf(before) : -1;
+  ids.splice(i < 0 ? ids.length : i, 0, id);
+  if ((T.parent[id] || null) !== to) edit(state.notes[id], n => { n.parent = to; });
+  if (to) delete state.collapsed[to];
+  state.order[to || 'top'] = { ids, t: Date.now() };
+  forgetMerge(); changed();
+  if (meta.view === 'pages') renderNote();
+  return true;
+}
+/* Back to A to Z everywhere. The empty orders stay, so the change reaches other copies. */
+function sortAll() {
+  const was = state.order, now = Date.now();
+  state.order = Object.fromEntries(Object.keys(was).map(k => [k, { ids: [], t: now }]));
+  forgetMerge(); changed(); if (meta.view === 'pages') renderNote();
+  toast('Sorted A to Z', () => { state.order = was; for (const o of Object.values(was)) o.t = Date.now(); changed(); if (meta.view === 'pages') renderNote(); }, 15000);
+}
 /* Removes a note and leaves a tombstone saying which shared version was deleted. A note nobody else has needs none. */
 function removeNote(id, tomb) {
   const n = state.notes[id];
@@ -1343,7 +1382,8 @@ async function deleteNote(id) {
   const sub = descendants(id), name = n.title || 'Untitled';
   const ok = await ask({ title: `Delete “${name}”?`, text: sub.length ? `The ${plural(sub.length, 'note')} inside it ${sub.length === 1 ? 'goes' : 'go'} too.` : '', ok: 'Delete', danger: true });
   if (!ok || !state.notes[id]) return false;
-  const parent = T.parent[id];
+  const parent = T.parent[id], was = { currentId, sel: G.sel };
+  const gone = [id, ...sub].map(d => ({ n: state.notes[d], at: state.layout[d], fold: state.collapsed[d], tomb: state.deleted[d] }));
   for (const d of [id, ...sub]) removeNote(d);
   forgetMerge();
   const fallback = parent && state.notes[parent] ? parent : null;
@@ -1351,6 +1391,17 @@ async function deleteNote(id) {
   if (G.sel && !state.notes[G.sel]) G.sel = fallback;
   if (W.arm && !state.notes[W.arm]) W.arm = null;
   changed(); fillEditor(); renderNote();
+  toast(`Deleted “${clip(name, 40)}”` + (sub.length ? ` and ${plural(sub.length, 'note')} inside` : ''), () => {
+    for (const { n: x, at, fold, tomb } of gone) {
+      state.notes[x.id] = x;
+      if (at) state.layout[x.id] = at;
+      if (fold) state.collapsed[x.id] = fold;
+      if (tomb) state.deleted[x.id] = tomb; else delete state.deleted[x.id];
+    }
+    if (meta.view === 'pages' && was.currentId && state.notes[was.currentId]) { currentId = was.currentId; editing = false; }
+    if (was.sel && state.notes[was.sel]) G.sel = was.sel;
+    changed(); fillEditor(); renderNote();
+  }, 15000);
   return true;
 }
 function addLink(a, b) {
@@ -1403,15 +1454,17 @@ function ask(o) {
     if (typed) { inp.focus(); inp.select(); }
   });
 }
-let toastTimer = 0;
-function toast(text, undo) {
+/* A line at the bottom of the page. undo is what its Undo button does; without ms, one with an Undo stays until it is dismissed. */
+let toastTimer = 0, undoFn = null;
+function toast(text, undo, ms) {
   $('toastText').textContent = text;
+  undoFn = undo || null;
   $('toastUndo').hidden = !undo;
   $('toast').hidden = false;
   clearTimeout(toastTimer);
-  if (!undo) toastTimer = setTimeout(hideToast, 6000);
+  if (!undo || ms) toastTimer = setTimeout(hideToast, ms || 6000);
 }
-function hideToast() { clearTimeout(toastTimer); $('toast').hidden = true; }
+function hideToast() { clearTimeout(toastTimer); undoFn = null; $('toast').hidden = true; }
 function renderWarn() { $('warn').hidden = storageOk && AS.ok; }
 function applyTheme() { document.documentElement.dataset.theme = meta.theme; }
 /* A menu that drops from a button: the list of games, the list of maps. */
@@ -1437,7 +1490,9 @@ function renderGame() {
 }
 const gameMenuHtml = () => meta.games.map(g =>
   `<button role="menuitemradio" aria-checked="${g.id === meta.current}" data-game="${g.id}"><span class="t">${esc(g.title)}</span>${g.id === meta.current ? icon('check') : ''}</button>`).join('') +
-  '<hr><button role="menuitem" data-do="new">New game</button><button role="menuitem" data-do="rename">Rename</button><button role="menuitem" data-do="delete">Delete</button>';
+  '<hr><button role="menuitem" data-do="new">New game</button><button role="menuitem" data-do="rename">Rename</button>' +
+  (Object.values(state.order).some(o => o.ids.length) ? '<button role="menuitem" data-do="sort">Sort notes A to Z</button>' : '') +
+  '<button role="menuitem" data-do="delete">Delete</button>';
 function switchGame(id, dropOld) {
   if (!dropOld) saveNow();
   meta.current = id;
@@ -1481,12 +1536,19 @@ async function deleteGame() {
 /* ---------- sidebar ---------- */
 /* The note the list should mark: the one open, the one selected in the graph, or the one picked on the map. */
 const activeId = () => meta.view === 'graph' ? G.sel : meta.view === 'map' ? worldNote() : currentId;
-const matches = (n, q) => (n.title + '\n' + n.tags.join(' ') + '\n' + n.body).toLowerCase().includes(q);
+/* What a search finds: notes with the words in them, or with "#tag", the notes with that tag (or, while it is being typed, tags that start that way). */
+function matcher(q) {
+  const tag = q[0] === '#' ? q.slice(1).trim() : '';
+  if (!tag) return n => (n.title + '\n' + n.tags.join(' ') + '\n' + n.body).toLowerCase().includes(q);
+  const whole = allNotes().some(n => n.tags.some(t => t.toLowerCase() === tag));
+  return n => n.tags.some(t => whole ? t.toLowerCase() === tag : t.toLowerCase().startsWith(tag));
+}
+function setSearch(q) { $('search').value = query = q; renderSide(); if (meta.view === 'graph') markGraph(); }
 function renderSide() {
   const q = query.trim().toLowerCase(), act = activeId();
   let html = '';
   if (q) {
-    const hits = allNotes().filter(n => matches(n, q)).sort((a, b) => byName(a.title || 'Untitled', b.title || 'Untitled'));
+    const hits = allNotes().filter(matcher(q)).sort((a, b) => byName(a.title || 'Untitled', b.title || 'Untitled'));
     for (const n of hits) {
       const path = pathOf(n.id).map(titleOf).join(' / ');
       html += `<li><div class="row two" data-id="${n.id}" draggable="true" aria-current="${n.id === act}"><div class="open" data-act="open" role="button" tabindex="0">` +
@@ -1601,7 +1663,7 @@ function renderNote() {
   $('pageView').style.setProperty('--c', PALETTE[colorIndex(n.id)]);
   $('runhead').innerHTML = `<a class="crumb" data-home="1" tabindex="0" role="link">${esc(currentGame().title)}</a>` +
     pathOf(n.id).map(id => '<span class="sep">/</span>' + linkTo(id, 'crumb')).join('');
-  $('tagrow').innerHTML = editing ? '' : n.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('');
+  $('tagrow').innerHTML = editing ? '' : n.tags.map(t => `<button class="tag" data-tag="${esc(t)}" title="Notes tagged ${esc(t)}">${esc(t)}</button>`).join('');
   $('editWrap').hidden = !editing; $('view').hidden = editing; $('fields').hidden = !editing;
   $('toggle').textContent = editing ? 'Done' : 'Edit';
   $('toggle').className = editing ? 'primary' : '';
@@ -1642,6 +1704,8 @@ function pageClick(e) {
   if (e.type === 'keydown' && e.key !== 'Enter') return;
   if (e.type === 'click') {
     const add = e.target.closest('[data-add]'), un = e.target.closest('[data-unlink]'), box = e.target.closest('#view li.task');
+    const tag = e.target.closest('[data-tag]');
+    if (tag) return setSearch('#' + tag.dataset.tag);
     if (add) return addNote(add.dataset.add || null);
     if (un) return removeLink(currentId, un.dataset.unlink);
     if (box && e.target === box && e.clientX < box.getBoundingClientRect().left) return toggleTask(+box.dataset.line);
@@ -1693,9 +1757,12 @@ function buildToolbar() {
 }
 
 /* putting text in and reading it back */
+/* While being edited, a link to a note has an address like any other link. Only then does the browser put what is typed at its end after it, not into it. */
+function linksEditable() { for (const a of $('body').querySelectorAll('a.wiki:not([href])')) a.setAttribute('href', '#'); }
 function setBody(text) {
   const b = $('body');
   b.innerHTML = md(text) || '<p><br></p>';
+  linksEditable();
   edEmpty();
 }
 const bodyMarkup = () => toMarkup($('body'));
@@ -1778,11 +1845,11 @@ async function edLink() {
   if (shown && !a) {
     // linking selected text keeps its formatting: the browser makes the link, then a note link is made of it
     exec('createLink', web || '#lorebook-note');
-    if (!web) for (const x of $('body').querySelectorAll('a[href="#lorebook-note"]')) { x.removeAttribute('href'); x.className = 'wiki'; x.dataset.wiki = target; }
+    if (!web) for (const x of $('body').querySelectorAll('a[href="#lorebook-note"]')) { x.setAttribute('href', '#'); x.className = 'wiki'; x.dataset.wiki = target; }
     return edChanged();
   }
   const label = shown || (web ? v : target);
-  exec('insertHTML', web ? `<a href="${esc(web)}">${esc(label)}</a>` : `<a class="wiki" data-wiki="${esc(target)}">${esc(label)}</a>`);
+  exec('insertHTML', web ? `<a href="${esc(web)}">${esc(label)}</a>` : `<a class="wiki" href="#" data-wiki="${esc(target)}">${esc(label)}</a>`);
 }
 function fmt(cmd) {
   closeColorMenu();
@@ -1833,8 +1900,58 @@ function edState() {
   $('fColor').style.setProperty('--tc', c ? PALETTE[TEXT_COLORS.indexOf(c)] : 'var(--ink2)');
 }
 
+/* suggesting notes while a [[link]] is typed */
+const SG = { i: 0, rows: [], at: null, off: false };
+/* The part of a link typed so far, from its [[ to the caret, or null when the caret is not in one. */
+function linkTyped() {
+  const s = getSelection(), n = s.anchorNode;
+  if (!editing || !s.rangeCount || !s.isCollapsed || !n || n.nodeType !== 3 || !$('body').contains(n) || inEd('a, code, pre')) return null;
+  const m = /\[\[([^\[\]|\n]*)$/.exec(n.data.slice(0, s.anchorOffset));
+  if (!m) return null;
+  const at = document.createRange();
+  at.setStart(n, m.index); at.setEnd(n, s.anchorOffset);
+  return { q: m[1].replace(/\u00a0/g, ' ').trim(), at };
+}
+function suggest() {
+  const t = linkTyped();
+  if (!t) SG.off = false;                     // Escape hides the list for this link only
+  const rows = t && !SG.off ? notesNamed(t.q, 7, currentId).filter(n => n.title.trim()) : [];
+  if (!rows.length) return closeSuggest();
+  if (SG.rows.map(n => n.id).join() !== rows.map(n => n.id).join()) SG.i = 0;
+  SG.rows = rows; SG.at = t.at;
+  const p = $('linkPop'), box = $('editWrap').getBoundingClientRect(), r = t.at.getBoundingClientRect();
+  p.innerHTML = rows.map((n, i) => {
+    const up = T.parent[n.id];
+    return `<button data-i="${i}" aria-current="${i === SG.i}"><span class="t">${esc(n.title)}</span>${up ? `<span class="c">${esc(titleOf(up))}</span>` : ''}</button>`;
+  }).join('');
+  p.hidden = false;
+  p.style.left = Math.max(0, Math.min(box.width - p.offsetWidth, r.left - box.left)) + 'px';
+  const below = r.bottom + 6 + p.offsetHeight < innerHeight;
+  p.style.top = (below ? r.bottom - box.top + 6 : r.top - box.top - p.offsetHeight - 6) + 'px';
+}
+function closeSuggest() { SG.rows = []; SG.at = null; SG.i = 0; $('linkPop').hidden = true; }
+function takeSuggest(i) {
+  const n = SG.rows[i], at = SG.at;
+  if (!n || !at) return;
+  closeSuggest();
+  restoreRange(at);
+  // a title that cannot stand inside [[ ]] is linked by its closest plain form, as the link button does
+  exec('insertHTML', `<a class="wiki" href="#" data-wiki="${esc(n.title.replace(/[\[\]|\n]/g, ' ').trim())}">${esc(n.title)}</a>`);
+}
+/* Keys while the list shows. True when the key was for the list. */
+function suggestKey(e) {
+  if (!SG.rows.length || e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { SG.i = (SG.i + (e.key === 'ArrowDown' ? 1 : SG.rows.length - 1)) % SG.rows.length; suggest(); }
+  else if ((e.key === 'Enter' && !e.shiftKey) || (e.key === 'Tab' && !e.shiftKey)) takeSuggest(SG.i);
+  else if (e.key === 'Escape') { SG.off = true; closeSuggest(); e.stopPropagation(); }
+  else return false;
+  e.preventDefault();
+  return true;
+}
+
 /* typing */
 function edKey(e) {
+  if (suggestKey(e)) return;
   const code = e.code, mod = e.ctrlKey || e.metaKey;
   if (e.key === 'Tab' && !mod && !e.altKey && inEd('li')) { e.preventDefault(); return fmt(e.shiftKey ? 'outdent' : 'indent'); }
   if (!mod || e.getModifierState('AltGraph')) return;
@@ -1885,7 +2002,7 @@ function edPaste(e) {
   if (!html) return exec('insertText', text);
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const m = toMarkup(doc.body);
-  if (m) exec('insertHTML', md(m).replace(/ data-line="\d+"/g, ''));
+  if (m) { exec('insertHTML', md(m).replace(/ data-line="\d+"/g, '')); linksEditable(); }
 }
 /* A click on a checklist box ticks it; Ctrl+click on a link follows it. */
 function edClick(e) {
@@ -1958,7 +2075,7 @@ function buildExport(notes, scope, withMaps) {
     code: versionCode(), scope,
     notes: notes.map(n => ({ id: n.id, title: n.title, parent: n.parent, tags: n.tags, links: n.links, color: n.color, body: n.body,
       createdAt: n.createdAt, updatedAt: n.updatedAt, editedBy: n.editedBy, history: n.history })),
-    deleted: state.deleted, layout
+    deleted: state.deleted, layout, order: state.order
   };
   if (withMaps) { data.maps = state.maps; data.mapsGone = state.mapsGone; }
   return data;
@@ -2199,7 +2316,7 @@ function planMerge(data, fileName) {
     file: fileName, from: (typeof data.exportedBy === 'string' ? data.exportedBy : '').slice(0, 60).trim() || 'someone',
     code: typeof data.code === 'string' && /^[0-9a-f]{4,12}$/.test(data.code) ? data.code : '',
     items: [], same: [], absorb: [], tombs: {}, incoming: {}, older: 0, gone: 0,
-    layout: data.layout && typeof data.layout === 'object' ? data.layout : {}
+    layout: data.layout && typeof data.layout === 'object' ? data.layout : {}, order: cleanOrder(data.order)
   };
   const inc = plan.incoming, cats = {};
   for (const raw of data.notes) {
@@ -2312,6 +2429,7 @@ function applyMerge(plan, quiet) {
     if (!isId(id) || !state.notes[id] || state.layout[id] || G.byId.has(id) || !l || typeof l.x !== 'number' || typeof l.y !== 'number' || !isFinite(l.x) || !isFinite(l.y)) continue;
     state.layout[id] = { x: cap(l.x), y: cap(l.y), p: l.p ? 1 : 0 };
   }
+  for (const [key, o] of Object.entries(plan.order)) if (!state.order[key] || o.t > state.order[key].t) state.order[key] = o;     // whoever arranged them last
   if (!quiet) {
     const parts = [];
     if (count.add) parts.push(count.add + ' new');
@@ -2322,7 +2440,7 @@ function applyMerge(plan, quiet) {
     if (count.maps) parts.push(plural(count.maps, 'map'));
     logEvent(`Merged ${plan.file}: ${parts.join(', ')}`);
     undoSnap = { game: meta.current, json: snap, from: plan.from };
-    toast('Merged: ' + parts.join(', '), true);
+    toast('Merged: ' + parts.join(', '), undoMerge);
   }
   afterBulkChange();
 }
@@ -2823,7 +2941,7 @@ function markGraph() {
     focus = G.hover;
     hot = new Set([focus]);
     for (const e of G.edges) { if (e.a.id === focus) hot.add(e.b.id); else if (e.b.id === focus) hot.add(e.a.id); }
-  } else if (q) hot = new Set(G.nodes.filter(g => !g.hub && matches(state.notes[g.id], q)).map(g => g.id));
+  } else if (q) hot = new Set(G.nodes.filter((hit => g => !g.hub && hit(state.notes[g.id]))(matcher(q))).map(g => g.id));
   const lit = focus || (hot ? null : G.sel);
   svg.classList.toggle('dim', !!hot);
   for (const g of G.nodes) { g.el.classList.toggle('hot', !!hot && hot.has(g.id)); g.el.classList.toggle('sel', g.id === G.sel); }
@@ -3440,6 +3558,11 @@ async function deleteMap() {
   const next = mapList()[0];
   openMap(next ? next.id : null);
   if (meta.view === 'pages') renderNote();
+  toast(`Deleted “${clip(m.name, 40)}”`, () => {
+    m.t = Date.now();                       // newer than the deletion, in case that already reached another copy
+    state.maps[m.id] = m; delete state.mapsGone[m.id];
+    openMap(m.id); renderNote();
+  }, 15000);
 }
 
 /* ---------- maps: drawing the open one ---------- */
@@ -3721,14 +3844,19 @@ function placePinPick() {
   s.left = Math.max(8, Math.min(r.width - 256, W.pick.at.x * W.k + W.tx - 124)).toFixed(0) + 'px';
   s.top = Math.max(8, Math.min(r.height - 300, W.pick.at.y * W.k + W.ty + 12)).toFixed(0) + 'px';
 }
+/* Notes whose name has q in it, the ones that start with it first. */
+function notesNamed(q, max, skip) {
+  const name = n => (n.title || 'Untitled');
+  q = q.toLowerCase();
+  return allNotes().filter(n => n.id !== skip && (!q || name(n).toLowerCase().includes(q)))
+    .sort((a, b) => (name(b).toLowerCase().startsWith(q) - name(a).toLowerCase().startsWith(q)) || byName(name(a), name(b))).slice(0, max);
+}
 function renderPinList() {
-  const p = W.pick, typed = $('pinInput').value.trim(), q = typed.toLowerCase(), name = n => (n.title || 'Untitled');
-  const hits = allNotes().filter(n => !q || name(n).toLowerCase().includes(q))
-    .sort((a, b) => (name(b).toLowerCase().startsWith(q) - name(a).toLowerCase().startsWith(q)) || byName(name(a), name(b))).slice(0, 7);
+  const p = W.pick, typed = $('pinInput').value.trim(), q = typed.toLowerCase(), hits = notesNamed(q, 7);
   const make = q && !allNotes().some(n => n.title.trim().toLowerCase() === q);
   p.rows = hits.map(n => n.id).concat(make ? ['+'] : []);
   p.i = Math.max(0, Math.min(p.i, p.rows.length - 1));
-  $('pinList').innerHTML = hits.map((n, i) => `<button data-i="${i}" aria-current="${i === p.i}"><span class="t">${esc(name(n))}</span></button>`).join('') +
+  $('pinList').innerHTML = hits.map((n, i) => `<button data-i="${i}" aria-current="${i === p.i}"><span class="t">${esc(n.title || 'Untitled')}</span></button>`).join('') +
     (make ? `<button data-i="${hits.length}" aria-current="${hits.length === p.i}">${icon('plus', 14)}<span class="t">${esc(typed)}</span></button>` : '');
 }
 function choosePin(i) {
@@ -3913,6 +4041,7 @@ $('gameMenu').onclick = e => {
   if (b.dataset.game) { if (b.dataset.game !== meta.current) switchGame(b.dataset.game); }
   else if (b.dataset.do === 'new') newGame();
   else if (b.dataset.do === 'rename') renameGame();
+  else if (b.dataset.do === 'sort') sortAll();
   else if (b.dataset.do === 'delete') deleteGame();
 };
 document.addEventListener('click', e => {
@@ -3920,15 +4049,27 @@ document.addEventListener('click', e => {
   if (W.pick && !e.target.closest('#pinPick, #markBar, #world')) closePinPick();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenus(); closePinPick(); closeColorMenu(); } });
-$('search').oninput = e => { query = e.target.value; renderSide(); if (meta.view === 'graph') markGraph(); };
+$('search').oninput = e => setSearch(e.target.value);
 $('newNote').onclick = () => addNote(newNoteTarget());
 $('homeTitle').oninput = e => setGameTitle(e.target.value);
 $('homeTitle').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 
-/* the list: click, keys, dragging a note onto another to move it inside, or onto the map to place it */
+/* the list: click, keys, dragging a note onto another to move it inside, between two to put it there, or onto the map to place it */
 const tree = $('tree');
 let dragId = null;
-const clearDrop = () => { tree.classList.remove('droproot'); for (const r of tree.querySelectorAll('.row.drop')) r.classList.remove('drop'); };
+const clearDrop = () => { tree.classList.remove('droproot'); for (const r of tree.querySelectorAll('.drop, .before, .after')) r.classList.remove('drop', 'before', 'after'); };
+/* Where a dragged note would land: near a row's top edge before it, near its bottom edge after it, in the middle inside it. */
+function dropSpot(e) {
+  const row = e.target.closest('.row');
+  if (!row) return { row: null, to: null, before: null, how: 'root' };
+  const id = row.dataset.id, r = row.getBoundingClientRect(), y = (e.clientY - r.top) / r.height, up = T.parent[id] || null;
+  if (y < 0.28) return { row, to: up, before: id, how: 'before' };
+  if (y <= 0.72) return { row, to: id, before: null, how: 'drop' };
+  if (T.kids[id].length && !state.collapsed[id]) return { row, to: id, before: T.kids[id].find(k => k !== dragId) || null, how: 'after' };      // under an open note is its first place
+  const list = (up ? T.kids[up] : T.roots).filter(k => k !== dragId);
+  return { row, to: up, before: list[list.indexOf(id) + 1] || null, how: 'after' };
+}
+const canDrop = s => (!s.row || s.row.dataset.id !== dragId) && canMove(dragId, s.to) && ((s.how !== 'root' && s.how !== 'drop') || (T.parent[dragId] || null) !== s.to);
 tree.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'), row = e.target.closest('.row');
   if (!b || !row) return;
@@ -3953,20 +4094,21 @@ tree.addEventListener('dragstart', e => {
 });
 tree.addEventListener('dragover', e => {
   if (!dragId || query.trim()) return;
-  const row = e.target.closest('.row'), to = row ? row.dataset.id : null;
+  const s = dropSpot(e);
   clearDrop();
-  if (!canMove(dragId, to) || (T.parent[dragId] || null) === to) return;
+  if (!canDrop(s)) return;
   e.preventDefault();
   e.dataTransfer.dropEffect = 'move';
-  if (row) row.classList.add('drop'); else tree.classList.add('droproot');
+  if (s.row) s.row.classList.add(s.how); else tree.classList.add('droproot');
 });
 tree.addEventListener('dragleave', e => { if (!tree.contains(e.relatedTarget)) clearDrop(); });
 tree.addEventListener('drop', e => {
   if (!dragId || query.trim()) return;
   e.preventDefault();
-  const row = e.target.closest('.row'), id = dragId;
+  const s = dropSpot(e), id = dragId, ok = canDrop(s);
   dragId = null; clearDrop();
-  moveNote(id, row ? row.dataset.id : null);
+  if (!ok) return;
+  if (s.how === 'before' || s.how === 'after') arrange(id, s.to, s.before); else moveNote(id, s.to);
 });
 tree.addEventListener('dragend', () => { dragId = null; clearDrop(); });
 
@@ -3980,7 +4122,11 @@ $('body').addEventListener('input', edInput);
 $('body').addEventListener('keydown', edKey);
 $('body').addEventListener('paste', edPaste);
 $('body').addEventListener('click', edClick);
+$('body').addEventListener('blur', closeSuggest);
+$('linkPop').addEventListener('mousedown', e => e.preventDefault());                                       // and keep it while picking a note
+$('linkPop').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) takeSuggest(+b.dataset.i); });
 document.addEventListener('selectionchange', () => {
+  suggest();
   const s = getSelection();
   if (s.rangeCount && $('body').contains(s.anchorNode)) { edRange = s.getRangeAt(0).cloneRange(); edState(); }
 });
@@ -4154,7 +4300,7 @@ $('askDlg').querySelector('form').onsubmit = e => { e.preventDefault(); if (askD
 $('askCancel').onclick = () => { if (askDone) askDone(null); };
 $('askAlt').onclick = () => { if (askDone) askDone('alt'); };
 $('askDlg').onclose = () => { if (!$('askDlg').open && askDone) askDone(null); };          // closed with Escape
-$('toastUndo').onclick = undoMerge;
+$('toastUndo').onclick = () => { const f = undoFn; hideToast(); if (f) f(); };
 $('toastClose').onclick = hideToast;
 $('mgList').onclick = e => {
   const b = e.target.closest('button[data-i]');

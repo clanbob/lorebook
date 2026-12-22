@@ -181,7 +181,7 @@ function planMerge(data, fileName) {
     file: fileName, from: (typeof data.exportedBy === 'string' ? data.exportedBy : '').slice(0, 60).trim() || 'someone',
     code: typeof data.code === 'string' && /^[0-9a-f]{4,12}$/.test(data.code) ? data.code : '',
     items: [], same: [], absorb: [], tombs: {}, incoming: {}, older: 0, gone: 0,
-    layout: data.layout && typeof data.layout === 'object' ? data.layout : {}
+    layout: data.layout && typeof data.layout === 'object' ? data.layout : {}, order: cleanOrder(data.order)
   };
   const inc = plan.incoming, cats = {};
   for (const raw of data.notes) {
@@ -294,6 +294,7 @@ function applyMerge(plan, quiet) {
     if (!isId(id) || !state.notes[id] || state.layout[id] || G.byId.has(id) || !l || typeof l.x !== 'number' || typeof l.y !== 'number' || !isFinite(l.x) || !isFinite(l.y)) continue;
     state.layout[id] = { x: cap(l.x), y: cap(l.y), p: l.p ? 1 : 0 };
   }
+  for (const [key, o] of Object.entries(plan.order)) if (!state.order[key] || o.t > state.order[key].t) state.order[key] = o;     // whoever arranged them last
   if (!quiet) {
     const parts = [];
     if (count.add) parts.push(count.add + ' new');
@@ -304,7 +305,7 @@ function applyMerge(plan, quiet) {
     if (count.maps) parts.push(plural(count.maps, 'map'));
     logEvent(`Merged ${plan.file}: ${parts.join(', ')}`);
     undoSnap = { game: meta.current, json: snap, from: plan.from };
-    toast('Merged: ' + parts.join(', '), true);
+    toast('Merged: ' + parts.join(', '), undoMerge);
   }
   afterBulkChange();
 }

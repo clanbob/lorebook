@@ -20,15 +20,17 @@ function ask(o) {
     if (typed) { inp.focus(); inp.select(); }
   });
 }
-let toastTimer = 0;
-function toast(text, undo) {
+/* A line at the bottom of the page. undo is what its Undo button does; without ms, one with an Undo stays until it is dismissed. */
+let toastTimer = 0, undoFn = null;
+function toast(text, undo, ms) {
   $('toastText').textContent = text;
+  undoFn = undo || null;
   $('toastUndo').hidden = !undo;
   $('toast').hidden = false;
   clearTimeout(toastTimer);
-  if (!undo) toastTimer = setTimeout(hideToast, 6000);
+  if (!undo || ms) toastTimer = setTimeout(hideToast, ms || 6000);
 }
-function hideToast() { clearTimeout(toastTimer); $('toast').hidden = true; }
+function hideToast() { clearTimeout(toastTimer); undoFn = null; $('toast').hidden = true; }
 function renderWarn() { $('warn').hidden = storageOk && AS.ok; }
 function applyTheme() { document.documentElement.dataset.theme = meta.theme; }
 /* A menu that drops from a button: the list of games, the list of maps. */
@@ -54,7 +56,9 @@ function renderGame() {
 }
 const gameMenuHtml = () => meta.games.map(g =>
   `<button role="menuitemradio" aria-checked="${g.id === meta.current}" data-game="${g.id}"><span class="t">${esc(g.title)}</span>${g.id === meta.current ? icon('check') : ''}</button>`).join('') +
-  '<hr><button role="menuitem" data-do="new">New game</button><button role="menuitem" data-do="rename">Rename</button><button role="menuitem" data-do="delete">Delete</button>';
+  '<hr><button role="menuitem" data-do="new">New game</button><button role="menuitem" data-do="rename">Rename</button>' +
+  (Object.values(state.order).some(o => o.ids.length) ? '<button role="menuitem" data-do="sort">Sort notes A to Z</button>' : '') +
+  '<button role="menuitem" data-do="delete">Delete</button>';
 function switchGame(id, dropOld) {
   if (!dropOld) saveNow();
   meta.current = id;
@@ -98,12 +102,19 @@ async function deleteGame() {
 /* ---------- sidebar ---------- */
 /* The note the list should mark: the one open, the one selected in the graph, or the one picked on the map. */
 const activeId = () => meta.view === 'graph' ? G.sel : meta.view === 'map' ? worldNote() : currentId;
-const matches = (n, q) => (n.title + '\n' + n.tags.join(' ') + '\n' + n.body).toLowerCase().includes(q);
+/* What a search finds: notes with the words in them, or with "#tag", the notes with that tag (or, while it is being typed, tags that start that way). */
+function matcher(q) {
+  const tag = q[0] === '#' ? q.slice(1).trim() : '';
+  if (!tag) return n => (n.title + '\n' + n.tags.join(' ') + '\n' + n.body).toLowerCase().includes(q);
+  const whole = allNotes().some(n => n.tags.some(t => t.toLowerCase() === tag));
+  return n => n.tags.some(t => whole ? t.toLowerCase() === tag : t.toLowerCase().startsWith(tag));
+}
+function setSearch(q) { $('search').value = query = q; renderSide(); if (meta.view === 'graph') markGraph(); }
 function renderSide() {
   const q = query.trim().toLowerCase(), act = activeId();
   let html = '';
   if (q) {
-    const hits = allNotes().filter(n => matches(n, q)).sort((a, b) => byName(a.title || 'Untitled', b.title || 'Untitled'));
+    const hits = allNotes().filter(matcher(q)).sort((a, b) => byName(a.title || 'Untitled', b.title || 'Untitled'));
     for (const n of hits) {
       const path = pathOf(n.id).map(titleOf).join(' / ');
       html += `<li><div class="row two" data-id="${n.id}" draggable="true" aria-current="${n.id === act}"><div class="open" data-act="open" role="button" tabindex="0">` +
@@ -218,7 +229,7 @@ function renderNote() {
   $('pageView').style.setProperty('--c', PALETTE[colorIndex(n.id)]);
   $('runhead').innerHTML = `<a class="crumb" data-home="1" tabindex="0" role="link">${esc(currentGame().title)}</a>` +
     pathOf(n.id).map(id => '<span class="sep">/</span>' + linkTo(id, 'crumb')).join('');
-  $('tagrow').innerHTML = editing ? '' : n.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('');
+  $('tagrow').innerHTML = editing ? '' : n.tags.map(t => `<button class="tag" data-tag="${esc(t)}" title="Notes tagged ${esc(t)}">${esc(t)}</button>`).join('');
   $('editWrap').hidden = !editing; $('view').hidden = editing; $('fields').hidden = !editing;
   $('toggle').textContent = editing ? 'Done' : 'Edit';
   $('toggle').className = editing ? 'primary' : '';
@@ -259,6 +270,8 @@ function pageClick(e) {
   if (e.type === 'keydown' && e.key !== 'Enter') return;
   if (e.type === 'click') {
     const add = e.target.closest('[data-add]'), un = e.target.closest('[data-unlink]'), box = e.target.closest('#view li.task');
+    const tag = e.target.closest('[data-tag]');
+    if (tag) return setSearch('#' + tag.dataset.tag);
     if (add) return addNote(add.dataset.add || null);
     if (un) return removeLink(currentId, un.dataset.unlink);
     if (box && e.target === box && e.clientX < box.getBoundingClientRect().left) return toggleTask(+box.dataset.line);
@@ -310,9 +323,12 @@ function buildToolbar() {
 }
 
 /* putting text in and reading it back */
+/* While being edited, a link to a note has an address like any other link. Only then does the browser put what is typed at its end after it, not into it. */
+function linksEditable() { for (const a of $('body').querySelectorAll('a.wiki:not([href])')) a.setAttribute('href', '#'); }
 function setBody(text) {
   const b = $('body');
   b.innerHTML = md(text) || '<p><br></p>';
+  linksEditable();
   edEmpty();
 }
 const bodyMarkup = () => toMarkup($('body'));
@@ -395,11 +411,11 @@ async function edLink() {
   if (shown && !a) {
     // linking selected text keeps its formatting: the browser makes the link, then a note link is made of it
     exec('createLink', web || '#lorebook-note');
-    if (!web) for (const x of $('body').querySelectorAll('a[href="#lorebook-note"]')) { x.removeAttribute('href'); x.className = 'wiki'; x.dataset.wiki = target; }
+    if (!web) for (const x of $('body').querySelectorAll('a[href="#lorebook-note"]')) { x.setAttribute('href', '#'); x.className = 'wiki'; x.dataset.wiki = target; }
     return edChanged();
   }
   const label = shown || (web ? v : target);
-  exec('insertHTML', web ? `<a href="${esc(web)}">${esc(label)}</a>` : `<a class="wiki" data-wiki="${esc(target)}">${esc(label)}</a>`);
+  exec('insertHTML', web ? `<a href="${esc(web)}">${esc(label)}</a>` : `<a class="wiki" href="#" data-wiki="${esc(target)}">${esc(label)}</a>`);
 }
 function fmt(cmd) {
   closeColorMenu();
@@ -450,8 +466,58 @@ function edState() {
   $('fColor').style.setProperty('--tc', c ? PALETTE[TEXT_COLORS.indexOf(c)] : 'var(--ink2)');
 }
 
+/* suggesting notes while a [[link]] is typed */
+const SG = { i: 0, rows: [], at: null, off: false };
+/* The part of a link typed so far, from its [[ to the caret, or null when the caret is not in one. */
+function linkTyped() {
+  const s = getSelection(), n = s.anchorNode;
+  if (!editing || !s.rangeCount || !s.isCollapsed || !n || n.nodeType !== 3 || !$('body').contains(n) || inEd('a, code, pre')) return null;
+  const m = /\[\[([^\[\]|\n]*)$/.exec(n.data.slice(0, s.anchorOffset));
+  if (!m) return null;
+  const at = document.createRange();
+  at.setStart(n, m.index); at.setEnd(n, s.anchorOffset);
+  return { q: m[1].replace(/\u00a0/g, ' ').trim(), at };
+}
+function suggest() {
+  const t = linkTyped();
+  if (!t) SG.off = false;                     // Escape hides the list for this link only
+  const rows = t && !SG.off ? notesNamed(t.q, 7, currentId).filter(n => n.title.trim()) : [];
+  if (!rows.length) return closeSuggest();
+  if (SG.rows.map(n => n.id).join() !== rows.map(n => n.id).join()) SG.i = 0;
+  SG.rows = rows; SG.at = t.at;
+  const p = $('linkPop'), box = $('editWrap').getBoundingClientRect(), r = t.at.getBoundingClientRect();
+  p.innerHTML = rows.map((n, i) => {
+    const up = T.parent[n.id];
+    return `<button data-i="${i}" aria-current="${i === SG.i}"><span class="t">${esc(n.title)}</span>${up ? `<span class="c">${esc(titleOf(up))}</span>` : ''}</button>`;
+  }).join('');
+  p.hidden = false;
+  p.style.left = Math.max(0, Math.min(box.width - p.offsetWidth, r.left - box.left)) + 'px';
+  const below = r.bottom + 6 + p.offsetHeight < innerHeight;
+  p.style.top = (below ? r.bottom - box.top + 6 : r.top - box.top - p.offsetHeight - 6) + 'px';
+}
+function closeSuggest() { SG.rows = []; SG.at = null; SG.i = 0; $('linkPop').hidden = true; }
+function takeSuggest(i) {
+  const n = SG.rows[i], at = SG.at;
+  if (!n || !at) return;
+  closeSuggest();
+  restoreRange(at);
+  // a title that cannot stand inside [[ ]] is linked by its closest plain form, as the link button does
+  exec('insertHTML', `<a class="wiki" href="#" data-wiki="${esc(n.title.replace(/[\[\]|\n]/g, ' ').trim())}">${esc(n.title)}</a>`);
+}
+/* Keys while the list shows. True when the key was for the list. */
+function suggestKey(e) {
+  if (!SG.rows.length || e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { SG.i = (SG.i + (e.key === 'ArrowDown' ? 1 : SG.rows.length - 1)) % SG.rows.length; suggest(); }
+  else if ((e.key === 'Enter' && !e.shiftKey) || (e.key === 'Tab' && !e.shiftKey)) takeSuggest(SG.i);
+  else if (e.key === 'Escape') { SG.off = true; closeSuggest(); e.stopPropagation(); }
+  else return false;
+  e.preventDefault();
+  return true;
+}
+
 /* typing */
 function edKey(e) {
+  if (suggestKey(e)) return;
   const code = e.code, mod = e.ctrlKey || e.metaKey;
   if (e.key === 'Tab' && !mod && !e.altKey && inEd('li')) { e.preventDefault(); return fmt(e.shiftKey ? 'outdent' : 'indent'); }
   if (!mod || e.getModifierState('AltGraph')) return;
@@ -502,7 +568,7 @@ function edPaste(e) {
   if (!html) return exec('insertText', text);
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const m = toMarkup(doc.body);
-  if (m) exec('insertHTML', md(m).replace(/ data-line="\d+"/g, ''));
+  if (m) { exec('insertHTML', md(m).replace(/ data-line="\d+"/g, '')); linksEditable(); }
 }
 /* A click on a checklist box ticks it; Ctrl+click on a link follows it. */
 function edClick(e) {
@@ -575,7 +641,7 @@ function buildExport(notes, scope, withMaps) {
     code: versionCode(), scope,
     notes: notes.map(n => ({ id: n.id, title: n.title, parent: n.parent, tags: n.tags, links: n.links, color: n.color, body: n.body,
       createdAt: n.createdAt, updatedAt: n.updatedAt, editedBy: n.editedBy, history: n.history })),
-    deleted: state.deleted, layout
+    deleted: state.deleted, layout, order: state.order
   };
   if (withMaps) { data.maps = state.maps; data.mapsGone = state.mapsGone; }
   return data;

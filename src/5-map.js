@@ -351,6 +351,11 @@ async function deleteMap() {
   const next = mapList()[0];
   openMap(next ? next.id : null);
   if (meta.view === 'pages') renderNote();
+  toast(`Deleted “${clip(m.name, 40)}”`, () => {
+    m.t = Date.now();                       // newer than the deletion, in case that already reached another copy
+    state.maps[m.id] = m; delete state.mapsGone[m.id];
+    openMap(m.id); renderNote();
+  }, 15000);
 }
 
 /* ---------- maps: drawing the open one ---------- */
@@ -632,14 +637,19 @@ function placePinPick() {
   s.left = Math.max(8, Math.min(r.width - 256, W.pick.at.x * W.k + W.tx - 124)).toFixed(0) + 'px';
   s.top = Math.max(8, Math.min(r.height - 300, W.pick.at.y * W.k + W.ty + 12)).toFixed(0) + 'px';
 }
+/* Notes whose name has q in it, the ones that start with it first. */
+function notesNamed(q, max, skip) {
+  const name = n => (n.title || 'Untitled');
+  q = q.toLowerCase();
+  return allNotes().filter(n => n.id !== skip && (!q || name(n).toLowerCase().includes(q)))
+    .sort((a, b) => (name(b).toLowerCase().startsWith(q) - name(a).toLowerCase().startsWith(q)) || byName(name(a), name(b))).slice(0, max);
+}
 function renderPinList() {
-  const p = W.pick, typed = $('pinInput').value.trim(), q = typed.toLowerCase(), name = n => (n.title || 'Untitled');
-  const hits = allNotes().filter(n => !q || name(n).toLowerCase().includes(q))
-    .sort((a, b) => (name(b).toLowerCase().startsWith(q) - name(a).toLowerCase().startsWith(q)) || byName(name(a), name(b))).slice(0, 7);
+  const p = W.pick, typed = $('pinInput').value.trim(), q = typed.toLowerCase(), hits = notesNamed(q, 7);
   const make = q && !allNotes().some(n => n.title.trim().toLowerCase() === q);
   p.rows = hits.map(n => n.id).concat(make ? ['+'] : []);
   p.i = Math.max(0, Math.min(p.i, p.rows.length - 1));
-  $('pinList').innerHTML = hits.map((n, i) => `<button data-i="${i}" aria-current="${i === p.i}"><span class="t">${esc(name(n))}</span></button>`).join('') +
+  $('pinList').innerHTML = hits.map((n, i) => `<button data-i="${i}" aria-current="${i === p.i}"><span class="t">${esc(n.title || 'Untitled')}</span></button>`).join('') +
     (make ? `<button data-i="${hits.length}" aria-current="${hits.length === p.i}">${icon('plus', 14)}<span class="t">${esc(typed)}</span></button>` : '');
 }
 function choosePin(i) {

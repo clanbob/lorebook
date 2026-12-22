@@ -11,6 +11,7 @@ $('gameMenu').onclick = e => {
   if (b.dataset.game) { if (b.dataset.game !== meta.current) switchGame(b.dataset.game); }
   else if (b.dataset.do === 'new') newGame();
   else if (b.dataset.do === 'rename') renameGame();
+  else if (b.dataset.do === 'sort') sortAll();
   else if (b.dataset.do === 'delete') deleteGame();
 };
 document.addEventListener('click', e => {
@@ -18,15 +19,27 @@ document.addEventListener('click', e => {
   if (W.pick && !e.target.closest('#pinPick, #markBar, #world')) closePinPick();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenus(); closePinPick(); closeColorMenu(); } });
-$('search').oninput = e => { query = e.target.value; renderSide(); if (meta.view === 'graph') markGraph(); };
+$('search').oninput = e => setSearch(e.target.value);
 $('newNote').onclick = () => addNote(newNoteTarget());
 $('homeTitle').oninput = e => setGameTitle(e.target.value);
 $('homeTitle').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 
-/* the list: click, keys, dragging a note onto another to move it inside, or onto the map to place it */
+/* the list: click, keys, dragging a note onto another to move it inside, between two to put it there, or onto the map to place it */
 const tree = $('tree');
 let dragId = null;
-const clearDrop = () => { tree.classList.remove('droproot'); for (const r of tree.querySelectorAll('.row.drop')) r.classList.remove('drop'); };
+const clearDrop = () => { tree.classList.remove('droproot'); for (const r of tree.querySelectorAll('.drop, .before, .after')) r.classList.remove('drop', 'before', 'after'); };
+/* Where a dragged note would land: near a row's top edge before it, near its bottom edge after it, in the middle inside it. */
+function dropSpot(e) {
+  const row = e.target.closest('.row');
+  if (!row) return { row: null, to: null, before: null, how: 'root' };
+  const id = row.dataset.id, r = row.getBoundingClientRect(), y = (e.clientY - r.top) / r.height, up = T.parent[id] || null;
+  if (y < 0.28) return { row, to: up, before: id, how: 'before' };
+  if (y <= 0.72) return { row, to: id, before: null, how: 'drop' };
+  if (T.kids[id].length && !state.collapsed[id]) return { row, to: id, before: T.kids[id].find(k => k !== dragId) || null, how: 'after' };      // under an open note is its first place
+  const list = (up ? T.kids[up] : T.roots).filter(k => k !== dragId);
+  return { row, to: up, before: list[list.indexOf(id) + 1] || null, how: 'after' };
+}
+const canDrop = s => (!s.row || s.row.dataset.id !== dragId) && canMove(dragId, s.to) && ((s.how !== 'root' && s.how !== 'drop') || (T.parent[dragId] || null) !== s.to);
 tree.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'), row = e.target.closest('.row');
   if (!b || !row) return;
@@ -51,20 +64,21 @@ tree.addEventListener('dragstart', e => {
 });
 tree.addEventListener('dragover', e => {
   if (!dragId || query.trim()) return;
-  const row = e.target.closest('.row'), to = row ? row.dataset.id : null;
+  const s = dropSpot(e);
   clearDrop();
-  if (!canMove(dragId, to) || (T.parent[dragId] || null) === to) return;
+  if (!canDrop(s)) return;
   e.preventDefault();
   e.dataTransfer.dropEffect = 'move';
-  if (row) row.classList.add('drop'); else tree.classList.add('droproot');
+  if (s.row) s.row.classList.add(s.how); else tree.classList.add('droproot');
 });
 tree.addEventListener('dragleave', e => { if (!tree.contains(e.relatedTarget)) clearDrop(); });
 tree.addEventListener('drop', e => {
   if (!dragId || query.trim()) return;
   e.preventDefault();
-  const row = e.target.closest('.row'), id = dragId;
+  const s = dropSpot(e), id = dragId, ok = canDrop(s);
   dragId = null; clearDrop();
-  moveNote(id, row ? row.dataset.id : null);
+  if (!ok) return;
+  if (s.how === 'before' || s.how === 'after') arrange(id, s.to, s.before); else moveNote(id, s.to);
 });
 tree.addEventListener('dragend', () => { dragId = null; clearDrop(); });
 
@@ -78,7 +92,11 @@ $('body').addEventListener('input', edInput);
 $('body').addEventListener('keydown', edKey);
 $('body').addEventListener('paste', edPaste);
 $('body').addEventListener('click', edClick);
+$('body').addEventListener('blur', closeSuggest);
+$('linkPop').addEventListener('mousedown', e => e.preventDefault());                                       // and keep it while picking a note
+$('linkPop').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) takeSuggest(+b.dataset.i); });
 document.addEventListener('selectionchange', () => {
+  suggest();
   const s = getSelection();
   if (s.rangeCount && $('body').contains(s.anchorNode)) { edRange = s.getRangeAt(0).cloneRange(); edState(); }
 });
@@ -252,7 +270,7 @@ $('askDlg').querySelector('form').onsubmit = e => { e.preventDefault(); if (askD
 $('askCancel').onclick = () => { if (askDone) askDone(null); };
 $('askAlt').onclick = () => { if (askDone) askDone('alt'); };
 $('askDlg').onclose = () => { if (!$('askDlg').open && askDone) askDone(null); };          // closed with Escape
-$('toastUndo').onclick = undoMerge;
+$('toastUndo').onclick = () => { const f = undoFn; hideToast(); if (f) f(); };
 $('toastClose').onclick = hideToast;
 $('mgList').onclick = e => {
   const b = e.target.closest('button[data-i]');

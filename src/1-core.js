@@ -64,12 +64,13 @@ const icon = (name, size) => `<svg class="ic" viewBox="0 0 24 24" width="${size 
 
 /* What is kept:
    meta  - your name, the colors you chose, the list of games, which one is open
-   state - the open game: notes, tombstones of deleted notes, graph positions, folded tree rows,
+   state - the open game: notes, tombstones of deleted notes, graph positions, folded tree rows, the order you dragged notes into,
            maps (and tombstones of deleted maps), the log of exports and merges
    There is only one kind of thing in the list: a note. A note with no parent sits at the top.
    A note: id, title, parent (the note it sits inside), tags, links (see also), color, body,
            history (the versions of it that have been shared, newest last),
            syncedHash (its content when last shared), base (that content, kept while you have unshared edits).
+   An order: for the notes inside one note (or at the 'top'), their ids as you arranged them and when. Notes not in it follow, A to Z.
    A map:  id, name, img (the picture it is drawn on, kept apart in the browser's database), w and h,
            items (stamps, note pins and pen strokes, each with the time it last changed), gone (when items were removed). */
 let meta = { name: '', view: 'pages', theme: 'slate', current: null, games: [] };
@@ -81,7 +82,7 @@ const G = { nodes: [], byId: new Map(), edges: [], k: 1, tx: 0, ty: 0, alpha: 0,
 const W = { k: 1, tx: 0, ty: 0, fitK: 1, tool: 'select', stamp: 'castle', size: 1, ink: 0, pen: 1,
   sel: null, arm: null, ptr: null, pick: null, space: false, undo: [], redo: [], fitted: false };
 
-function blankGame() { return { notes: {}, deleted: {}, layout: {}, collapsed: {}, maps: {}, mapsGone: {}, curMap: null, log: [] }; }
+function blankGame() { return { notes: {}, deleted: {}, layout: {}, collapsed: {}, order: {}, maps: {}, mapsGone: {}, curMap: null, log: [] }; }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const allNotes = () => Object.values(state.notes);
 const titleOf = id => (state.notes[id] && state.notes[id].title) || 'Untitled';
@@ -160,16 +161,23 @@ function upgradeGame(g) {
     else if (!t || typeof t !== 'object') delete g.deleted[id];
     else { if (!Array.isArray(t.hist)) t.hist = []; if (t.h === undefined) t.h = null; }
   }
+  g.order = cleanOrder(g.order);
   g.maps = cleanMaps(g.maps);
   g.mapsGone = cleanTimes(g.mapsGone);
   if (!g.maps[g.curMap]) g.curMap = null;
+}
+function cleanOrder(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object') for (const [key, o] of Object.entries(raw))
+    if ((key === 'top' || isId(key)) && o && Array.isArray(o.ids) && typeof o.t === 'number' && isFinite(o.t)) out[key] = { ids: [...new Set(o.ids.filter(isId))].slice(0, 5000), t: o.t };
+  return out;
 }
 function readGame(id) {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(GAME_KEY + id) || 'null'); } catch (e) { storageOk = false; }
   const g = blankGame();
   if (s && typeof s === 'object') {
-    for (const k of ['notes', 'deleted', 'layout', 'collapsed', 'maps', 'mapsGone']) if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) g[k] = s[k];
+    for (const k of ['notes', 'deleted', 'layout', 'collapsed', 'order', 'maps', 'mapsGone']) if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) g[k] = s[k];
     if (Array.isArray(s.log)) g.log = s.log;
     if (typeof s.curMap === 'string') g.curMap = s.curMap;
   }
@@ -224,13 +232,17 @@ function index() {
     while (cur && steps++ <= ids.length) { if (cur === id) { parent[id] = null; break; } cur = parent[cur]; }
   }
   const cmp = (a, b) => byName(N[a].title || 'Untitled', N[b].title || 'Untitled') || (a < b ? -1 : 1);
+  const arranged = (list, key) => {
+    const at = new Map(((state.order[key] || {}).ids || []).map((id, i) => [id, i])), rank = id => at.has(id) ? at.get(id) : at.size;
+    list.sort((a, b) => rank(a) - rank(b) || cmp(a, b));
+  };
   for (const id of ids) {
     (parent[id] ? kids[parent[id]] : roots).push(id);
     const key = N[id].title.trim().toLowerCase();
     if (key && !byTitle.has(key)) byTitle.set(key, id);
   }
-  roots.sort(cmp);
-  for (const id of ids) if (kids[id].length > 1) kids[id].sort(cmp);
+  arranged(roots, 'top');
+  for (const id of ids) if (kids[id].length > 1) arranged(kids[id], id);
   T = { parent, kids, roots, byTitle };
 }
 function pathOf(id) { const out = []; let cur = T.parent[id]; while (cur) { out.unshift(cur); cur = T.parent[cur]; } return out; }
@@ -645,6 +657,26 @@ function moveNote(id, to) {
   if (meta.view === 'pages') renderNote();
   return true;
 }
+/* Puts a note inside another (or at the top), right before one of the notes there, or after them all. */
+function arrange(id, to, before) {
+  to = to || null;
+  if (!canMove(id, to) || id === before) return false;
+  const ids = (to ? T.kids[to] : T.roots).filter(x => x !== id), i = before ? ids.indexOf(before) : -1;
+  ids.splice(i < 0 ? ids.length : i, 0, id);
+  if ((T.parent[id] || null) !== to) edit(state.notes[id], n => { n.parent = to; });
+  if (to) delete state.collapsed[to];
+  state.order[to || 'top'] = { ids, t: Date.now() };
+  forgetMerge(); changed();
+  if (meta.view === 'pages') renderNote();
+  return true;
+}
+/* Back to A to Z everywhere. The empty orders stay, so the change reaches other copies. */
+function sortAll() {
+  const was = state.order, now = Date.now();
+  state.order = Object.fromEntries(Object.keys(was).map(k => [k, { ids: [], t: now }]));
+  forgetMerge(); changed(); if (meta.view === 'pages') renderNote();
+  toast('Sorted A to Z', () => { state.order = was; for (const o of Object.values(was)) o.t = Date.now(); changed(); if (meta.view === 'pages') renderNote(); }, 15000);
+}
 /* Removes a note and leaves a tombstone saying which shared version was deleted. A note nobody else has needs none. */
 function removeNote(id, tomb) {
   const n = state.notes[id];
@@ -659,7 +691,8 @@ async function deleteNote(id) {
   const sub = descendants(id), name = n.title || 'Untitled';
   const ok = await ask({ title: `Delete “${name}”?`, text: sub.length ? `The ${plural(sub.length, 'note')} inside it ${sub.length === 1 ? 'goes' : 'go'} too.` : '', ok: 'Delete', danger: true });
   if (!ok || !state.notes[id]) return false;
-  const parent = T.parent[id];
+  const parent = T.parent[id], was = { currentId, sel: G.sel };
+  const gone = [id, ...sub].map(d => ({ n: state.notes[d], at: state.layout[d], fold: state.collapsed[d], tomb: state.deleted[d] }));
   for (const d of [id, ...sub]) removeNote(d);
   forgetMerge();
   const fallback = parent && state.notes[parent] ? parent : null;
@@ -667,6 +700,17 @@ async function deleteNote(id) {
   if (G.sel && !state.notes[G.sel]) G.sel = fallback;
   if (W.arm && !state.notes[W.arm]) W.arm = null;
   changed(); fillEditor(); renderNote();
+  toast(`Deleted “${clip(name, 40)}”` + (sub.length ? ` and ${plural(sub.length, 'note')} inside` : ''), () => {
+    for (const { n: x, at, fold, tomb } of gone) {
+      state.notes[x.id] = x;
+      if (at) state.layout[x.id] = at;
+      if (fold) state.collapsed[x.id] = fold;
+      if (tomb) state.deleted[x.id] = tomb; else delete state.deleted[x.id];
+    }
+    if (meta.view === 'pages' && was.currentId && state.notes[was.currentId]) { currentId = was.currentId; editing = false; }
+    if (was.sel && state.notes[was.sel]) G.sel = was.sel;
+    changed(); fillEditor(); renderNote();
+  }, 15000);
   return true;
 }
 function addLink(a, b) {

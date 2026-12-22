@@ -255,7 +255,7 @@ function markGraph() {
     focus = G.hover;
     hot = new Set([focus]);
     for (const e of G.edges) { if (e.a.id === focus) hot.add(e.b.id); else if (e.b.id === focus) hot.add(e.a.id); }
-  } else if (q) hot = new Set(G.nodes.filter(g => !g.hub && matches(state.notes[g.id], q)).map(g => g.id));
+  } else if (q) hot = new Set(G.nodes.filter((hit => g => !g.hub && hit(state.notes[g.id]))(matcher(q))).map(g => g.id));
   const lit = focus || (hot ? null : G.sel);
   svg.classList.toggle('dim', !!hot);
   for (const g of G.nodes) { g.el.classList.toggle('hot', !!hot && hot.has(g.id)); g.el.classList.toggle('sel', g.id === G.sel); }

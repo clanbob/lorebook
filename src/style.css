@@ -87,6 +87,8 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
 #tree .row:hover { background: var(--hover); }
 #tree .row[aria-current=true] { background: var(--press); }
 #tree .row.drop { box-shadow: inset 0 0 0 1px var(--accent); }
+#tree .row.before { box-shadow: 0 -2px 0 -0.5px var(--accent); border-radius: 0; }
+#tree .row.after { box-shadow: 0 2px 0 -0.5px var(--accent); border-radius: 0; }
 #tree .caret { width: 20px; height: 20px; flex: none; display: grid; place-items: center; background: none; padding: 0; border-radius: 5px; color: var(--muted); }
 #tree .caret:hover { color: var(--ink); background: none; }
 #tree .caret svg { transition: transform 120ms var(--ease); }
@@ -150,6 +152,7 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
 .head .actions #toggle { margin-left: 6px; min-width: 60px; }
 #tagrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 #tagrow:empty { display: none; }
+button.tag:hover { background: color-mix(in srgb, var(--c) 30%, transparent); }
 .tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; color: color-mix(in srgb, var(--c) 60%, var(--ink)); background: color-mix(in srgb, var(--c) 17%, transparent); }
 #fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
 #fields label, #fields .field, .fld { font-size: 12px; line-height: 16px; color: var(--muted); display: grid; gap: 4px; }
@@ -347,9 +350,12 @@ a.wiki.missing { color: var(--muted); }
 #markBar .name:hover { background: var(--press); }
 #pinPick { width: 248px; padding: 6px; display: grid; gap: 4px; }
 #pinList { display: grid; gap: 1px; max-height: 240px; overflow-y: auto; }
-#pinList button { width: 100%; height: 30px; padding: 0 8px; border-radius: 6px; background: none; display: flex; align-items: center; gap: 6px; text-align: left; color: var(--ink2); }
-#pinList button:hover, #pinList button[aria-current=true] { background: var(--press); color: var(--ink); }
-#pinList .t { overflow: hidden; text-overflow: ellipsis; }
+#linkPop { z-index: 8; width: 260px; padding: 4px; display: grid; gap: 1px; background: var(--raised); }
+#pinList button, #linkPop button { width: 100%; height: 30px; padding: 0 8px; border-radius: 6px; background: none; display: flex; align-items: center; gap: 6px; text-align: left; color: var(--ink2); }
+#linkPop button { justify-content: space-between; }
+#linkPop .c { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; flex-shrink: 2; }
+#pinList button:hover, #pinList button[aria-current=true], #linkPop button:hover, #linkPop button[aria-current=true] { background: var(--press); color: var(--ink); }
+#pinList .t, #linkPop .t { overflow: hidden; text-overflow: ellipsis; }
 
 /* Dialogs */
 dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line2); border-radius: 14px; padding: 20px; width: min(420px, 92vw); max-height: 88vh; overflow-y: auto; }
