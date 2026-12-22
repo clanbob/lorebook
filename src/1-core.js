@@ -30,6 +30,9 @@ const ICON = {
   trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
   graph: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="m8.4 6.4 7.2 1.2"/><path d="m6.8 8.4 2.4 7.2"/><path d="m16.4 9.9-4.8 6.2"/>',
   map: '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
+  up: '<path d="m18 15-6-6-6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  timeline: '<circle cx="12" cy="12" r="4"/><path d="M1 12h7"/><path d="M16 12h7"/>',
   pin: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
   cursor: '<path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/>',
   castle: '<path d="M4 21V9l2-1V4h3v3h2V4h2v3h2V4h3v4l2 1v12z"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/>',
@@ -74,6 +77,7 @@ const icon = (name, size) => `<svg class="ic" viewBox="0 0 24 24" width="${size 
            history (the versions of it that have been shared, newest last),
            syncedHash (its content when last shared), base (that content, kept while you have unshared edits).
    An order: for the notes inside one note (or at the 'top'), their ids as you arranged them and when. Notes not in it follow, A to Z.
+   A timeline: like a map, but what is on it are events, eras and rows. See 6-time.js.
    A map:  id, name, img (the picture it is drawn on, kept apart in the browser's database), w and h,
            items (stamps, note pins and pen strokes, each with the time it last changed), gone (when items were removed). */
 let meta = { name: '', view: 'pages', theme: 'slate', current: null, games: [] };
@@ -85,12 +89,13 @@ const G = { nodes: [], byId: new Map(), edges: [], k: 1, tx: 0, ty: 0, alpha: 0,
 const W = { k: 1, tx: 0, ty: 0, fitK: 1, tool: 'select', stamp: 'castle', size: 1, ink: 0, pen: 1,
   sel: null, arm: null, ptr: null, pick: null, space: false, undo: [], redo: [], fitted: false };
 
-function blankGame() { return { notes: {}, deleted: {}, layout: {}, collapsed: {}, order: {}, maps: {}, mapsGone: {}, curMap: null, log: [] }; }
+function blankGame() { return { notes: {}, deleted: {}, layout: {}, collapsed: {}, order: {}, maps: {}, mapsGone: {}, curMap: null, timelines: {}, timelinesGone: {}, curTimeline: null, log: [] }; }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const allNotes = () => Object.values(state.notes);
 const titleOf = id => (state.notes[id] && state.notes[id].title) || 'Untitled';
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
 const last = a => a[a.length - 1];
+const later = t => Math.max(Date.now(), (t || 0) + 1);          // now, or just after t when that was set by a computer whose clock is ahead
 const clip = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
 const byName = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
 const currentGame = () => meta.games.find(g => g.id === meta.current);
@@ -115,7 +120,7 @@ function trimHist(list) {
   let over = list.length - HIST_MAX;
   if (over <= 0) return list;
   const newest = new Map(list.filter(byDevice).sort().map(r => [madeBy(r), r]));
-  const out = list.filter(r => !(over > 0 && byDevice(r) && newest.get(madeBy(r)) !== r && over--));
+  const out = list.filter(r => !(over > 0 && byDevice(r) && newest.get(madeBy(r)) !== r && r !== last(list) && over--));
   return out.slice(-HIST_MAX);
 }
 /* Bytes as text and back. toB64 gives '' if they could not be read; fromB64 throws on text that is not base64. */
@@ -148,9 +153,9 @@ function hashOf(c) {
 }
 /* A short code for the whole game. Two copies that show the same code hold the same notes and maps. */
 function versionCode() {
-  const ids = Object.keys(state.notes).sort(), maps = Object.keys(state.maps).sort();
-  if (!ids.length && !maps.length) return '';
-  return H([...ids.map(id => id + ':' + hashOf(state.notes[id])), ...maps.map(id => mapSig(state.maps[id]))]).slice(0, 8);
+  const ids = Object.keys(state.notes).sort(), maps = Object.keys(state.maps).sort(), lines = Object.keys(state.timelines).sort();
+  if (!ids.length && !maps.length && !lines.length) return '';
+  return H([...ids.map(id => id + ':' + hashOf(state.notes[id])), ...maps.map(id => mapSig(state.maps[id])), ...lines.map(id => lineSig(state.timelines[id]))]).slice(0, 8);
 }
 const sectionId = name => 'sec-' + H([name.trim().toLowerCase()]);
 
@@ -186,6 +191,9 @@ function upgradeGame(g) {
   g.maps = cleanMaps(g.maps);
   g.mapsGone = cleanTimes(g.mapsGone);
   if (!g.maps[g.curMap]) g.curMap = null;
+  g.timelines = cleanBoards('timelines', g.timelines);
+  g.timelinesGone = cleanTimes(g.timelinesGone);
+  if (!g.timelines[g.curTimeline]) g.curTimeline = null;
 }
 function cleanOrder(raw) {
   const out = {};
@@ -198,9 +206,10 @@ function readGame(id) {
   try { s = JSON.parse(storeGet(GAME_KEY + id) || 'null'); } catch (e) { storageOk = false; }
   const g = blankGame();
   if (s && typeof s === 'object') {
-    for (const k of ['notes', 'deleted', 'layout', 'collapsed', 'order', 'maps', 'mapsGone']) if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) g[k] = s[k];
+    for (const k of ['notes', 'deleted', 'layout', 'collapsed', 'order', 'maps', 'mapsGone', 'timelines', 'timelinesGone']) if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) g[k] = s[k];
     if (Array.isArray(s.log)) g.log = s.log;
     if (typeof s.curMap === 'string') g.curMap = s.curMap;
+    if (typeof s.curTimeline === 'string') g.curTimeline = s.curTimeline;
   }
   upgradeGame(g);
   return g;
@@ -214,7 +223,7 @@ function loadAll() {
   if (m && Array.isArray(m.games)) {
     meta.name = typeof m.name === 'string' ? m.name : '';
     // before world maps existed, the graph was called the map
-    meta.view = m.v === 2 ? (['graph', 'map'].includes(m.view) ? m.view : 'pages') : (m.view === 'map' ? 'graph' : 'pages');
+    meta.view = m.v === 2 ? (['graph', 'map', 'time'].includes(m.view) ? m.view : 'pages') : (m.view === 'map' ? 'graph' : 'pages');
     meta.theme = THEMES.some(t => t[0] === m.theme) ? m.theme : 'slate';
     meta.games = m.games.filter(g => g && isId(g.id)).map(g => ({ id: g.id, title: String(g.title || NO_NAME).slice(0, 80),
       ...(typeof g.password === 'string' && g.password ? { password: g.password.slice(0, 80) } : {}),            // saved for exports, only on this device
@@ -653,6 +662,7 @@ function changed() {
   save(); index(); renderSide();
   if (meta.view === 'graph') syncGraph(); else G.dirty = true;
   if (meta.view === 'map') drawMarks();
+  if (meta.view === 'time') drawLine();
 }
 function createNote(props) {
   const now = Date.now();
@@ -701,17 +711,18 @@ function arrange(id, to, before) {
   ids.splice(i < 0 ? ids.length : i, 0, id);
   if ((T.parent[id] || null) !== to) edit(state.notes[id], n => { n.parent = to; });
   if (to) delete state.collapsed[to];
-  state.order[to || 'top'] = { ids, t: Date.now() };
+  const was = state.order[to || 'top'];
+  state.order[to || 'top'] = { ids, t: later(was && was.t) };
   forgetMerge(); changed();
   if (meta.view === 'pages') renderNote();
   return true;
 }
 /* Back to A to Z everywhere. The empty orders stay, so the change reaches other copies. */
 function sortAll() {
-  const was = state.order, now = Date.now();
-  state.order = Object.fromEntries(Object.keys(was).map(k => [k, { ids: [], t: now }]));
+  const was = state.order;
+  state.order = Object.fromEntries(Object.entries(was).map(([k, o]) => [k, { ids: [], t: later(o.t) }]));
   forgetMerge(); changed(); if (meta.view === 'pages') renderNote();
-  toast('Sorted A to Z', () => { state.order = was; for (const o of Object.values(was)) o.t = Date.now(); changed(); if (meta.view === 'pages') renderNote(); }, 15000);
+  toast('Sorted A to Z', () => { for (const [k, o] of Object.entries(was)) o.t = later(state.order[k] && state.order[k].t); state.order = was; changed(); if (meta.view === 'pages') renderNote(); }, 15000);
 }
 /* Removes a note and leaves a tombstone saying which shared version was deleted. A note nobody else has needs none. */
 function removeNote(id, tomb) {

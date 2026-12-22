@@ -71,11 +71,11 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
 #side { background: var(--side); display: flex; flex-direction: column; min-height: 0; height: 100vh; }
 #side header { padding: 12px 12px 8px; display: grid; gap: 8px; }
 .gamebox { position: relative; }
-#gameBtn, #mapBtn { width: 100%; height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 10px; text-align: left; font-weight: 700; font-size: 15px; }
+#gameBtn, #mapBtn, #timeBtn { width: 100%; height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 10px; text-align: left; font-weight: 700; font-size: 15px; }
 #gameBtn { background: none; }
 #gameBtn:hover { background: var(--hover); }
-#gameName, #mapName { overflow: hidden; text-overflow: ellipsis; }
-#gameBtn .ic, #mapBtn .ic { color: var(--muted); }
+#gameName, #mapName, #timeName { overflow: hidden; text-overflow: ellipsis; }
+#gameBtn .ic, #mapBtn .ic, #timeBtn .ic { color: var(--muted); }
 .menu {
   position: absolute; left: 0; right: 0; top: 42px; z-index: 20; display: grid; gap: 1px; padding: 4px; min-width: 200px;
   background: var(--raised); border: 1px solid var(--line2); border-radius: 10px;
@@ -85,7 +85,7 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
 .menu .t { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .menu .ic { color: var(--accent); }
 .menu hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
-.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border-radius: 9px; background: var(--hover); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: 2px; padding: 2px; border-radius: 9px; background: var(--hover); }
 .seg button { height: 28px; padding: 0; border-radius: 7px; background: none; font-size: 13px; color: var(--muted); }
 .seg button:hover { background: none; color: var(--ink); }
 .seg button[aria-selected=true] { background: var(--raised); color: var(--ink); font-weight: 600; }
@@ -274,7 +274,7 @@ a.wiki.missing { color: var(--muted); }
 .bar { position: absolute; z-index: 4; display: flex; align-items: center; gap: 2px; padding: 4px; background: var(--card); border: 1px solid var(--line2); border-radius: 10px; }
 
 /* Graph */
-#graphView, #mapView { position: absolute; inset: 0; overflow: hidden; }
+#graphView, #mapView, #timeView { position: absolute; inset: 0; overflow: hidden; }
 #graph, #world { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
 #graph { cursor: grab; }
 #graph:focus, #world:focus { outline: none; }
@@ -342,11 +342,11 @@ a.wiki.missing { color: var(--muted); }
 .pf .n { fill: var(--pn, #c9573f); } .pf .l { stroke: var(--pc, #f6efdc); } .pf .v { stroke: var(--pb, #6298c6); }
 .pf.halo { --pi: #f6efdc; --pc: #f6efdc; --pr: #f6efdc; --pg: #f6efdc; --pb: #f6efdc; --ps: #f6efdc; --pw: #f6efdc; --py: #f6efdc; --pn: #f6efdc; }
 .pf.halo * { stroke-width: 8.5; }
-#mapEmpty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
-#mapEmpty button { height: 38px; padding: 0 16px; }
-#mapTop { position: absolute; left: 12px; top: 12px; z-index: 6; width: 220px; }
-#mapBtn { background: var(--card); border: 1px solid var(--line); }
-#mapBtn:hover { background: var(--raised); }
+#mapEmpty, #timeEmpty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
+#mapEmpty button, #timeEmpty button { height: 38px; padding: 0 16px; }
+#mapTop, #timeTop { position: absolute; left: 12px; top: 12px; z-index: 6; width: 220px; }
+#mapBtn, #timeBtn { background: var(--card); border: 1px solid var(--line); }
+#mapBtn:hover, #timeBtn:hover { background: var(--raised); }
 #toolOpts { left: 62px; top: 62px; }
 .stamps { display: grid; grid-template-columns: repeat(6, 38px); gap: 4px; }
 .stamps button { width: 38px; height: 38px; padding: 2px; border-radius: 7px; background: var(--paper); }
@@ -373,6 +373,69 @@ a.wiki.missing { color: var(--muted); }
 #linkPop .c { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; flex-shrink: 2; }
 #pinList button:hover, #pinList button[aria-current=true], #linkPop button:hover, #linkPop button[aria-current=true] { background: var(--press); color: var(--ink); }
 #pinList .t, #linkPop .t { overflow: hidden; text-overflow: ellipsis; }
+#pinList .c { margin-left: auto; padding-left: 6px; font-size: 12px; color: var(--muted); }
+
+/* Timeline */
+#timeView { background: var(--side); }
+#timeTop { width: 200px; }
+#timeTools { left: 222px; height: 38px; padding: 2px; align-items: center; }
+#timeTools button:not(.icon) { background: none; padding: 0 10px; font-size: 13px; }
+#timeTools button:not(.icon):hover { background: var(--press); }
+#timeTools hr { height: 18px; margin: 0 4px; border-top: 0; border-left: 1px solid var(--line); }
+#tlBoard { position: absolute; inset: 62px 0 0; overflow: hidden; border-top: 1px solid var(--line); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+#tlBoard:focus { outline: none; }
+#tlBoard.panning { cursor: grabbing; }
+#tlBoard.arm { cursor: crosshair; }
+#tlBands i { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--c) 6%, transparent); }
+#tlLines i { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+#tlHead { position: absolute; left: 0; right: 0; top: 0; height: var(--head); z-index: 2; background: var(--side); }
+#tlGrid i { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line); }
+#tlAxis span { position: absolute; margin-left: 6px; top: 4px; font: 12px/16px var(--sans); color: var(--muted); white-space: nowrap; }
+.ev, .era { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; cursor: pointer; }
+.ev { height: 40px; padding: 4px 8px 0 12px; border-radius: 7px; background: color-mix(in srgb, var(--c) 18%, var(--card)); }
+.ev::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); }
+.ev.span::before { bottom: auto; height: 4px; width: var(--len); min-width: 4px; }
+.ev.span { padding-top: 6px; }
+.ev b, .ev small, .era b, .era small { overflow: hidden; text-overflow: ellipsis; }
+.ev b { display: block; font: 600 13px/16px var(--sans); }
+.ev small { display: block; font: 12px/16px var(--sans); color: var(--ink2); }
+.ev:not(:has(small:not(:empty))) b { line-height: 31px; }
+.ev:hover { background: color-mix(in srgb, var(--c) 28%, var(--card)); }
+.ev.sel, .era.sel { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.ev.off { opacity: .22; }
+.ev.live { z-index: 3; cursor: grabbing; }
+.ev.cut { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.era { height: 22px; padding: 3px 8px 0; border-radius: 5px; background: color-mix(in srgb, var(--c) 26%, var(--side)); display: flex; flex-wrap: wrap; gap: 8px; }      /* no room for the date: it wraps out of sight */
+.era b { font: 600 12px/16px var(--sans); }
+.era small { font: 12px/16px var(--sans); color: var(--ink2); }
+.ev i, .era i { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; }
+.ev i[data-edge=l], .era i[data-edge=l] { left: 0; }
+.ev:not(.span) i[data-edge=l], .cut i[data-edge=l] { display: none; }
+.ev i[data-edge=r], .era i[data-edge=r] { right: 0; }
+.ev.span i[data-edge=r] { right: auto; left: max(8px, calc(var(--len) - 8px)); }
+#tlLabels button {
+  position: absolute; left: 0; width: var(--gut); z-index: 3; border-radius: 0; padding: 12px 10px 0 14px; display: flex; align-items: flex-start; text-align: left;
+  background: var(--side); border-right: 1px solid var(--line); border-left: 4px solid var(--c, transparent); border-top: 1px solid var(--line); font-weight: 600; font-size: 13px; opacity: 1;
+}
+#tlLabels button:first-child { border-top-color: transparent; }
+#tlLabels button:not(:disabled):hover, #tlLabels button.sel { background: var(--card); }
+#tlLabels span { overflow: hidden; text-overflow: ellipsis; }
+#tlBoard::before { content: ''; position: absolute; left: 0; top: 0; z-index: 4; width: var(--gut, 0); height: var(--head, 0); background: var(--side); }
+#tlHint { position: absolute; left: 0; right: 0; top: 40%; text-align: center; color: var(--muted); pointer-events: none; }
+#tlGhost { z-index: 5; height: 32px; padding: 8px 10px 0 12px; font: 600 13px/16px var(--sans); opacity: .8; pointer-events: none; max-width: 240px; text-overflow: ellipsis; }
+#timeEdit { width: 292px; z-index: 6; display: grid; gap: 8px; padding: 10px; }
+#timeEdit .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.picks2 { display: flex; gap: 6px; align-items: center; }
+.picks2 button { width: 22px; height: 22px; padding: 0; border-radius: 6px; background: var(--c); }
+.picks2 button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--c); }
+.picks2 .auto { width: auto; padding: 0 8px; background: var(--hover); color: var(--ink2); font-size: 12px; }
+.picks2 .auto[aria-pressed=true] { background: var(--raised); color: var(--ink); box-shadow: 0 0 0 1px var(--line2); }
+#timeEdit .acts { display: flex; align-items: center; gap: 2px; }
+#timeEdit .acts span { flex: 1; }
+#timeEdit .name { max-width: 190px; overflow: hidden; text-overflow: ellipsis; padding: 0 10px; }
+.tag.when { gap: 6px; color: var(--ink); background: var(--hover); }
+.tag.when .ic { color: var(--muted); }
+.tag.when span { color: var(--muted); }
 
 /* Dialogs */
 dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line2); border-radius: 14px; padding: 20px; width: min(420px, 92vw); max-height: 88vh; overflow-y: auto; }
@@ -507,6 +570,7 @@ dialog.big > footer { display: flex; align-items: center; gap: 8px; padding: 12p
       <button id="viewPages" role="tab" aria-selected="true">Notes</button>
       <button id="viewGraph" role="tab" aria-selected="false">Graph</button>
       <button id="viewMap" role="tab" aria-selected="false">Map</button>
+      <button id="viewTime" role="tab" aria-selected="false">Timeline</button>
     </div>
     <input type="search" id="search" placeholder="Search" aria-label="Search">
     <button class="primary" id="newNote"><span>New note</span><span id="newWhere"></span></button>
@@ -642,6 +706,37 @@ dialog.big > footer { display: flex; align-items: center; gap: 8px; padding: 12p
     </div>
   </section>
 
+  <section id="timeView" hidden>
+    <div id="tlBoard" tabindex="0" role="application" aria-label="Timeline">
+      <div id="tlGrid"></div>
+      <div id="tlBands"></div>
+      <div id="tlLines"></div>
+      <div id="tlHead"><div id="tlAxis"></div><div id="tlEras"></div></div>
+      <div id="tlEvents"></div>
+      <div id="tlLabels"></div>
+      <div id="tlHint">Drag a note here, or double-click</div>
+      <div id="tlGhost" class="ev" hidden></div>
+    </div>
+    <div id="timeEmpty" hidden><button class="primary" id="timeNew">New timeline</button></div>
+    <div id="timeTop" class="gamebox" hidden>
+      <button id="timeBtn" aria-haspopup="menu" aria-expanded="false" title="Timelines"><span id="timeName"></span></button>
+      <div id="timeMenu" class="menu" role="menu" hidden></div>
+    </div>
+    <div id="timeTools" class="tools" hidden>
+      <button data-do="event" title="New event (N)">Event</button>
+      <button data-do="era" title="New era">Era</button>
+      <button data-do="row" title="New row">Row</button>
+      <hr>
+      <button class="icon" id="timeUndo" data-do="undo" aria-label="Undo" title="Undo (Ctrl+Z)"></button>
+      <button class="icon" id="timeRedo" data-do="redo" aria-label="Redo" title="Redo (Ctrl+Y)"></button>
+      <hr>
+      <button class="icon" id="timeOut" data-do="out" aria-label="Zoom out" title="Zoom out (-)"></button>
+      <button class="icon" id="timeIn" data-do="in" aria-label="Zoom in" title="Zoom in (+)"></button>
+      <button class="icon" id="timeFit" data-do="fit" aria-label="Fit" title="Fit (F)"></button>
+    </div>
+    <div id="timeEdit" class="pop" hidden></div>
+  </section>
+
   <div id="toast" hidden role="status">
     <span id="toastText"></span>
     <button id="toastUndo">Undo</button>
@@ -670,7 +765,7 @@ dialog.big > footer { display: flex; align-items: center; gap: 8px; padding: 12p
       <label class="opt"><input type="radio" name="scope" value="all" checked> <span>Everything</span></label>
       <label class="opt" id="exSubRow"><input type="radio" name="scope" value="sub"> <span id="exSub"></span></label>
       <label class="opt" id="exNoteRow"><input type="radio" name="scope" value="note"> <span id="exNote"></span></label>
-      <label class="opt gap" id="exMapsRow"><input type="checkbox" id="exMaps" checked> <span>Maps</span></label>
+      <label class="opt gap" id="exMapsRow"><input type="checkbox" id="exMaps" checked> <span id="exMapsText">Maps</span></label>
     </div>
     <div class="fld"><label for="exPass">Password</label>
       <div class="pass"><input type="text" id="exPass" maxlength="80" placeholder="Optional" autocomplete="off" spellcheck="false"><button type="button" id="exMake">Generate</button></div>
@@ -773,6 +868,9 @@ const ICON = {
   trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
   graph: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="m8.4 6.4 7.2 1.2"/><path d="m6.8 8.4 2.4 7.2"/><path d="m16.4 9.9-4.8 6.2"/>',
   map: '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
+  up: '<path d="m18 15-6-6-6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  timeline: '<circle cx="12" cy="12" r="4"/><path d="M1 12h7"/><path d="M16 12h7"/>',
   pin: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
   cursor: '<path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/>',
   castle: '<path d="M4 21V9l2-1V4h3v3h2V4h2v3h2V4h3v4l2 1v12z"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/>',
@@ -817,6 +915,7 @@ const icon = (name, size) => `<svg class="ic" viewBox="0 0 24 24" width="${size 
            history (the versions of it that have been shared, newest last),
            syncedHash (its content when last shared), base (that content, kept while you have unshared edits).
    An order: for the notes inside one note (or at the 'top'), their ids as you arranged them and when. Notes not in it follow, A to Z.
+   A timeline: like a map, but what is on it are events, eras and rows. See 6-time.js.
    A map:  id, name, img (the picture it is drawn on, kept apart in the browser's database), w and h,
            items (stamps, note pins and pen strokes, each with the time it last changed), gone (when items were removed). */
 let meta = { name: '', view: 'pages', theme: 'slate', current: null, games: [] };
@@ -828,12 +927,13 @@ const G = { nodes: [], byId: new Map(), edges: [], k: 1, tx: 0, ty: 0, alpha: 0,
 const W = { k: 1, tx: 0, ty: 0, fitK: 1, tool: 'select', stamp: 'castle', size: 1, ink: 0, pen: 1,
   sel: null, arm: null, ptr: null, pick: null, space: false, undo: [], redo: [], fitted: false };
 
-function blankGame() { return { notes: {}, deleted: {}, layout: {}, collapsed: {}, order: {}, maps: {}, mapsGone: {}, curMap: null, log: [] }; }
+function blankGame() { return { notes: {}, deleted: {}, layout: {}, collapsed: {}, order: {}, maps: {}, mapsGone: {}, curMap: null, timelines: {}, timelinesGone: {}, curTimeline: null, log: [] }; }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const allNotes = () => Object.values(state.notes);
 const titleOf = id => (state.notes[id] && state.notes[id].title) || 'Untitled';
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
 const last = a => a[a.length - 1];
+const later = t => Math.max(Date.now(), (t || 0) + 1);          // now, or just after t when that was set by a computer whose clock is ahead
 const clip = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
 const byName = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
 const currentGame = () => meta.games.find(g => g.id === meta.current);
@@ -858,7 +958,7 @@ function trimHist(list) {
   let over = list.length - HIST_MAX;
   if (over <= 0) return list;
   const newest = new Map(list.filter(byDevice).sort().map(r => [madeBy(r), r]));
-  const out = list.filter(r => !(over > 0 && byDevice(r) && newest.get(madeBy(r)) !== r && over--));
+  const out = list.filter(r => !(over > 0 && byDevice(r) && newest.get(madeBy(r)) !== r && r !== last(list) && over--));
   return out.slice(-HIST_MAX);
 }
 /* Bytes as text and back. toB64 gives '' if they could not be read; fromB64 throws on text that is not base64. */
@@ -891,9 +991,9 @@ function hashOf(c) {
 }
 /* A short code for the whole game. Two copies that show the same code hold the same notes and maps. */
 function versionCode() {
-  const ids = Object.keys(state.notes).sort(), maps = Object.keys(state.maps).sort();
-  if (!ids.length && !maps.length) return '';
-  return H([...ids.map(id => id + ':' + hashOf(state.notes[id])), ...maps.map(id => mapSig(state.maps[id]))]).slice(0, 8);
+  const ids = Object.keys(state.notes).sort(), maps = Object.keys(state.maps).sort(), lines = Object.keys(state.timelines).sort();
+  if (!ids.length && !maps.length && !lines.length) return '';
+  return H([...ids.map(id => id + ':' + hashOf(state.notes[id])), ...maps.map(id => mapSig(state.maps[id])), ...lines.map(id => lineSig(state.timelines[id]))]).slice(0, 8);
 }
 const sectionId = name => 'sec-' + H([name.trim().toLowerCase()]);
 
@@ -929,6 +1029,9 @@ function upgradeGame(g) {
   g.maps = cleanMaps(g.maps);
   g.mapsGone = cleanTimes(g.mapsGone);
   if (!g.maps[g.curMap]) g.curMap = null;
+  g.timelines = cleanBoards('timelines', g.timelines);
+  g.timelinesGone = cleanTimes(g.timelinesGone);
+  if (!g.timelines[g.curTimeline]) g.curTimeline = null;
 }
 function cleanOrder(raw) {
   const out = {};
@@ -941,9 +1044,10 @@ function readGame(id) {
   try { s = JSON.parse(storeGet(GAME_KEY + id) || 'null'); } catch (e) { storageOk = false; }
   const g = blankGame();
   if (s && typeof s === 'object') {
-    for (const k of ['notes', 'deleted', 'layout', 'collapsed', 'order', 'maps', 'mapsGone']) if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) g[k] = s[k];
+    for (const k of ['notes', 'deleted', 'layout', 'collapsed', 'order', 'maps', 'mapsGone', 'timelines', 'timelinesGone']) if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) g[k] = s[k];
     if (Array.isArray(s.log)) g.log = s.log;
     if (typeof s.curMap === 'string') g.curMap = s.curMap;
+    if (typeof s.curTimeline === 'string') g.curTimeline = s.curTimeline;
   }
   upgradeGame(g);
   return g;
@@ -957,7 +1061,7 @@ function loadAll() {
   if (m && Array.isArray(m.games)) {
     meta.name = typeof m.name === 'string' ? m.name : '';
     // before world maps existed, the graph was called the map
-    meta.view = m.v === 2 ? (['graph', 'map'].includes(m.view) ? m.view : 'pages') : (m.view === 'map' ? 'graph' : 'pages');
+    meta.view = m.v === 2 ? (['graph', 'map', 'time'].includes(m.view) ? m.view : 'pages') : (m.view === 'map' ? 'graph' : 'pages');
     meta.theme = THEMES.some(t => t[0] === m.theme) ? m.theme : 'slate';
     meta.games = m.games.filter(g => g && isId(g.id)).map(g => ({ id: g.id, title: String(g.title || NO_NAME).slice(0, 80),
       ...(typeof g.password === 'string' && g.password ? { password: g.password.slice(0, 80) } : {}),            // saved for exports, only on this device
@@ -1396,6 +1500,7 @@ function changed() {
   save(); index(); renderSide();
   if (meta.view === 'graph') syncGraph(); else G.dirty = true;
   if (meta.view === 'map') drawMarks();
+  if (meta.view === 'time') drawLine();
 }
 function createNote(props) {
   const now = Date.now();
@@ -1444,17 +1549,18 @@ function arrange(id, to, before) {
   ids.splice(i < 0 ? ids.length : i, 0, id);
   if ((T.parent[id] || null) !== to) edit(state.notes[id], n => { n.parent = to; });
   if (to) delete state.collapsed[to];
-  state.order[to || 'top'] = { ids, t: Date.now() };
+  const was = state.order[to || 'top'];
+  state.order[to || 'top'] = { ids, t: later(was && was.t) };
   forgetMerge(); changed();
   if (meta.view === 'pages') renderNote();
   return true;
 }
 /* Back to A to Z everywhere. The empty orders stay, so the change reaches other copies. */
 function sortAll() {
-  const was = state.order, now = Date.now();
-  state.order = Object.fromEntries(Object.keys(was).map(k => [k, { ids: [], t: now }]));
+  const was = state.order;
+  state.order = Object.fromEntries(Object.entries(was).map(([k, o]) => [k, { ids: [], t: later(o.t) }]));
   forgetMerge(); changed(); if (meta.view === 'pages') renderNote();
-  toast('Sorted A to Z', () => { state.order = was; for (const o of Object.values(was)) o.t = Date.now(); changed(); if (meta.view === 'pages') renderNote(); }, 15000);
+  toast('Sorted A to Z', () => { for (const [k, o] of Object.entries(was)) o.t = later(state.order[k] && state.order[k].t); state.order = was; changed(); if (meta.view === 'pages') renderNote(); }, 15000);
 }
 /* Removes a note and leaves a tombstone saying which shared version was deleted. A note nobody else has needs none. */
 function removeNote(id, tomb) {
@@ -1566,7 +1672,7 @@ function toggleMenu(btn, menu, html) {
   btn.setAttribute('aria-expanded', 'true');
 }
 function closeMenus() {
-  for (const [b, m] of [['gameBtn', 'gameMenu'], ['mapBtn', 'mapMenu']]) { $(m).hidden = true; $(b).setAttribute('aria-expanded', 'false'); }
+  for (const [b, m] of [['gameBtn', 'gameMenu'], ['mapBtn', 'mapMenu'], ['timeBtn', 'timeMenu']]) { $(m).hidden = true; $(b).setAttribute('aria-expanded', 'false'); }
   $('graphKeys').hidden = true; $('keysBtn').setAttribute('aria-expanded', 'false');
 }
 
@@ -1589,7 +1695,7 @@ function switchGame(id, dropOld) {
   state = readGame(id); BK.saves = saves;
   currentId = null; editing = false; query = ''; $('search').value = '';
   undoSnap = null; hideToast();
-  resetGraph(); resetWorld();
+  resetGraph(); resetWorld(); resetTime();
   index(); renderGame();
   setView(meta.view, true);
   renderNote(); saveNow();
@@ -1614,8 +1720,8 @@ async function renameGame() {
   if (t) setGameTitle(t);
 }
 async function deleteGame() {
-  const g = currentGame(), n = Object.keys(state.notes).length, m = Object.keys(state.maps).length;
-  const what = [n ? plural(n, 'note') : '', m ? plural(m, 'map') : ''].filter(Boolean).join(' and ');
+  const g = currentGame(), n = Object.keys(state.notes).length, m = Object.keys(state.maps).length, l = Object.keys(state.timelines).length;
+  const what = [n ? plural(n, 'note') : '', m ? plural(m, 'map') : '', l ? plural(l, 'timeline') : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1');
   const ok = await ask({ title: `Delete “${g.title}”?`, text: what ? `Its ${what} will be removed from this computer.` : '', ok: 'Delete', danger: true });
   if (!ok) return;
   meta.games = meta.games.filter(x => x.id !== g.id);
@@ -1626,7 +1732,7 @@ async function deleteGame() {
 
 /* ---------- sidebar ---------- */
 /* The note the list should mark: the one open, the one selected in the graph, or the one picked on the map. */
-const activeId = () => meta.view === 'graph' ? G.sel : meta.view === 'map' ? worldNote() : currentId;
+const activeId = () => meta.view === 'graph' ? G.sel : meta.view === 'map' ? worldNote() : meta.view === 'time' ? lineNote() : currentId;
 /* What a search finds: notes with the words in them, or with "#tag", the notes with that tag (or, while it is being typed, tags that start that way). */
 function matcher(q) {
   const tag = q[0] === '#' ? q.slice(1).trim() : '';
@@ -1634,7 +1740,7 @@ function matcher(q) {
   const whole = allNotes().some(n => n.tags.some(t => t.toLowerCase() === tag));
   return n => n.tags.some(t => whole ? t.toLowerCase() === tag : t.toLowerCase().startsWith(tag));
 }
-function setSearch(q) { $('search').value = query = q; renderSide(); if (meta.view === 'graph') markGraph(); }
+function setSearch(q) { $('search').value = query = q; renderSide(); if (meta.view === 'graph') markGraph(); if (meta.view === 'time') markLine(); }
 function renderSide() {
   const q = query.trim().toLowerCase(), act = activeId();
   let html = '';
@@ -1664,6 +1770,7 @@ function renderSide() {
 function goTo(id) {
   if (meta.view === 'graph') { selectNode(id); centerOn(id); }
   else if (meta.view === 'map') worldGoTo(id);
+  else if (meta.view === 'time') lineGoTo(id);
   else openNote(id);
 }
 function goHome() {
@@ -1692,10 +1799,11 @@ function setView(v, keep) {
   if (v !== 'pages' && currentId && dropIfEmpty(currentId)) { currentId = null; editing = false; index(); G.dirty = true; renderNote(); }
   meta.view = v;
   closeMenus();
-  $('pageView').hidden = v !== 'pages'; $('graphView').hidden = v !== 'graph'; $('mapView').hidden = v !== 'map';
-  $('viewPages').setAttribute('aria-selected', v === 'pages'); $('viewGraph').setAttribute('aria-selected', v === 'graph'); $('viewMap').setAttribute('aria-selected', v === 'map');
+  $('pageView').hidden = v !== 'pages'; $('graphView').hidden = v !== 'graph'; $('mapView').hidden = v !== 'map'; $('timeView').hidden = v !== 'time';
+  $('viewPages').setAttribute('aria-selected', v === 'pages'); $('viewGraph').setAttribute('aria-selected', v === 'graph'); $('viewMap').setAttribute('aria-selected', v === 'map'); $('viewTime').setAttribute('aria-selected', v === 'time');
   if (v === 'graph') showGraph();
   else if (v === 'map') showWorld();
+  else if (v === 'time') showTime();
   else if (!keep && from === 'graph' && G.sel && G.sel !== currentId && state.notes[G.sel]) return openNote(G.sel);
   renderSide(); save();
 }
@@ -1754,7 +1862,7 @@ function renderNote() {
   $('pageView').style.setProperty('--c', PALETTE[colorIndex(n.id)]);
   $('runhead').innerHTML = `<a class="crumb" data-home="1" tabindex="0" role="link">${esc(currentGame().title)}</a>` +
     pathOf(n.id).map(id => '<span class="sep">/</span>' + linkTo(id, 'crumb')).join('');
-  $('tagrow').innerHTML = editing ? '' : n.tags.map(t => `<button class="tag" data-tag="${esc(t)}" title="Notes tagged ${esc(t)}">${esc(t)}</button>`).join('');
+  $('tagrow').innerHTML = whenHtml(n.id) + (editing ? '' : n.tags.map(t => `<button class="tag" data-tag="${esc(t)}" title="Notes tagged ${esc(t)}">${esc(t)}</button>`).join(''));
   $('editWrap').hidden = !editing; $('view').hidden = editing; $('fields').hidden = !editing;
   $('toggle').textContent = editing ? 'Done' : 'Edit';
   $('toggle').className = editing ? 'primary' : '';
@@ -1797,6 +1905,8 @@ function pageClick(e) {
     const add = e.target.closest('[data-add]'), un = e.target.closest('[data-unlink]'), box = e.target.closest('#view li.task');
     const tag = e.target.closest('[data-tag]');
     if (tag) return setSearch('#' + tag.dataset.tag);
+    const ev = e.target.closest('[data-event]');
+    if (ev) return showOnLine(ev.dataset.line, ev.dataset.event);
     if (add) return addNote(add.dataset.add || null);
     if (un) return removeLink(currentId, un.dataset.unlink);
     if (box && e.target === box && e.clientX < box.getBoundingClientRect().left) return toggleTask(+box.dataset.line);
@@ -2181,7 +2291,7 @@ function buildExport(notes, scope, withMaps) {
       createdAt: n.createdAt, updatedAt: n.updatedAt, editedBy: n.editedBy, history: n.history, undeleted: n.undeleted })),
     deleted: state.deleted, layout, order: state.order
   };
-  if (withMaps) { data.maps = state.maps; data.mapsGone = state.mapsGone; }
+  if (withMaps) { data.maps = state.maps; data.mapsGone = state.mapsGone; data.timelines = state.timelines; data.timelinesGone = state.timelinesGone; }
   return data;
 }
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32);
@@ -2194,12 +2304,13 @@ function download(text, ...name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 function openExport() {
-  const total = allNotes().length, maps = mapList().length, cur = state.notes[activeId()];
+  const total = allNotes().length, lines = lineList().length, maps = mapList().length + lines, cur = state.notes[activeId()];
   if (!total && !maps) { ask({ title: 'Nothing to export yet', only: true }); return; }
   const sub = cur ? descendants(cur.id).length : 0, name = cur ? cur.title || 'Untitled' : '';
   exportTarget = cur ? cur.id : null;
   $('exSubRow').hidden = !sub; $('exSub').textContent = `“${name}” and what is inside`;
   $('exNoteRow').hidden = !cur; $('exNote').textContent = `Only “${name}”`;
+  $('exMapsText').textContent = lines ? lines < maps ? 'Maps and timelines' : 'Timelines' : 'Maps';
   $('exMapsRow').hidden = !maps; $('exMaps').checked = true; $('exMaps').disabled = false;
   const saved = currentGame().password || '';
   $('exPass').value = saved; $('exSave').checked = !!saved;
@@ -2213,7 +2324,7 @@ async function doExport() {
   let notes = allNotes(), label = 'all', what = 'everything';
   if (scope === 'note' && n) { notes = [n]; label = n.title || 'note'; what = `“${n.title || 'Untitled'}”`; }
   else if (scope === 'sub' && n) { notes = [n, ...descendants(n.id).map(id => state.notes[id])]; label = n.title || 'notes'; what = `“${n.title || 'Untitled'}” and what is inside`; }
-  const withMaps = label === 'all' && $('exMaps').checked && mapList().length > 0;
+  const withMaps = label === 'all' && $('exMaps').checked && mapList().length + lineList().length > 0;
   forgetMerge();                                      // once others may have it, a merge can no longer be undone here alone
   const data = buildExport(notes, notes.length === allNotes().length ? 'all' : 'part', withMaps);
   const pics = [...(withMaps ? mapList().map(m => m.img).filter(Boolean) : []), ...notes.flatMap(x => picsIn(x.body))];
@@ -2225,7 +2336,7 @@ async function doExport() {
     download(locked, 'encrypted');                    // no titles in the name, since anyone can read it
   } else download(text, slug(data.game.title) || 'game', slug(label) || 'notes');
   if (!keep) delete g.password; else if (password) setPassword(g, password);
-  logEvent(`Exported ${what}${withMaps ? ', with maps' : ''}${password ? ', encrypted' : ''}`);
+  logEvent(`Exported ${what}${withMaps && mapList().length ? ', with maps' : ''}${withMaps && lineList().length ? ', with timelines' : ''}${password ? ', encrypted' : ''}`);
   save();
 }
 function openSettings() {
@@ -2384,7 +2495,8 @@ function finalContent(it) {
   if (it.body) M.body = it.body.manual != null ? it.body.manual : assemble(it.body.chunks);
   return M;
 }
-const mergeHist = (a, b) => { const out = a.slice(); for (const h of b) if (!out.includes(h)) out.push(h); return trimHist(out); };
+/* Two lists as one. The last of b stays last: it names the text the note has from here on, which is what the next merge goes by. */
+const mergeHist = (a, b) => trimHist([...new Set([...a, ...b])].filter(h => h !== last(b)).concat(b.slice(-1)));
 
 /* ---------- reading a file ---------- */
 function cleanNote(raw) {
@@ -2501,7 +2613,7 @@ function planMerge(data, fileName, bases = new Map()) {
     const hL = hashOf(L), S = last(L.history), knew = histHas(L.history, revR);
     if (hL === hR) { if (!knew || revR === S) plan.same.push(R); else plan.older++; }
     else if (knew) plan.older++;                                   // theirs is a version you already had
-    else if (S && histHas(R.history, S) && L.syncedHash === hL) plan.items.push({ id: R.id, kind: 'update', L: content(L), R });
+    else if (S && histHas(R.history, S) && L.syncedHash === hL && (!bases.has(R.id) || hashOf(bases.get(R.id)) === hL)) plan.items.push({ id: R.id, kind: 'update', L: content(L), R });
     else {                                                         // both moved on
       const B = bases.get(R.id) || null;
       const m = merge3(B, content(L), content(R));
@@ -2542,7 +2654,7 @@ function settled(it) {
 /* ---------- applying a merge ---------- */
 /* how: nothing for a merge someone reviewed, true to say nothing about it, 'sync' for one that came in from the shared folder by itself. */
 function applyMerge(plan, how) {
-  const bySelf = how === 'sync', snap = how ? '' : JSON.stringify(state), count = { add: 0, update: 0, merge: 0, settled: 0, delete: 0, maps: 0 };
+  const bySelf = how === 'sync', snap = how ? '' : JSON.stringify(state), count = { add: 0, update: 0, merge: 0, settled: 0, delete: 0, maps: 0, timelines: 0 };
   for (const R of Object.values(plan.incoming)) {
     const L = state.notes[R.id];
     if (!L || !histHas(L.history, last(R.history))) keepRev(R.id, last(R.history), R, R.history);
@@ -2566,7 +2678,7 @@ function applyMerge(plan, how) {
   }
   for (const a of plan.absorb) { const L = state.notes[a.id]; if (L) combine(L, a.R, a.merged); }
   for (const it of plan.items) {
-    if (isMapItem(it)) { applyMapItem(it, plan); count.maps++; continue; }
+    if (isMapItem(it)) { applyMapItem(it, plan); count[it.b]++; continue; }
     const L = state.notes[it.id], R = it.R;
     if (it.kind === 'add') { adopt(R); count.add++; }
     else if (it.kind === 'revive') {
@@ -2601,7 +2713,10 @@ function applyMerge(plan, how) {
     state.layout[id] = { x: cap(l.x), y: cap(l.y), p: l.p ? 1 : 0 };
   }
   let moved = false;
-  for (const [key, o] of Object.entries(plan.order)) if (!state.order[key] || o.t > state.order[key].t) { state.order[key] = o; moved = true; }     // whoever arranged them last
+  for (const [key, o] of Object.entries(plan.order)) {          // whoever arranged them last; at the very same moment, everybody has to pick the same one
+    const mine = state.order[key];
+    if (!mine || o.t > mine.t || (o.t === mine.t && o.ids.join() > mine.ids.join())) { state.order[key] = o; moved = true; }
+  }
   const parts = [];
   if (count.add) parts.push(count.add + ' new');
   if (count.update) parts.push(count.update + ' changed');
@@ -2609,6 +2724,7 @@ function applyMerge(plan, how) {
   if (count.settled) parts.push(count.settled + ' settled');
   if (count.delete) parts.push(count.delete + ' deleted');
   if (count.maps) parts.push(plural(count.maps, 'map'));
+  if (count.timelines) parts.push(plural(count.timelines, 'timeline'));
   if (bySelf) {
     if (!parts.length && !moved) return save();
     const said = `From ${plan.from}: ${parts.join(', ') || 'new order'}`;
@@ -2619,18 +2735,21 @@ function applyMerge(plan, how) {
     undoSnap = { game: meta.current, json: snap, from: plan.from };
     toast('Merged: ' + parts.join(', '), undoMerge);
   }
-  afterBulkChange(bySelf, count.maps > 0);
+  afterBulkChange(bySelf, count.maps > 0, count.timelines > 0);
 }
 /* bySelf: the change came in by itself, so the note being written in and the map being worked on are left as they are. */
-function afterBulkChange(bySelf, maps) {
+function afterBulkChange(bySelf, maps, lines) {
   index();
   if (currentId && !state.notes[currentId]) { currentId = null; editing = false; }
   if (G.sel && !state.notes[G.sel]) G.sel = null;
   if (!bySelf || maps) Object.assign(W, { sel: null, arm: null, undo: [], redo: [] });
+  if (!bySelf || lines) Object.assign(TL, { undo: [], redo: [] });
+  if (!bySelf) { selectLine(null); TL.arm = null; }
   changed();
   if (!bySelf || !editing) fillEditor();
   renderNote();
   if (meta.view === 'map' && (!bySelf || maps)) showWorld();
+  if (meta.view === 'time' && (!bySelf || lines)) showTime();
 }
 function undoMerge() {
   const u = undoSnap;
@@ -2742,21 +2861,21 @@ const MARK_ICON = { todo: 'alert', ok: 'check', add: 'plus', update: 'pen', merg
 const markOf = it => isClash(it) ? (settled(it) ? 'ok' : 'todo') : it.kind;
 function renderMergeList() {
   const groups = [['Needs you', isClash], ['New', it => it.kind === 'add'], ['Changed', it => it.kind === 'update'],
-    ['Combined', it => it.kind === 'merge'], ['Deleted', it => it.kind === 'delete'], ['Maps', isMapItem]];
+    ['Combined', it => it.kind === 'merge'], ['Deleted', it => it.kind === 'delete'], ['Maps', it => it.b === 'maps'], ['Timelines', it => it.b === 'timelines']];
   let html = '';
   for (const [label, test] of groups) {
     const rows = MG.plan.items.map((it, i) => [it, i]).filter(([it]) => test(it));
     if (!rows.length) continue;
     html += `<div class="grp cap">${label}<span class="n">${rows.length}</span></div>` + rows.map(([it, i]) =>
-      `<button data-i="${i}" aria-current="${i === MG.sel}"><span class="mk ${markOf(it)}">${icon(MARK_ICON[markOf(it)], 14)}</span><span class="t">${esc(itemTitle(it))}</span></button>`).join('');
+      `<button data-i="${i}" aria-current="${i === MG.sel}"><span class="mk ${markOf(it)}">${icon(it.b === 'timelines' && it.kind !== 'mapdel' ? 'timeline' : MARK_ICON[markOf(it)], 14)}</span><span class="t">${esc(itemTitle(it))}</span></button>`).join('');
   }
   $('mgList').innerHTML = html;
 }
 function renderMergeDetail(keepScroll) {
   const it = MG.plan.items[MG.sel], from = esc(MG.plan.from), box = $('mgDetail'), top = box.scrollTop;
   let h = `<h3>${esc(itemTitle(it))}</h3>`;
-  if (it.kind === 'mapadd') h += '<p class="lbl">New map</p>';
-  else if (it.kind === 'map') h += `<p class="lbl">${esc(mapStatText(it.stats))}</p>`;
+  if (it.kind === 'mapadd') h += `<p class="lbl">${it.b === 'maps' ? 'New map' : 'New timeline'}</p>`;
+  else if (it.kind === 'map') h += `<p class="lbl">${esc(mapStatText(it.stats, it.b))}</p>`;
   else if (it.kind === 'mapdel') h += `<p class="lbl">Deleted by ${from}</p>`;
   else if (it.kind === 'add') h += `<p class="lbl">New${it.R.parent ? ', inside “' + esc(planTitle(it.R.parent)) + '”' : ''}</p>` + preview(it.R.body);
   else if (it.kind === 'update') h += `<p class="lbl">Changed by ${from}</p>` + changeList(it.L, it.R) + diffHtml(it.L.body, it.R.body);
@@ -2818,7 +2937,7 @@ async function chooseGame(data) {
   if (!g || typeof g !== 'object' || !isId(g.id) || g.id === meta.current) return true;
   const title = String(g.title || NO_NAME).slice(0, 80), cur = currentGame();
   if (meta.games.some(x => x.id === g.id)) { switchGame(g.id); return true; }
-  if (!Object.keys(state.notes).length && !Object.keys(state.deleted).length && !Object.keys(state.maps).length && cur.title === NO_NAME) {
+  if (!Object.keys(state.notes).length && !Object.keys(state.deleted).length && !Object.keys(state.maps).length && !Object.keys(state.timelines).length && cur.title === NO_NAME) {
     const old = cur.id;                  // the open game is still blank, so it becomes the one in the file
     cur.id = g.id; cur.title = title; meta.current = g.id;
     try { storeDrop(GAME_KEY + old); } catch (e) {}
@@ -3682,12 +3801,19 @@ function cleanMap(raw) {
   for (const id of Object.keys(m.items)) delete m.gone[id];
   return m;
 }
-function cleanMaps(raw) {
+const itemSig = it => it.k === 'd' ? 'd' + it.c + it.w + ':' + it.pts.join(',') : 'm' + it.p + ':' + it.x + ',' + it.y + ',' + it.s + ',' + (it.n || '');
+/* Maps and timelines are both a name with things on it, so they are kept, merged and put back in the same way.
+   props are what changes as one, by whoever changed it last; sig is what a thing on it says. */
+const BOARDS = {
+  maps: { gone: 'mapsGone', cur: 'curMap', clean: r => cleanMap(r), sig: itemSig, props: ['name', 'img', 'w', 'h'], said: 'new name or picture' },
+  timelines: { gone: 'timelinesGone', cur: 'curTimeline', clean: r => cleanLine(r), sig: r => lineItemSig(r), props: ['name', 'even', 'neg'], said: 'new name or settings' }
+};
+function cleanBoards(key, raw) {
   const out = {};
-  if (raw && typeof raw === 'object') for (const r of Object.values(raw)) { const m = cleanMap(r); if (m) out[m.id] = m; }
+  if (raw && typeof raw === 'object') for (const r of Object.values(raw)) { const m = BOARDS[key].clean(r); if (m) out[m.id] = m; }
   return out;
 }
-const itemSig = it => it.k === 'd' ? 'd' + it.c + it.w + ':' + it.pts.join(',') : 'm' + it.p + ':' + it.x + ',' + it.y + ',' + it.s + ',' + (it.n || '');
+const cleanMaps = raw => cleanBoards('maps', raw);
 function mapSig(m) {
   const ids = Object.keys(m.items).sort();
   return H([m.id, m.name, m.img || '', m.w, m.h, ...ids.map(id => id + ':' + itemSig(m.items[id]))]);
@@ -3705,19 +3831,20 @@ function noteMarks(id) {
   return out;
 }
 
-/* ---------- maps: merging ---------- */
-/* Maps merge thing by thing. Each stamp, pin and stroke remembers when it last changed, so whichever copy
+/* ---------- maps and timelines: merging ---------- */
+/* They merge thing by thing. Each stamp, pin, stroke and event remembers when it last changed, so whichever copy
    touched it last wins, and something one person removed stays removed unless the other changed it afterwards. */
-function mergeMapInto(L, R) {
-  const st = { add: 0, chg: 0, del: 0, props: false };
-  if (R.t > L.t) {
-    if (R.name !== L.name || R.img !== L.img || R.w !== L.w || R.h !== L.h) { L.name = R.name; L.img = R.img; L.w = R.w; L.h = R.h; st.props = true; }
+function mergeMapInto(L, R, key = 'maps') {
+  const st = { add: 0, chg: 0, del: 0, props: false }, { sig, props } = BOARDS[key];
+  const says = m => JSON.stringify(props.map(p => m[p]));          // at the very same moment, everybody has to pick the same one
+  if (R.t > L.t || (R.t === L.t && says(R) > says(L))) {
+    for (const p of props) if (R[p] !== L[p]) { L[p] = R[p]; st.props = true; }
     L.t = R.t;
   }
   for (const it of Object.values(R.items)) {
     const mine = L.items[it.id], dead = L.gone[it.id];
     if (mine) {
-      if (it.t > mine.t) { if (itemSig(it) !== itemSig(mine)) st.chg++; L.items[it.id] = it; }
+      if (it.t > mine.t || (it.t === mine.t && sig(it) > sig(mine))) { if (sig(it) !== sig(mine)) st.chg++; L.items[it.id] = it; }
     } else if (dead === undefined || it.t > dead) { L.items[it.id] = it; delete L.gone[it.id]; st.add++; }
   }
   for (const [id, t] of Object.entries(R.gone)) {
@@ -3727,40 +3854,43 @@ function mergeMapInto(L, R) {
   }
   return st;
 }
-/* Adds what a file would do to the maps to a merge plan, without changing anything yet. */
+/* Adds what a file would do to the maps and timelines to a merge plan, without changing anything yet. b says which of the two. */
 function planMaps(plan, data) {
-  const inc = cleanMaps(data.maps), gone = cleanTimes(data.mapsGone);
   plan.assets = data.assets && typeof data.assets === 'object' ? data.assets : null;
-  plan.mapQuiet = []; plan.mapTombs = {};
-  for (const R of Object.values(inc)) {
-    const L = state.maps[R.id], dead = state.mapsGone[R.id];
-    if (!L) { if (dead === undefined || mapNewest(R) > dead) plan.items.push({ id: R.id, kind: 'mapadd', name: R.name, R }); continue; }
-    const st = mergeMapInto(JSON.parse(JSON.stringify(L)), R);
-    if (st.add || st.chg || st.del || st.props) plan.items.push({ id: R.id, kind: 'map', name: L.name, R, stats: st });
-    else plan.mapQuiet.push(R);
-  }
-  for (const [id, t] of Object.entries(gone)) {
-    if (inc[id]) continue;
-    const L = state.maps[id];
-    if (!L) plan.mapTombs[id] = t;
-    else if (mapNewest(L) <= t) plan.items.push({ id, kind: 'mapdel', name: L.name, t });
+  plan.quiet = []; plan.boardTombs = [];
+  for (const [b, B] of Object.entries(BOARDS)) {
+    const inc = cleanBoards(b, data[b]), gone = cleanTimes(data[B.gone]);
+    for (const R of Object.values(inc)) {
+      const L = state[b][R.id], dead = state[B.gone][R.id];
+      if (!L) { if (dead === undefined || mapNewest(R) > dead) plan.items.push({ id: R.id, kind: 'mapadd', b, name: R.name, R }); continue; }
+      const st = mergeMapInto(JSON.parse(JSON.stringify(L)), R, b);
+      if (st.add || st.chg || st.del || st.props) plan.items.push({ id: R.id, kind: 'map', b, name: L.name, R, stats: st });
+      else plan.quiet.push([b, R]);
+    }
+    for (const [id, t] of Object.entries(gone)) {
+      if (inc[id]) continue;
+      const L = state[b][id];
+      if (!L) plan.boardTombs.push([b, id, t]);
+      else if (mapNewest(L) <= t) plan.items.push({ id, kind: 'mapdel', b, name: L.name, t });
+    }
   }
 }
 function applyMapItem(it, plan) {
-  if (it.kind === 'mapadd') { state.maps[it.id] = it.R; delete state.mapsGone[it.id]; takeAsset(plan.assets, it.R.img); }
-  else if (it.kind === 'map') { const L = state.maps[it.id]; if (L) { mergeMapInto(L, it.R); takeAsset(plan.assets, L.img); } }
-  else if (state.maps[it.id]) { delete state.maps[it.id]; state.mapsGone[it.id] = it.t; }
+  const all = state[it.b], gone = state[BOARDS[it.b].gone], L = all[it.id];
+  if (it.kind === 'mapadd') { all[it.id] = it.R; delete gone[it.id]; takeAsset(plan.assets, it.R.img); }
+  else if (it.kind === 'map') { if (L) { mergeMapInto(L, it.R, it.b); takeAsset(plan.assets, L.img); } }
+  else if (L) { delete all[it.id]; gone[it.id] = it.t; }
 }
 function applyMapRest(plan) {
-  for (const R of plan.mapQuiet || []) if (state.maps[R.id]) mergeMapInto(state.maps[R.id], R);
-  for (const [id, t] of Object.entries(plan.mapTombs || {})) if (!state.maps[id]) state.mapsGone[id] = Math.max(state.mapsGone[id] || 0, t);
+  for (const [b, R] of plan.quiet || []) if (state[b][R.id]) mergeMapInto(state[b][R.id], R, b);
+  for (const [b, id, t] of plan.boardTombs || []) if (!state[b][id]) { const gone = state[BOARDS[b].gone]; gone[id] = Math.max(gone[id] || 0, t); }
 }
-function mapStatText(st) {
+function mapStatText(st, b) {
   const bits = [];
   if (st.add) bits.push(st.add + ' added');
   if (st.chg) bits.push(st.chg + ' changed');
   if (st.del) bits.push(st.del + ' removed');
-  if (st.props) bits.push('new name or picture');
+  if (st.props) bits.push(BOARDS[b].said);
   return bits.join(' · ');
 }
 
@@ -3797,7 +3927,7 @@ function resetWorld() {
 }
 /* Puts a picture under a map. What is already on the map is scaled to keep its place. */
 function setMapImage(m, a) {
-  const f = a.w / m.w, now = Date.now();
+  const f = a.w / m.w, now = later(mapNewest(m));
   if (Math.abs(f - 1) > 1e-6) for (const it of Object.values(m.items)) {
     if (it.k === 'd') it.pts = it.pts.map(v => r1(v * f)); else { it.x = r1(it.x * f); it.y = r1(it.y * f); }
     it.t = now;
@@ -3826,7 +3956,7 @@ async function renameMap() {
   if (!m) return;
   const t = await ask({ title: 'Rename', input: m.name, placeholder: 'Name', ok: 'Rename' });
   if (!t || !state.maps[m.id]) return;
-  m.name = clip(t, 60); m.t = Date.now();
+  m.name = clip(t, 60); m.t = later(m.t);
   forgetMerge(); save();
   $('mapName').textContent = m.name;
 }
@@ -3834,13 +3964,13 @@ async function deleteMap() {
   const m = curMap();
   if (!m || !(await ask({ title: `Delete “${m.name}”?`, ok: 'Delete', danger: true })) || !state.maps[m.id]) return;
   delete state.maps[m.id];
-  state.mapsGone[m.id] = Date.now();
+  state.mapsGone[m.id] = later(mapNewest(m));
   forgetMerge();
   const next = mapList()[0];
   openMap(next ? next.id : null);
   if (meta.view === 'pages') renderNote();
   toast(`Deleted “${clip(m.name, 40)}”`, () => {
-    m.t = Date.now();                       // newer than the deletion, in case that already reached another copy
+    m.t = later(state.mapsGone[m.id]);      // newer than the deletion, in case that already reached another copy
     state.maps[m.id] = m; delete state.mapsGone[m.id];
     openMap(m.id); renderNote();
   }, 15000);
@@ -3939,11 +4069,11 @@ function centerMark(id) {
 /* Every change goes through here as a list of { id: the thing as it should be, or null to remove it },
    so it can be stepped back and forward, and so each thing carries the time it last changed. */
 function applyChanges(m, changes) {
-  const before = {}, now = Date.now();
+  const before = {};
   for (const [id, v] of Object.entries(changes)) {
     before[id] = m.items[id] ? JSON.parse(JSON.stringify(m.items[id])) : null;
-    if (v) { m.items[id] = Object.assign(JSON.parse(JSON.stringify(v)), { t: now }); delete m.gone[id]; }
-    else if (m.items[id]) { delete m.items[id]; m.gone[id] = now; }
+    if (v) { m.items[id] = Object.assign(JSON.parse(JSON.stringify(v)), { t: later(Math.max(before[id] ? before[id].t : 0, m.gone[id] || 0)) }); delete m.gone[id]; }
+    else if (m.items[id]) { delete m.items[id]; m.gone[id] = later(before[id].t); }
   }
   const dead = Object.entries(m.gone);              // the record of removed things is kept short: the oldest go first
   if (dead.length > 4000) for (const [id] of dead.sort((a, b) => a[1] - b[1]).slice(0, dead.length - 3000)) delete m.gone[id];
@@ -4095,7 +4225,7 @@ function markBarClick(e) {
 }
 /* The stamp or pin that follows the pointer before you put it down. */
 function moveGhost(p) {
-  const g = $('wghost'), m = curMap(), on = m && p && !W.ptr && !W.pick && (W.tool === 'stamp' || W.tool === 'pin');
+  const g = $('wghost'), m = curMap(), on = m && p && !W.ptr && !PK && (W.tool === 'stamp' || W.tool === 'pin');
   if (!on) { if (g.firstChild) { g.textContent = ''; g.dataset.key = ''; } return; }
   const pin = W.tool === 'pin', note = pin && W.arm ? state.notes[W.arm] : null, key = pin ? 'pin|' + (note ? note.id : '') : W.stamp;
   if (g.dataset.key !== key) {
@@ -4105,25 +4235,36 @@ function moveGhost(p) {
   g.setAttribute('transform', markTransform(m, { x: r1(p.x), y: r1(p.y), s: pin ? 1 : W.size }));
 }
 
-/* ---------- maps: choosing a note for a spot ---------- */
-function openPinPick(o) {                   // o.at: the spot; o.item: a stamp to link, instead of putting down a pin
-  W.pick = { at: o.at, item: o.item || null, i: 0, rows: [] };
-  $('wghost').textContent = ''; $('wghost').dataset.key = '';
+/* ---------- choosing a note for a spot on a map or a timeline ---------- */
+/* The one that is open. box: the view it is in; spot: where, in that view; take: what to do with the choice, a note's id, or null and
+   the text for something without a note, which is only offered with plain; back: what gets the keyboard afterwards. */
+let PK = null;
+function openPick(o) {
+  PK = Object.assign({ i: 0, rows: [] }, o);
+  o.box.appendChild($('pinPick'));
   $('pinInput').value = '';
   $('pinPick').hidden = false;
   placePinPick(); renderPinList();
   $('pinInput').focus();
 }
+function openPinPick(o) {                   // o.at: the spot; o.item: a stamp to link, instead of putting down a pin
+  $('wghost').textContent = ''; $('wghost').dataset.key = '';
+  openPick({ box: $('mapView'), back: world, spot: () => ({ x: o.at.x * W.k + W.tx, y: o.at.y * W.k + W.ty }), take: id => {
+    const m = curMap(), it = o.item && m ? m.items[o.item] : null;
+    if (it) changeMark(it.id, x => { x.n = id; return x; });
+    else if (!o.item) placeNote(id, o.at);
+  } });
+}
 function closePinPick() {
-  if (!W.pick) return;
-  W.pick = null;
+  if (!PK) return;
+  PK = null;
   $('pinPick').hidden = true;
 }
 function placePinPick() {
-  if (!W.pick) return;
-  const r = world.getBoundingClientRect(), s = $('pinPick').style;
-  s.left = Math.max(8, Math.min(r.width - 256, W.pick.at.x * W.k + W.tx - 124)).toFixed(0) + 'px';
-  s.top = Math.max(8, Math.min(r.height - 300, W.pick.at.y * W.k + W.ty + 12)).toFixed(0) + 'px';
+  if (!PK) return;
+  const r = PK.box.getBoundingClientRect(), at = PK.spot(), s = $('pinPick').style;
+  s.left = Math.max(8, Math.min(r.width - 256, at.x - 124)).toFixed(0) + 'px';
+  s.top = Math.max(8, Math.min(r.height - 300, at.y + 12)).toFixed(0) + 'px';
 }
 /* Notes whose name has q in it, the ones that start with it first. */
 function notesNamed(q, max, skip) {
@@ -4133,30 +4274,28 @@ function notesNamed(q, max, skip) {
     .sort((a, b) => (name(b).toLowerCase().startsWith(q) - name(a).toLowerCase().startsWith(q)) || byName(name(a), name(b))).slice(0, max);
 }
 function renderPinList() {
-  const p = W.pick, typed = $('pinInput').value.trim(), q = typed.toLowerCase(), hits = notesNamed(q, 7);
+  const p = PK, typed = $('pinInput').value.trim(), q = typed.toLowerCase(), hits = notesNamed(q, 7);
   const make = q && !allNotes().some(n => n.title.trim().toLowerCase() === q);
-  p.rows = hits.map(n => n.id).concat(make ? ['+'] : []);
+  p.rows = hits.map(n => n.id).concat(make ? ['+'] : [], q && p.plain ? ['-'] : []);
   p.i = Math.max(0, Math.min(p.i, p.rows.length - 1));
   $('pinList').innerHTML = hits.map((n, i) => `<button data-i="${i}" aria-current="${i === p.i}"><span class="t">${esc(n.title || 'Untitled')}</span></button>`).join('') +
-    (make ? `<button data-i="${hits.length}" aria-current="${hits.length === p.i}">${icon('plus', 14)}<span class="t">${esc(typed)}</span></button>` : '');
+    p.rows.map((r, i) => r === '+' || r === '-' ? `<button data-i="${i}" aria-current="${i === p.i}">${icon(r === '+' ? 'plus' : 'timeline', 14)}<span class="t">${esc(typed)}</span><span class="c">${r === '+' ? p.plain ? 'new note' : '' : 'no note'}</span></button>` : '').join('');
 }
 function choosePin(i) {
-  const p = W.pick;
+  const p = PK, text = $('pinInput').value.trim().slice(0, 300);
   if (!p || p.rows[i] === undefined) return;
   let id = p.rows[i];
-  if (id === '+') { id = createNote({ title: $('pinInput').value.trim().slice(0, 300) }).id; changed(); }
+  if (id === '+') { id = createNote({ title: text }).id; changed(); }
   closePinPick();
-  const m = curMap(), it = p.item && m ? m.items[p.item] : null;
-  if (it) changeMark(it.id, x => { x.n = id; return x; });
-  else if (!p.item) placeNote(id, p.at);
-  world.focus({ preventScroll: true });
+  p.back.focus({ preventScroll: true });
+  p.take(id === '-' ? null : id, text);
 }
 function pinKey(e) {
-  const p = W.pick;
+  const p = PK;
   if (!p) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); p.i = (p.i + (e.key === 'ArrowDown' ? 1 : p.rows.length - 1)) % Math.max(1, p.rows.length); renderPinList(); }
   else if (e.key === 'Enter') { e.preventDefault(); choosePin(p.i); }
-  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePinPick(); world.focus({ preventScroll: true }); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePinPick(); p.back.focus({ preventScroll: true }); }
 }
 
 /* ---------- maps: pen and eraser ---------- */
@@ -4309,6 +4448,665 @@ function worldKey(e) {
   else { const tool = { v: 'select', n: 'pin', s: 'stamp', d: 'pen', p: 'pen', e: 'erase' }[key]; if (tool && tool !== W.tool) setTool(tool); }
 }
 
+/* ---------- timelines: what is kept ---------- */
+/* A timeline has things on it the way a map has stamps, and they are stored and merged the same way.
+   An event (k 'e'): x and y, when it starts and ends as numbers (y is null for a moment), d and e, those two as you typed them,
+                     n, the note it stands for, name, which goes before the note's own, r, its row, and col, its color.
+   An era (k 'a'):   the same without a note or a row. It always has an end.
+   A row (k 'r'):    name, col, and o, its place from the top.
+   even: events are spaced evenly instead of by how far apart they are. neg: what a year that counts backwards ends in. */
+const TL = { k: 0, u: 0, ty: 0, fitK: 1, fitted: false, sel: null, arm: null, ptr: null, undo: [], redo: [], warp: null, rows: [], els: new Map(), at: new Map(), head: 0, tall: 0 };
+const NEG = 'BC, BCE', LANE = 46, ROW_PAD = 10, ERA_H = 24, AXIS_H = 24;
+const board = $('tlBoard');
+const curLine = () => state.timelines[state.curTimeline] || null;
+const lineList = () => Object.values(state.timelines).sort((a, b) => a.c - b.c || (a.id < b.id ? -1 : 1));
+const r3 = v => Math.round(v * 1000) / 1000;
+function cleanLineItem(raw) {
+  if (!raw || typeof raw !== 'object' || !isId(raw.id) || !['e', 'a', 'r'].includes(raw.k)) return null;
+  const num = (v, d) => typeof v === 'number' && isFinite(v) ? Math.min(1e12, Math.max(-1e12, v)) : d;
+  const str = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
+  const it = { id: raw.id, k: raw.k, name: str(raw.name, 200), col: Number.isInteger(raw.col) && raw.col >= 0 && raw.col < PALETTE.length ? raw.col : null, t: Math.max(0, num(raw.t, 0)) };
+  if (raw.t > 1e12 && raw.t < 9e15) it.t = raw.t;                          // a time is larger than any year allowed here
+  if (raw.k === 'r') { it.o = num(raw.o, 0); return it; }
+  it.x = r3(num(raw.x, 0)); it.y = raw.y == null ? null : r3(num(raw.y, it.x));
+  it.d = str(raw.d, 80); it.e = str(raw.e, 80);
+  if (it.y !== null && it.y < it.x) it.y = null;
+  if (raw.k === 'a') { if (it.y === null) it.y = it.x; return it; }
+  it.n = isId(raw.n) ? raw.n : null; it.r = isId(raw.r) ? raw.r : null;
+  return it;
+}
+function cleanLine(raw) {
+  if (!raw || typeof raw !== 'object' || !isId(raw.id)) return null;
+  const num = v => typeof v === 'number' && isFinite(v) ? Math.min(9e15, Math.max(0, v)) : 0, str = v => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+  const l = { id: raw.id, name: str(raw.name) || 'Timeline', c: num(raw.c), t: num(raw.t), even: raw.even === true, neg: typeof raw.neg === 'string' ? str(raw.neg) : NEG, items: {}, gone: cleanTimes(raw.gone) };
+  const src = raw.items && typeof raw.items === 'object' ? Object.values(raw.items) : [];
+  for (const r of src.slice(0, 20000)) { const it = cleanLineItem(r); if (it) l.items[it.id] = it; }
+  for (const id of Object.keys(l.items)) delete l.gone[id];
+  return l;
+}
+const lineItemSig = it => JSON.stringify([it.k, it.name, it.col, it.o, it.x, it.y, it.d, it.e, it.n, it.r]);
+const lineSig = l => H([l.id, l.name, l.even ? 1 : 0, l.neg, ...Object.keys(l.items).sort().map(id => id + ':' + lineItemSig(l.items[id]))]);
+
+/* ---------- timelines: reading a date ---------- */
+/* A date is whatever you type. If there is a year in it, that says where the event goes. Otherwise it stays where it was put. */
+const MONTH_RE = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const PARTS = [[/\bspring\b/i, 0.2], [/\bsummer\b/i, 0.45], [/\b(autumn|fall)\b/i, 0.7], [/\bwinter\b/i, 0.95], [/\bearly\b/i, 0.1], [/\bmid\b/i, 0.5], [/\blate\b/i, 0.85]];
+const AGO = /^\s*(years?|yrs?)\s+ago\b/i;
+const negMarks = line => line.neg.split(',').map(s => s.replace(/\./g, '').trim().toLowerCase()).filter(Boolean);
+/* The year in a date, or null: x, the number it stands for, at and len, where in the text the year is, part, how far into the year,
+   back, whether it counts backwards because of what is behind it, and minus, whether because of a minus sign. */
+function readDate(text, line) {
+  const s = String(text || ''), iso = /^\s*(-?\d{1,9})-(\d{1,2})(?:-(\d{1,2}))?\s*$/.exec(s);
+  if (iso && +iso[2] >= 1 && +iso[2] <= 12 && (iso[3] ? +iso[3] >= 1 && +iso[3] <= 31 : iso[2].length === 2 && Math.abs(+iso[1]) > 12)) {      // 5-12 is a stretch of years
+    const y = +iso[1], part = (+iso[2] - 1 + ((+iso[3] || 1) - 1) / 31) / 12;
+    return { x: y + part, at: s.indexOf(iso[1]), len: iso[1].length, part, back: false, minus: y < 0 };
+  }
+  const found = [];
+  for (const m of s.matchAll(/(?<![\d.,])[-\u2212]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/g)) {
+    const after = s.slice(m.index + m[0].length), before = s.slice(0, m.index);
+    if (/^(st|nd|rd|th)\b/i.test(after) || (!AGO.test(after) && /^[\s-]*(second|minute|hour|day|night|week|month|year|decade|centur|generation)/i.test(after))) continue;      // 3rd Age, 2 days later
+    const digits = m[0].replace(/[^\d.]/g, ''), whole = digits.split('.')[0], dash = /\d/.test(m[0][0]) ? 0 : 1, minus = !!dash && /(^|[\s(])$/.test(before) && !/\d\s*$/.test(before);
+    const skip = dash && !minus ? 1 : 0;                   // a dash after a word or a number only joins them
+    found.push({ at: m.index + skip, len: m[0].length - skip, n: +digits, minus, after, size: whole.length,
+      sure: /\b(year|yr|anno|ad|ce)\.?\s*$/i.test(before) || negMarks(line).some(w => new RegExp('\\b' + w.replace(/[^\w]/g, '\\$&') + '$').test(before.replace(/\./g, '').trim().toLowerCase())),
+      weak: /\b(day|night|week|month|hour|moon|chapter|part|book|act|scene|session|episode)\s*$/i.test(before) });
+  }
+  if (!found.length) return null;
+  const good = found.filter(f => !f.weak), pick = found.find(f => f.sure) || (good.length ? good.reduce((a, b) => b.size >= a.size ? b : a) : found[0]);
+  if (!isFinite(pick.n) || pick.n > 1e12) return null;
+  let part = 0;
+  const mon = MONTH_RE.exec(s), day = mon && found.find(f => f !== pick && f.n >= 1 && f.n <= 31);
+  if (mon) part = (MONTHS.indexOf(mon[1].slice(0, 3).toLowerCase()) + (day ? day.n - 1 : 0) / 31) / 12;
+  else for (const [re, share] of PARTS) {                  // not the winter in "Year 3 of the Long Winter"
+    const w = re.exec(s), before = w && s.slice(0, w.index).trim();
+    if (w && (!before || /([\d,(]|\b(early|mid|late|in|the|of|during)|\d\s*[\w.]+)$/i.test(before))) { part = share; break; }
+  }
+  const tail = pick.after.replace(/\./g, '').trim().toLowerCase(), head = s.slice(0, pick.at).replace(/\./g, '').trim().toLowerCase();
+  const back = AGO.test(pick.after) || negMarks(line).some(w => (tail.startsWith(w) && !/^[a-z0-9]/.test(tail.slice(w.length))) || (head.endsWith(w) && !/[a-z0-9]$/.test(head.slice(0, -w.length))));
+  return { x: (back || pick.minus ? -pick.n : pick.n) + part, at: pick.at, len: pick.len, part, back, minus: pick.minus && !back, comma: /,/.test(s.slice(pick.at, pick.at + pick.len)) };
+}
+/* The same date with another year in it, the nearest one to x that is a multiple of step. */
+function moveDate(text, line, x, step) {
+  const p = readDate(text, line);
+  if (!p) return text;
+  let y = Math.round((x - p.part) / step) * step;
+  if (p.back) y = -Math.min(-1, y);
+  else if (!p.minus && !/^\s*\d+\s*$/.test(text)) y = Math.max(0, y);          // only a bare number can go below zero
+  return text.slice(0, p.at) + (p.comma && Math.abs(y) > 999 ? y.toLocaleString('en-US') : String(y)) + text.slice(p.at + p.len);
+}
+/* "312-320" and "312 to 320" typed as one date are two. */
+function splitDates(text) {
+  const m = /^(.*\d.*?)\s*(?:\s[-\u2013\u2014]\s|\u2013|\u2014|\bto\b|\buntil\b)\s*(.*\d.*)$/i.exec(text) || /^\s*(\d+)\s*-\s*(\d{3,}|\d+(?!\d))\s*$/.exec(text);
+  if (!m || (/^\s*\d+-\d{2}\s*$/.test(text) && +m[2] <= 12 && +m[1] > 12)) return null;
+  return [m[1].trim(), m[2].trim()];
+}
+/* A date for a new event at x, written like the one closest to it. Nothing when no event has a year yet. */
+function dateLike(line, x) {
+  const near = lineShown(line).filter(it => readDate(it.d, line)).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
+  if (!near) return '';
+  let like = /^[\d,\s-]+$/.test(near.d) && readDate(near.e, line) ? near.e : near.d;             // in "312 – 320 AE" the end says it in full
+  if (readDate(like, line).part) {                          // without its season or month
+    for (const re of [MONTH_RE, ...PARTS.map(p => p[0])]) like = like.replace(re, ' ');
+    like = like.replace(/\s+/g, ' ').replace(/^[\s,]*((the|of|in)\b[\s,]*)*/i, '').replace(/[\s,]+$/, '');
+  }
+  const p = readDate(like, line);
+  if (!p) return '';
+  return moveDate(/\d/.test(like.slice(0, p.at) + like.slice(p.at + p.len)) || p.part ? '1' : (x < 0) === (near.x < 0) ? like : '1', line, x, stepAt(x));
+}
+const dateText = it => it.d && it.e ? it.d + ' – ' + it.e : it.d || (it.e ? 'until ' + it.e : '');
+
+/* ---------- timelines: where things are ---------- */
+const lineNoteOf = it => it.n && state.notes[it.n] ? state.notes[it.n] : null;
+/* Events and eras to draw. An event whose note was deleted is left out, and is back when the note is. */
+const lineShown = line => Object.values(line.items).filter(it => it.k === 'a' || (it.k === 'e' && (!it.n || lineNoteOf(it))));
+const eventName = it => { const n = lineNoteOf(it); return it.name ? it.name : n ? n.title || 'Untitled' : 'Event'; };
+function eventColor(line, it) {
+  const n = lineNoteOf(it), row = it.r && line.items[it.r];
+  return PALETTE[it.col != null ? it.col : n ? colorIndex(n.id) : row && row.col != null ? row.col : it.k === 'a' ? 4 : 7];
+}
+/* Turns a time into a place along the line, and back. Evenly spaced, each time something happens is one step from the last. */
+function makeWarp(line) {
+  if (!line.even) return { to: x => x, from: u => u };
+  const xs = [...new Set(lineShown(line).flatMap(it => it.y === null ? [it.x] : [it.x, it.y]))].sort((a, b) => a - b), n = xs.length;
+  if (n < 2) { const a = xs[0] || 0; return { to: x => x - a, from: u => u + a }; }
+  const gap = (xs[n - 1] - xs[0]) / (n - 1);
+  return {
+    to: x => {
+      if (x <= xs[0]) return (x - xs[0]) / gap;
+      if (x >= xs[n - 1]) return n - 1 + (x - xs[n - 1]) / gap;
+      let a = 0, b = n - 1;
+      while (b - a > 1) { const m = (a + b) >> 1; if (xs[m] <= x) a = m; else b = m; }
+      return a + (x - xs[a]) / (xs[b] - xs[a]);
+    },
+    from: u => {
+      if (u <= 0) return xs[0] + u * gap;
+      if (u >= n - 1) return xs[n - 1] + (u - n + 1) * gap;
+      const a = Math.floor(u);
+      return xs[a] + (u - a) * (xs[a + 1] - xs[a]);
+    }
+  };
+}
+const gutter = () => TL.rows.length > 1 || (TL.rows[0] && TL.rows[0].id) ? 132 : 0;
+const toX = u => gutter() + (u - TL.u) * TL.k;                              // from the line to the screen
+const toU = px => (px - gutter()) / TL.k + TL.u;
+/* How finely a year can be set by dragging: whole years, or tens and hundreds when those are less than a few pixels wide. */
+function stepAt(x) {
+  const w = TL.warp || { to: v => v }, px = Math.abs(w.to(x + 1) - w.to(x)) * TL.k;
+  return px >= 3 || !px ? 1 : 10 ** Math.ceil(Math.log10(3 / px));
+}
+const cardWidth = it => Math.min(240, Math.ceil(Math.max(textWidth(eventName(it), '600 13px ' + SANS), textWidth(dateText(it), '12px ' + SANS))) + 24);
+/* Works out the rows and who sits above whom in each. It depends on the zoom, not on which part is showing. */
+function layLine() {
+  const line = curLine(), shown = lineShown(line), named = Object.values(line.items).filter(it => it.k === 'r').sort((a, b) => a.o - b.o || (a.id < b.id ? -1 : 1));
+  if (!TL.ptr || !TL.ptr.moved) TL.warp = makeWarp(line);
+  const { to } = TL.warp, byRow = new Map([[null, []], ...named.map(r => [r.id, []])]);
+  for (const it of shown) if (it.k === 'e') byRow.get(byRow.has(it.r) ? it.r : null).push(it);
+  TL.rows = [...(!named.length || byRow.get(null).length ? [{ id: null, name: '' }] : []), ...named].map(r => ({ id: r.id, name: r.name, col: r.col, lanes: 1, top: 0, h: 0 }));
+  const stack = (list, width) => {
+    const ends = [];
+    for (const it of list.sort((a, b) => a.x - b.x || (a.id < b.id ? -1 : 1))) {
+      const x0 = to(it.x) * TL.k, x1 = x0 + width(it, it.y === null ? 0 : (to(it.y) - to(it.x)) * TL.k);
+      let i = ends.findIndex(e => e <= x0 + 0.01);
+      if (i < 0) i = ends.length;
+      ends[i] = x1 + 6;
+      TL.at.set(it.id, { lane: i });
+    }
+    return Math.max(1, ends.length);
+  };
+  TL.at.clear();
+  for (const r of TL.rows) r.lanes = stack(byRow.get(r.id), (it, w) => Math.max(w, cardWidth(it)));
+  const eras = shown.filter(it => it.k === 'a');
+  TL.axis = !line.even && shown.some(it => readDate(it.d, line));
+  TL.head = (TL.axis ? AXIS_H : 0) + (eras.length ? stack(eras, (it, w) => w) * ERA_H : 0);
+  let y = 0;
+  const need = TL.rows.reduce((s, r) => s + r.lanes * LANE + ROW_PAD * 2, 0), spare = Math.max(0, board.clientHeight - TL.head - need) / TL.rows.length;
+  for (const r of TL.rows) { r.top = y; r.h = r.lanes * LANE + ROW_PAD * 2 + spare; y += r.h; for (const it of byRow.get(r.id)) TL.at.get(it.id).row = r; }
+  TL.tall = y;
+}
+
+/* ---------- timelines: drawing ---------- */
+function showTime() {
+  if (!curLine()) { const first = lineList()[0]; state.curTimeline = first ? first.id : null; TL.fitted = false; }
+  if (!TL.fitted) TL.k = 0;
+  drawLine();
+  if (curLine() && !TL.fitted) TL.fitted = fitLine();
+}
+/* Builds what is on the open timeline. placeLine then puts it where it goes, which is all that moving and zooming need. */
+function drawLine() {
+  const line = curLine();
+  $('timeEmpty').hidden = !!line; $('timeTop').hidden = $('timeTools').hidden = board.hidden = !line;
+  if (!line) { selectLine(null); return; }
+  $('timeName').textContent = line.name;
+  $('timeUndo').disabled = !TL.undo.length; $('timeRedo').disabled = !TL.redo.length;
+  if (TL.sel && !(line.items[TL.sel] && (line.items[TL.sel].k === 'r' || lineShown(line).includes(line.items[TL.sel])))) TL.sel = null;
+  const shown = lineShown(line), edges = '<i data-edge="l"></i><i data-edge="r"></i>';
+  $('tlHint').hidden = shown.length > 0;
+  $('tlEvents').innerHTML = shown.filter(it => it.k === 'e').map(it =>
+    `<div class="ev${it.y === null ? '' : ' span'}${it.n ? ' linked' : ''}" data-id="${it.id}" style="--c:${eventColor(line, it)}"><b></b><small></small>${edges}</div>`).join('');
+  $('tlEras').innerHTML = shown.filter(it => it.k === 'a').map(it => `<div class="era" data-id="${it.id}" style="--c:${eventColor(line, it)}"><b></b><small></small>${edges}</div>`).join('');
+  $('tlBands').innerHTML = shown.filter(it => it.k === 'a').map(it => `<i data-band="${it.id}" style="--c:${eventColor(line, it)}"></i>`).join('');
+  TL.els.clear();
+  for (const el of board.querySelectorAll('[data-id]')) TL.els.set(el.dataset.id, { el, name: el.children[0], date: el.children[1] });
+  for (const el of $('tlBands').children) TL.els.get(el.dataset.band).band = el;
+  for (const it of shown) writeEvent(it);
+  layLine();
+  $('tlLabels').innerHTML = gutter() ? TL.rows.map((r, i) => `<button data-row="${r.id || ''}" data-i="${i}"${r.id ? '' : ' disabled'} style="--c:${r.col == null ? 'transparent' : PALETTE[r.col]}"><span>${esc(r.name || (r.id ? 'Row' : ''))}</span></button>`).join('') : '';
+  $('tlLines').innerHTML = TL.rows.slice(1).map(() => '<i></i>').join('');
+  markLine(); placeLine(); renderTimeEdit();
+}
+function writeEvent(it) {
+  const e = TL.els.get(it.id);
+  e.name.textContent = it.k === 'a' ? it.name || 'Era' : eventName(it); e.date.textContent = dateText(it);
+}
+/* A search leaves what it finds in full and fades the rest. */
+function markLine() {
+  const line = curLine(), q = query.trim().toLowerCase(), fits = q && matcher(q);
+  if (!line) return;
+  for (const [id, e] of TL.els) {
+    const it = line.items[id], n = lineNoteOf(it);
+    e.el.classList.toggle('off', !!q && it.k === 'e' && !(n && fits(n)) && !(q[0] !== '#' && (it.name + '\n' + dateText(it)).toLowerCase().includes(q)));
+    e.el.classList.toggle('sel', id === TL.sel);
+  }
+  for (const b of $('tlLabels').children) b.classList.toggle('sel', !!TL.sel && b.dataset.row === TL.sel);
+}
+function placeLine() {
+  const line = curLine(), W0 = board.clientWidth, H0 = board.clientHeight, left = gutter(), live = TL.ptr && TL.ptr.moved && TL.ptr.live;
+  if (!line || !W0 || !TL.k) return;
+  TL.ty = Math.max(0, Math.min(TL.tall - (H0 - TL.head), TL.ty));
+  const { to } = TL.warp;
+  board.style.setProperty('--gut', left + 'px'); board.style.setProperty('--head', TL.head + 'px');
+  for (const [id, e] of TL.els) {
+    const it = live && live.id === id ? live : line.items[id], at = TL.at.get(id), era = it.k === 'a';
+    const a = toX(to(it.x)), len = it.y === null ? 0 : (to(it.y) - to(it.x)) * TL.k, card = era ? 0 : cardWidth(it);
+    let x = a, w = Math.max(len, card, era ? 2 : 0), top;
+    if (era) top = TL.head - (at.lane + 1) * ERA_H;
+    else if (live === it && TL.ptr.kind === 'move') top = TL.ptr.top;
+    else top = TL.head + at.row.top - TL.ty + ROW_PAD + at.lane * LANE;
+    const out = x > W0 || x + w < left || (!era && (top > H0 || top + LANE < TL.head));
+    e.el.style.display = out ? 'none' : '';
+    if (e.band) { const b0 = Math.max(a, left), b1 = Math.min(a + len, W0); e.band.style.cssText = `--c:${e.el.style.getPropertyValue('--c')};` + (b1 > b0 ? `left:${b0.toFixed(1)}px;width:${(b1 - b0).toFixed(1)}px` : 'display:none'); }
+    if (out) continue;
+    const cut = Math.max(0, Math.min(left - x, w - card));         // a long one keeps its name in sight: what is off to the left is cut away
+    x += cut; w = Math.min(w - cut, W0 - x + 40);
+    e.el.classList.toggle('cut', cut > 0);
+    e.el.style.transform = `translate(${x.toFixed(1)}px,${top.toFixed(1)}px)`; e.el.style.width = w.toFixed(1) + 'px';
+    e.el.style.setProperty('--len', Math.max(0, Math.min(len - cut, W0 - x + 40)).toFixed(1) + 'px');
+  }
+  TL.rows.forEach((r, i) => {
+    const top = TL.head + r.top - TL.ty, lab = $('tlLabels').children[i];
+    if (lab) { lab.style.top = top.toFixed(1) + 'px'; lab.style.height = r.h.toFixed(1) + 'px'; }
+    if (i) $('tlLines').children[i - 1].style.top = top.toFixed(1) + 'px';
+  });
+  let ticks = '', lines = '';
+  if (TL.axis) {
+    const raw = 84 / TL.k, p = 10 ** Math.floor(Math.log10(raw)), step = Math.max(1, [1, 2, 5, 10].find(m => m * p >= raw) * p), minus = lineShown(line).some(it => (readDate(it.d, line) || {}).minus), mark = line.neg.split(',')[0].trim();
+    for (let y = Math.ceil(toU(left) / step) * step, i = 0; toX(y) < W0 && i < 60; y += step, i++) {
+      const at = `style="left:${toX(y).toFixed(1)}px"`;
+      lines += `<i ${at}></i>`; ticks += `<span ${at}>${y < 0 && mark && !minus ? -y + ' ' + esc(mark) : y}</span>`;
+    }
+  }
+  $('tlGrid').innerHTML = lines; $('tlAxis').innerHTML = ticks;
+  placeTimeEdit(); if (PK && PK.box === $('timeView')) placePinPick();
+}
+/* The whole timeline in view, or a stretch of a hundred years when there is nothing on it. */
+function fitLine() {
+  const line = curLine(), W0 = board.clientWidth;
+  if (!line || !W0) return false;
+  layLine();
+  const { to } = TL.warp, us = lineShown(line).flatMap(it => it.y === null ? [to(it.x)] : [to(it.x), to(it.y)]), room = W0 - gutter(), pad = 28;
+  let a = us.length ? Math.min(...us) : 0, b = us.length ? Math.max(...us) : 100;
+  const tail = us.length ? Math.min(230, room / 3) : 0;            // the last card needs room for its text
+  if (b - a < 1e-9) { a -= line.even ? 0.5 : 10; b = a + (line.even ? 1 : 20); }
+  TL.fitK = TL.k = Math.min(line.even ? 260 : 1e6, Math.max(1e-9, (room - pad * 2 - tail) / (b - a)));
+  TL.u = a - (us.length ? pad : 0) / TL.k; TL.ty = 0;
+  if (us.length && line.even) TL.u = a - Math.max(pad, (room - (b - a) * TL.k - tail) / 2) / TL.k;
+  layLine(); placeLine();
+  return true;
+}
+function zoomLine(cx, f) {
+  const line = curLine(), px = cx - board.getBoundingClientRect().left, u = toU(px);
+  TL.k = Math.min(line.even ? 600 : Math.max(400, TL.fitK * 50), Math.max(TL.fitK * 0.25, TL.k * f));
+  TL.u = u - (px - gutter()) / TL.k;
+  layLine(); placeLine();
+}
+/* Brings something into view if it is not. */
+function seeLine(id) {
+  const line = curLine(), it = line && line.items[id], at = TL.at.get(id), W0 = board.clientWidth, H0 = board.clientHeight;
+  if (!it || !at || it.k === 'r') return;
+  const x = toX(TL.warp.to(it.x)), end = it.y === null ? x : toX(TL.warp.to(it.y));
+  if (end < gutter() + 10 || x > W0 - 80) TL.u = TL.warp.to(it.x) - (W0 - gutter()) / 3 / TL.k;
+  if (at.row) { const top = at.row.top + ROW_PAD + at.lane * LANE; if (top < TL.ty) TL.ty = top - ROW_PAD; else if (top + LANE > TL.ty + H0 - TL.head) TL.ty = top + LANE + ROW_PAD - (H0 - TL.head); }
+  placeLine();
+}
+
+/* ---------- timelines: making and choosing ---------- */
+function createLine() {
+  const now = Date.now(), names = new Set(lineList().map(l => l.name));
+  let name = 'Timeline';
+  for (let i = 2; names.has(name); i++) name = 'Timeline ' + i;
+  const l = { id: uid(), name, c: now, t: now, even: false, neg: NEG, items: {}, gone: {} };
+  state.timelines[l.id] = l;
+  forgetMerge();
+  openLine(l.id);
+  return l;
+}
+function resetTime() { closeTimeEdit(); Object.assign(TL, { sel: null, arm: null, ptr: null, undo: [], redo: [], fitted: false }); moveLineGhost(null); }
+function openLine(id) {
+  closePinPick(); resetTime();
+  state.curTimeline = id && state.timelines[id] ? id : null;
+  save();
+  if (meta.view === 'time') showTime();
+  renderSide();
+}
+const timeMenuHtml = () => lineList().map(l =>
+  `<button role="menuitemradio" aria-checked="${l.id === state.curTimeline}" data-line="${l.id}"><span class="t">${esc(l.name)}</span>${l.id === state.curTimeline ? icon('check') : ''}</button>`).join('') +
+  '<hr><button role="menuitem" data-do="new">New timeline</button>' +
+  `<button role="menuitemcheckbox" aria-checked="${curLine().even}" data-do="even"><span class="t">Even spacing</span>${curLine().even ? icon('check') : ''}</button>` +
+  '<button role="menuitem" data-do="neg">Years before zero</button><button role="menuitem" data-do="rename">Rename</button><button role="menuitem" data-do="delete">Delete</button>';
+async function timeMenuDo(what) {
+  const l = curLine(), touch = () => { l.t = later(l.t); forgetMerge(); save(); };
+  if (what === 'new') return createLine();
+  if (!l) return;
+  if (what === 'even') { l.even = !l.even; touch(); TL.fitted = false; return showTime(); }
+  if (what === 'rename') {
+    const t = await ask({ title: 'Rename', input: l.name, placeholder: 'Name', ok: 'Rename' });
+    if (t && state.timelines[l.id]) { l.name = clip(t, 60); touch(); $('timeName').textContent = l.name; }
+  } else if (what === 'neg') {
+    const t = await ask({ title: 'Years before zero end in', input: l.neg, placeholder: NEG, ok: 'Save' });
+    if (t === null || !state.timelines[l.id]) return;
+    l.neg = t.replace(/\s+/g, ' ').slice(0, 60); touch();
+    const moved = {};
+    for (const it of lineShown(l)) { const now = settleDates(Object.assign({}, it), l); if (now.x !== it.x || now.y !== it.y) moved[it.id] = now; }
+    if (Object.keys(moved).length) doLine(moved);
+    TL.fitted = false; showTime();
+  } else if (what === 'delete') {
+    if (!(await ask({ title: `Delete “${l.name}”?`, ok: 'Delete', danger: true })) || !state.timelines[l.id]) return;
+    delete state.timelines[l.id]; state.timelinesGone[l.id] = later(mapNewest(l));
+    forgetMerge();
+    const next = lineList()[0];
+    openLine(next ? next.id : null);
+    toast(`Deleted “${clip(l.name, 40)}”`, () => {
+      l.t = later(state.timelinesGone[l.id]);  // newer than the deletion, in case that already reached another copy
+      state.timelines[l.id] = l; delete state.timelinesGone[l.id];
+      openLine(l.id); if (meta.view === 'pages') renderNote();
+    }, 15000);
+  }
+}
+
+/* ---------- timelines: changing what is on one ---------- */
+function doLine(changes) {
+  const l = curLine();
+  if (!l) return;
+  const before = applyChanges(l, changes);
+  TL.undo.push({ before, after: JSON.parse(JSON.stringify(changes)) });
+  if (TL.undo.length > 200) TL.undo.shift();
+  TL.redo.length = 0;
+  afterLine();
+}
+function stepLine(from, to, side) {
+  const l = curLine(), op = from.pop();
+  if (!l || !op) return;
+  applyChanges(l, op[side]);
+  to.push(op);
+  afterLine();
+}
+const undoLine = () => stepLine(TL.undo, TL.redo, 'before'), redoLine = () => stepLine(TL.redo, TL.undo, 'after');
+function afterLine() { forgetMerge(); save(); if (meta.view === 'time') drawLine(); else if (meta.view === 'pages') renderNote(); }
+/* Puts an event or era where its dates say, as far as they say anything. */
+function settleDates(it, line) {
+  const a = readDate(it.d, line), b = readDate(it.e, line), len = it.y === null ? 0 : it.y - it.x;
+  if (a) { it.x = r3(a.x); if (it.y !== null && !b) it.y = r3(it.x + len); }
+  if (b) it.y = r3(b.x);
+  if (it.y !== null && it.y < it.x) {
+    if (a && b) [it.x, it.y, it.d, it.e] = [it.y, it.x, it.e, it.d];       // typed the wrong way round
+    else if (b && !a) it.x = r3(it.y - Math.max(len, 1)); else it.y = it.k === 'a' ? it.x : null;
+  }
+  return it;
+}
+/* Sets a name or a date somebody typed. The first year on a timeline takes everything without one along, so their order stays. */
+function setLineField(id, field, value) {
+  const l = curLine(), was = l && l.items[id];
+  if (!was) return;
+  const it = Object.assign({}, was), text = value.replace(/\s+/g, ' ').trim(), changes = { [id]: it };
+  if (field === 'name') it.name = text.slice(0, 200);
+  else {
+    const two = field === 'd' && !it.e ? splitDates(text) : null;
+    if (two) { it.d = two[0].slice(0, 80); it.e = two[1].slice(0, 80); } else it[field] = text.slice(0, 80);
+    if (field === 'e' && it.k === 'e') { if (!text) it.y = null; else if (it.y === null) it.y = r3(it.x + 80 / TL.k); }
+    settleDates(it, l);
+    const others = lineShown(l).filter(o => o.id !== id);
+    if (it.x !== was.x && readDate(it.d, l) && !readDate(was.d, l) && !others.some(o => readDate(o.d, l) || readDate(o.e, l)))
+      for (const o of others) changes[o.id] = Object.assign({}, o, { x: r3(o.x + it.x - was.x), y: o.y === null ? null : r3(o.y + it.x - was.x) });
+  }
+  if (Object.entries(changes).every(([k, v]) => lineItemSig(v) === lineItemSig(l.items[k]))) return;
+  const far = it.x !== was.x;
+  doLine(changes);
+  if (far && meta.view === 'time') { const x = toX(TL.warp.to(it.x)); if (x < gutter() || x > board.clientWidth - 60) fitLine(); }
+}
+function addEvent(o) {
+  const l = curLine(), it = Object.assign({ id: uid(), k: 'e', y: null, d: dateLike(l, o.x), e: '', n: null, name: '', r: null, col: null }, o);
+  it.x = r3(it.x); settleDates(it, l);
+  doLine({ [it.id]: it });
+  selectLine(it.id, 'd'); seeLine(it.id);
+}
+/* A new era over the middle of what is showing, or a new row under the others. */
+function addEra() {
+  const l = curLine(), W0 = board.clientWidth, left = gutter(), at = f => TL.warp.from(toU(left + (W0 - left) * f));
+  const it = { id: uid(), k: 'a', name: '', col: null, x: r3(at(0.3)), y: r3(at(0.7)), d: '', e: '' };
+  it.d = dateLike(l, it.x); it.e = dateLike(l, it.y); settleDates(it, l);
+  doLine({ [it.id]: it });
+  selectLine(it.id, 'name');
+}
+function addRow() {
+  const l = curLine(), it = { id: uid(), k: 'r', name: '', col: null, o: Object.values(l.items).reduce((m, r) => r.k === 'r' ? Math.max(m, r.o + 1) : m, 0) };
+  doLine({ [it.id]: it });
+  TL.ty = 1e9; placeLine();
+  selectLine(it.id, 'name');
+}
+function moveRow(id, by) {
+  const l = curLine(), rows = Object.values(l.items).filter(r => r.k === 'r').sort((a, b) => a.o - b.o || (a.id < b.id ? -1 : 1)), i = rows.findIndex(r => r.id === id), j = i + by;
+  if (i < 0 || j < 0 || j >= rows.length) return;
+  rows.splice(j, 0, rows.splice(i, 1)[0]);
+  const changes = {};
+  rows.forEach((r, o) => { if (r.o !== o) changes[r.id] = Object.assign({}, r, { o }); });
+  doLine(changes);
+}
+/* The place on the timeline under a point of the screen. */
+function lineSpot(cx, cy) {
+  const b = board.getBoundingClientRect(), y = cy - b.top - TL.head + TL.ty, row = TL.rows.find(r => y < r.top + r.h) || last(TL.rows);
+  return { x: TL.warp.from(toU(cx - b.left)), r: row ? row.id : null, px: cx - b.left, py: cy - b.top };
+}
+function pickEvent(at, link) {
+  const l = curLine(), box = $('timeView'), top = board.offsetTop;
+  moveLineGhost(null);
+  if (!link) selectLine(null);
+  openPick({ box, back: board, plain: !link, spot: () => ({ x: toX(TL.warp.to(at.x)), y: at.py + top }), take: (id, text) => {
+    if (curLine() !== l) return;
+    const it = link && l.items[link];
+    if (it) { doLine({ [link]: Object.assign({}, it, { n: id, name: it.name === titleOf(id) ? '' : it.name }) }); selectLine(link); }
+    else if (!link) addEvent({ x: at.x, r: at.r, n: id, name: id ? '' : text.slice(0, 200) });
+  } });
+}
+
+/* ---------- timelines: the selected thing ---------- */
+function selectLine(id, focus) {
+  const was = lineNote();
+  if (id !== TL.sel) closeTimeEdit();
+  TL.sel = id || null;
+  markLine(); renderTimeEdit(true);
+  if (id && focus) { const f = $('timeEdit').querySelector(`[data-f="${focus}"]`); if (f) { f.focus({ preventScroll: true }); f.select(); } }
+  if (lineNote() !== was) renderSide();
+}
+/* The note the timeline points at just now: one waiting to be placed, or the one the selected event stands for. */
+function lineNote() {
+  if (TL.arm && state.notes[TL.arm]) return TL.arm;
+  const l = curLine(), it = l && TL.sel && l.items[TL.sel], n = it && lineNoteOf(it);
+  return n ? n.id : null;
+}
+/* What is typed in the little form counts when you leave the field, so leaving it any other way has to leave the field first. */
+function closeTimeEdit() { if ($('timeEdit').contains(document.activeElement)) document.activeElement.blur(); }
+function renderTimeEdit(fresh) {
+  const box = $('timeEdit'), l = curLine(), it = l && TL.sel && l.items[TL.sel];
+  box.hidden = !it || meta.view !== 'time' || !!(TL.ptr && TL.ptr.moved);
+  if (box.hidden) return;
+  const n = lineNoteOf(it), btn = (act, ic, label) => `<button type="button" class="icon" data-do="${act}" aria-label="${label}" title="${label}">${icon(ic)}</button>`;
+  const field = (f, v, ph, max) => `<input type="text" data-f="${f}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${ph}" maxlength="${max}">`;
+  if (!fresh && box.contains(document.activeElement) && box.dataset.id === it.id) {       // being typed in: only the other fields follow
+    for (const i of box.querySelectorAll('input')) if (i !== document.activeElement) i.value = it[i.dataset.f] || '';
+  } else {
+    box.dataset.id = it.id;
+    box.innerHTML = field('name', it.name, it.k === 'r' ? 'Row' : it.k === 'a' ? 'Era' : n ? n.title || 'Untitled' : 'Name', 200) +
+      (it.k === 'r' ? '' : `<div class="two">${field('d', it.d, it.k === 'a' ? 'From' : 'Date', 80)}${field('e', it.e, 'Until', 80)}</div>`) +
+      `<div class="picks2"><button type="button" class="auto" data-col="" aria-pressed="${it.col == null}">Auto</button>` +
+      PALETTE.map((c, i) => `<button type="button" data-col="${i}" aria-pressed="${it.col === i}" aria-label="${PALETTE_NAMES[i]}" title="${PALETTE_NAMES[i]}" style="--c:${c}"></button>`).join('') + '</div>' +
+      '<div class="acts">' + (it.k === 'e' ? n ? `<button type="button" class="name" data-do="open" title="Open the note">${esc(clip(n.title || 'Untitled', 30))}</button>` + btn('unlink', 'unlink', 'Unlink the note') : '<button type="button" class="name" data-do="link">Link a note</button>' : '') +
+      (it.k === 'r' ? btn('up', 'up', 'Move up') + btn('down', 'down', 'Move down') : '') + '<span></span>' + btn('delete', 'trash', 'Delete') + '</div>';
+  }
+  placeTimeEdit();
+}
+function placeTimeEdit() {
+  const box = $('timeEdit'), l = curLine(), it = l && l.items[TL.sel];
+  if (box.hidden || !it) return;
+  const off = board.offsetTop, H0 = $('timeView').clientHeight, W0 = board.clientWidth, w = box.offsetWidth, h = box.offsetHeight;
+  let x, y0, y1;
+  if (it.k === 'r') { const r = TL.rows.find(v => v.id === it.id); if (!r) return; x = gutter() + 8; y0 = y1 = off + TL.head + r.top - TL.ty; y1 += 8; y0 += r.h; }
+  else {
+    const at = TL.at.get(it.id);
+    if (!at) return;
+    x = Math.max(gutter() + 8, toX(TL.warp.to(it.x)));
+    y0 = off + (it.k === 'a' ? TL.head - (at.lane + 1) * ERA_H : TL.head + at.row.top - TL.ty + ROW_PAD + at.lane * LANE); y1 = y0 + (it.k === 'a' ? ERA_H : LANE) + 2;
+  }
+  if (y1 + h > H0 - 8) y1 = Math.max(8, y0 - h - 8);
+  box.style.left = Math.max(8, Math.min(W0 - w - 8, x)).toFixed(0) + 'px'; box.style.top = Math.max(off + 4, Math.min(H0 - h - 8, y1)).toFixed(0) + 'px';
+}
+function timeEditClick(e) {
+  const c = e.target.closest('[data-col]'), b = e.target.closest('[data-do]'), l = curLine(), it = l && l.items[TL.sel];
+  if (!it || (!c && !b)) return;
+  if (c) { doLine({ [it.id]: Object.assign({}, it, { col: c.dataset.col === '' ? null : +c.dataset.col }) }); return renderTimeEdit(true); }
+  const act = b.dataset.do;
+  if (act === 'open') { if (lineNoteOf(it)) openNote(it.n, false); }
+  else if (act === 'delete') removeLine(it.id);
+  else if (act === 'up' || act === 'down') moveRow(it.id, act === 'up' ? -1 : 1);
+  else if (act === 'unlink') { doLine({ [it.id]: Object.assign({}, it, { n: null, name: it.name || titleOf(it.n) }) }); renderTimeEdit(true); }
+  else if (act === 'link') { const at = $('timeEdit'); pickEvent({ x: it.x, r: it.r, py: at.offsetTop + at.offsetHeight - board.offsetTop - 12 }, it.id); }
+}
+/* Events in a row that is removed go back to the top one, and return with it if that is undone. */
+function removeLine(id) { selectLine(null); doLine({ [id]: null }); board.focus({ preventScroll: true }); }
+
+/* ---------- timelines: from the list and from a note ---------- */
+const lineEvents = id => lineList().flatMap(l => Object.values(l.items).filter(it => it.k === 'e' && it.n === id).sort((a, b) => a.x - b.x).map(it => ({ l, it })));
+/* A click in the list: go to where that note is, or pick it up to place it. */
+function lineGoTo(id) {
+  const l = curLine();
+  if (!l) return openNote(id);
+  const hits = Object.values(l.items).filter(it => it.k === 'e' && it.n === id).sort((a, b) => a.x - b.x);
+  if (hits.length) {                                       // on it more than once: each click goes to the next
+    const it = hits[(hits.findIndex(h => h.id === TL.sel) + 1) % hits.length];
+    TL.arm = null; moveLineGhost(null); selectLine(it.id); seeLine(it.id);
+    return;
+  }
+  selectLine(null);
+  TL.arm = TL.arm === id ? null : id;
+  board.classList.toggle('arm', !!TL.arm);
+  renderSide();
+}
+/* The dates of a note, one for each event it stands for. */
+function whenHtml(id) {
+  const all = lineEvents(id), many = lineList().length > 1;
+  return all.map(({ l, it }) => `<button class="tag when" data-line="${l.id}" data-event="${it.id}" title="${esc(l.name)}">${icon('timeline', 13)}${esc([dateText(it) || (it.name ? '' : l.name), it.name].filter(Boolean).join(' · '))}${many && dateText(it) ? `<span>${esc(l.name)}</span>` : ''}</button>`).join('');
+}
+function showOnLine(line, id) {
+  if (!state.timelines[line]) return;
+  if (state.curTimeline !== line) { resetTime(); state.curTimeline = line; }
+  setView('time', true);
+  selectLine(id); seeLine(id);
+}
+
+/* ---------- timelines: pointer and keys ---------- */
+let lastEvent = { id: null, t: 0 };
+function moveLineGhost(e, id = TL.arm) {
+  const g = $('tlGhost'), n = e && id && state.notes[id];
+  g.hidden = !n;
+  if (!n) { if (!TL.arm) board.classList.remove('arm'); return; }
+  const b = board.getBoundingClientRect();
+  g.style.setProperty('--c', PALETTE[colorIndex(n.id)]);
+  g.textContent = n.title || 'Untitled';
+  g.style.transform = `translate(${(e.clientX - b.left).toFixed(0)}px,${(e.clientY - b.top - 16).toFixed(0)}px)`;
+}
+function lineDown(e) {
+  const l = curLine();
+  if (!l || (e.button !== 0 && e.button !== 1)) return;
+  e.preventDefault();
+  closeTimeEdit(); closePinPick(); closeMenus();
+  board.focus({ preventScroll: true });
+  const lab = e.target.closest('[data-row]');
+  if (lab) { if (lab.dataset.row && e.button === 0) selectLine(lab.dataset.row); return; }
+  try { board.setPointerCapture(e.pointerId); } catch (_) {}
+  const t = { kind: 'pan', sx: e.clientX, sy: e.clientY, u: TL.u, ty: TL.ty, moved: false }, el = e.target.closest('[data-id]'), edge = e.target.closest('[data-edge]');
+  TL.ptr = t;
+  if (e.button === 1 || TL.arm) return;
+  const it = el && l.items[el.dataset.id];
+  if (!it || !TL.els.has(it.id)) { t.click = true; return; }
+  const { to } = TL.warp, u = toU(e.clientX - board.getBoundingClientRect().left), at = TL.els.get(it.id).el.getBoundingClientRect();      // leaving the form may have drawn it anew
+  Object.assign(t, { kind: edge ? edge.dataset.edge : 'move', id: it.id, off: u - to(it.x), len: it.y === null ? null : to(it.y) - to(it.x), dy: e.clientY - at.top });
+}
+/* The thing being dragged as it would be if let go now. A date with a year in it follows; one without stays as it is. */
+function dragged(l, t, e) {
+  const was = l.items[t.id], it = Object.assign({}, was), b = board.getBoundingClientRect(), u = toU(e.clientX - b.left), { from } = TL.warp, dated = s => !!readDate(s, l);
+  const put = (f, text, x) => { it[text] = moveDate(it[text], l, x, stepAt(x)); it[f] = dated(it[text]) ? r3(readDate(it[text], l).x) : r3(x); };
+  if (t.kind === 'move') {
+    if (it.k === 'e') it.r = lineSpot(e.clientX, e.clientY).r;
+    if (Math.abs(e.clientX - t.sx) >= 6 || t.slid) {       // straight up or down only changes the row
+      t.slid = true;
+      put('x', 'd', from(u - t.off));
+      if (t.len !== null) put('y', 'e', from(u - t.off + t.len));
+    }
+    t.top = e.clientY - b.top - t.dy;
+  } else if (t.kind === 'r') {
+    if (!it.e && dated(it.d)) it.e = it.d;                 // stretched for the first time: an end written like the start
+    put('y', 'e', Math.max(from(u), it.x));
+    if (it.y <= it.x) { it.y = it.k === 'a' ? it.x : null; if (it.k === 'e') it.e = ''; }
+  } else {
+    put('x', 'd', it.y === null ? from(u) : Math.min(from(u), it.y));
+    if (it.y !== null && it.x > it.y) return was;
+  }
+  return it;
+}
+function lineMove(e) {
+  const l = curLine(), t = TL.ptr;
+  if (!l) return;
+  if (!t) { if (TL.arm) moveLineGhost(e); return; }
+  const dx = e.clientX - t.sx, dy = e.clientY - t.sy;
+  if (!t.moved) {
+    if (dx * dx + dy * dy < 16) return;
+    t.moved = true;
+    board.classList.add(t.kind === 'pan' ? 'panning' : 'dragging');
+    if (t.kind !== 'pan') $('timeEdit').hidden = true;
+    moveLineGhost(null);
+  }
+  if (t.kind === 'pan') { TL.u = t.u - dx / TL.k; TL.ty = t.ty - dy; placeLine(); return; }
+  t.live = dragged(l, t, e);
+  const el = TL.els.get(t.id).el;
+  el.classList.add('live'); el.classList.toggle('span', t.live.y !== null);
+  writeEvent(t.live); placeLine();
+}
+function lineUp(e, cancelled) {
+  const t = TL.ptr, l = curLine();
+  if (!t) return;
+  TL.ptr = null;
+  board.classList.remove('panning', 'dragging');
+  try { board.releasePointerCapture(e.pointerId); } catch (_) {}
+  if (!l) return;
+  if (t.kind === 'pan') {
+    if (t.moved || cancelled) return placeLine();
+    if (TL.arm && e.button === 0) { const id = TL.arm, at = lineSpot(e.clientX, e.clientY); TL.arm = null; moveLineGhost(null); addEvent({ x: at.x, r: at.r, n: id }); return renderSide(); }
+    if (t.click) selectLine(null);
+    return;
+  }
+  if (!t.moved) {
+    if (cancelled) return;
+    const now = performance.now(), it = l.items[t.id];
+    if (lastEvent.id === t.id && now - lastEvent.t < 400 && lineNoteOf(it)) { lastEvent.t = 0; return openNote(it.n, false); }      // a second click opens the note
+    lastEvent = { id: t.id, t: now };
+    return selectLine(t.id);
+  }
+  TL.sel = t.id;
+  if (!cancelled && lineItemSig(t.live) !== lineItemSig(l.items[t.id])) doLine({ [t.id]: t.live }); else drawLine();
+  renderSide();
+}
+function lineDouble(e) {
+  if (!curLine() || e.target.closest('[data-id], [data-row]')) return;
+  pickEvent(lineSpot(e.clientX, e.clientY));
+}
+function lineWheel(e) {
+  if (!curLine()) return;
+  e.preventDefault();
+  const m = e.deltaMode === 1 ? 32 : 1;
+  if (!e.ctrlKey && (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY))) { TL.u += (e.deltaX || e.deltaY) * m / TL.k; placeLine(); }
+  else zoomLine(e.clientX, Math.exp(-e.deltaY * m * (e.ctrlKey ? 0.01 : 0.0015)));
+}
+function lineKey(e) {
+  const l = curLine(), key = e.key.length === 1 ? e.key.toLowerCase() : e.key, mod = e.ctrlKey || e.metaKey, it = l && l.items[TL.sel], b = board.getBoundingClientRect();
+  if (!l) return;
+  if (mod && key === 'z') { e.preventDefault(); if (e.shiftKey) redoLine(); else undoLine(); return; }
+  if (mod && key === 'y') { e.preventDefault(); redoLine(); return; }
+  if (mod || e.altKey) return;
+  if (key === 'Escape') { TL.arm = null; moveLineGhost(null); selectLine(null); renderSide(); }
+  else if ((key === 'Delete' || key === 'Backspace') && it) { e.preventDefault(); removeLine(it.id); }
+  else if (key === 'Enter' && it) { e.preventDefault(); if (lineNoteOf(it)) openNote(it.n, false); else selectLine(it.id, 'name'); }
+  else if (key === 'n') { e.preventDefault(); newEvent(); }
+  else if (key === 'f' || key === '0') fitLine();
+  else if (key === '+' || key === '=' || key === '-') zoomLine(b.left + b.width / 2, key === '-' ? 0.8 : 1.25);
+  else if (key === 'ArrowLeft' || key === 'ArrowRight') { e.preventDefault(); TL.u += (key === 'ArrowLeft' ? -80 : 80) / TL.k; placeLine(); }
+  else if (key === 'ArrowUp' || key === 'ArrowDown') { e.preventDefault(); TL.ty += key === 'ArrowUp' ? -LANE : LANE; placeLine(); }
+}
+/* The Event button: in the middle of what is showing. */
+function newEvent() {
+  const b = board.getBoundingClientRect();
+  pickEvent(lineSpot(b.left + gutter() + (b.width - gutter()) / 2, b.top + TL.head + 30));
+}
+
 
 /* ---------- the desktop app ---------- */
 /* In the desktop app, window.desktop (electron/preload.js) can keep backups, use a shared folder and update the app.
@@ -4321,12 +5119,13 @@ const usedPics = () => [...new Set([...mapList().map(m => m.img).filter(Boolean)
 /* The app keeps a copy of each game for every day it changed, pictures and all. */
 const BACKUP_GAP = 6e5, BK = { saves: -1, t: 0, told: false };
 async function backupText() {
-  const g = currentGame(), { notes, deleted, layout, order, maps, mapsGone, log } = state;
-  const head = JSON.stringify({ id: g.id, title: g.title }), kept = JSON.stringify({ notes, deleted, layout, order, maps, mapsGone, log }), pics = usedPics();
+  const g = currentGame(), { notes, deleted, layout, order, maps, mapsGone, timelines, timelinesGone, log } = state;
+  const head = JSON.stringify({ id: g.id, title: g.title }), kept = JSON.stringify({ notes, deleted, layout, order, maps, mapsGone, timelines, timelinesGone, log }), pics = usedPics();
   return `{"format":"lorebook-backup","version":1,"game":${head},"state":${kept},"assets":${JSON.stringify(await packAssets(pics))}}`;
 }
+const isBare = () => !Object.keys(state.notes).length && !Object.keys(state.maps).length && !Object.keys(state.timelines).length;
 async function backupNow(before) {
-  if (!desk || LK.still || (!Object.keys(state.notes).length && !Object.keys(state.maps).length)) return;
+  if (!desk || LK.still || isBare()) return;
   const g = currentGame();
   BK.saves = saves; BK.t = Date.now();
   try {
@@ -4358,7 +5157,7 @@ async function importBackup(d) {
   if (!meta.games.some(g => g.id === d.game.id)) { meta.games.push({ id: d.game.id, title }); switchGame(d.game.id); }
   else {
     if (d.game.id !== meta.current) switchGame(d.game.id);
-    if ((Object.keys(state.notes).length || Object.keys(state.maps).length) &&
+    if (!isBare() &&
       !(await ask({ title: `Restore “${title}”?`, text: 'What you have now is replaced by the backup.', ok: 'Restore', danger: true }))) return;
     if (desk) await backupNow(true).catch(() => {});
   }
@@ -4380,22 +5179,23 @@ function rewind(d) {
       state.notes[n.id] = n;
     } else if (hashOf(cur) !== hashOf(n)) { keepVersion(cur, true); edit(cur, () => Object.assign(cur, content(n))); }
   }
-  const maps = cleanMaps(old.maps);
-  for (const id of Object.keys(state.maps)) if (!maps[id]) { delete state.maps[id]; state.mapsGone[id] = now; }
-  for (const m of Object.values(maps)) {
-    const cur = state.maps[m.id];
-    if (cur) {
-      for (const it of Object.values(m.items)) { const c = cur.items[it.id]; it.t = c && itemSig(c) === itemSig(it) ? c.t : now; }
+  for (const [key, b] of Object.entries(BOARDS)) {
+    const had = cleanBoards(key, old[key]), all = state[key], gone = state[b.gone];
+    for (const id of Object.keys(all)) if (!had[id]) { gone[id] = later(mapNewest(all[id])); delete all[id]; }
+    for (const m of Object.values(had)) {
+      const cur = all[m.id], at = later(cur ? mapNewest(cur) : gone[m.id]);
+      if (!cur) { m.t = at; all[m.id] = m; delete gone[m.id]; continue; }
+      for (const it of Object.values(m.items)) { const c = cur.items[it.id]; it.t = c && b.sig(c) === b.sig(it) ? c.t : at; }
       m.gone = Object.assign({}, cur.gone, m.gone);
-      for (const id of Object.keys(cur.items)) m.gone[id] = now;
+      for (const id of Object.keys(cur.items)) m.gone[id] = at;
       for (const id of Object.keys(m.items)) delete m.gone[id];
+      m.t = at;
+      all[m.id] = m; delete gone[m.id];
     }
-    m.t = now;
-    state.maps[m.id] = m; delete state.mapsGone[m.id];
+    if (!all[state[b.cur]]) state[b.cur] = null;
   }
-  if (!state.maps[state.curMap]) state.curMap = null;
   const order = cleanOrder(old.order);
-  for (const key of new Set([...Object.keys(state.order), ...Object.keys(order)])) state.order[key] = { ids: order[key] ? order[key].ids : [], t: now };
+  for (const key of new Set([...Object.keys(state.order), ...Object.keys(order)])) state.order[key] = { ids: order[key] ? order[key].ids : [], t: later(state.order[key] && state.order[key].t) };
   state.layout = {};
   for (const [id, l] of Object.entries(old.layout || {})) if (state.notes[id] && l && Number.isFinite(l.x) && Number.isFinite(l.y)) state.layout[id] = { x: l.x, y: l.y, p: l.p ? 1 : 0 };
   if (d.assets && typeof d.assets === 'object') for (const id of usedPics()) takeAsset(d.assets, id);
@@ -4416,9 +5216,9 @@ const syncReset = game => Object.assign(SY, { game, path: null, status: '', seen
 const myFile = () => `lorebook-notes-${meta.device}.json`, picFile = id => `lorebook-pic-${id}.json`;
 const stampOf = f => f.time + ':' + f.size;
 /* What the others would see of this copy. When it changes, there is something to write. */
-const shareSig = () => H([versionCode(), JSON.stringify([state.order, state.deleted, state.mapsGone, allNotes().map(n => n.undeleted || 0)]), meta.name, currentGame().title, currentGame().password || '']);
+const shareSig = () => H([versionCode(), JSON.stringify([state.order, state.deleted, state.mapsGone, state.timelinesGone, allNotes().map(n => n.undeleted || 0)]), meta.name, currentGame().title, currentGame().password || '']);
 /* Nothing is merged in while a dialog is open or something is being dragged, named or undone. */
-const syncFree = () => !document.querySelector('dialog[open]') && !dragId && !ptr && !W.ptr && !W.pick && !G.pick && !G.renaming && !(undoSnap && Date.now() - toastAt < 3e4);
+const syncFree = () => !document.querySelector('dialog[open]') && !dragId && !ptr && !W.ptr && !TL.ptr && !PK && !G.pick && !G.renaming && !(undoSnap && Date.now() - toastAt < 3e4);
 /* flush: 1 writes without waiting for a pause in the changes, 2 also when an undo is still on offer, for closing the app. */
 function sync(flush = 0) {
   if (!desk || LK.still || (SY.queued && !flush)) return SY.run;
@@ -4961,6 +5761,7 @@ function leaving(e) {
 $('viewPages').onclick = () => { if (meta.view === 'pages') goHome(); else setView('pages'); };
 $('viewGraph').onclick = () => setView('graph');
 $('viewMap').onclick = () => setView('map');
+$('viewTime').onclick = () => setView('time');
 $('gameBtn').onclick = () => toggleMenu($('gameBtn'), $('gameMenu'), gameMenuHtml);
 $('gameMenu').onclick = e => {
   const b = e.target.closest('button');
@@ -4974,7 +5775,7 @@ $('gameMenu').onclick = e => {
 };
 document.addEventListener('click', e => {
   if (!e.target.closest('.gamebox, #keysBtn, #graphKeys')) closeMenus();
-  if (W.pick && !e.target.closest('#pinPick, #markBar, #world')) closePinPick();
+  if (PK && !e.target.closest('#pinPick, #markBar, #world, #tlBoard, #timeEdit, #timeTools')) closePinPick();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenus(); closePinPick(); closeColorMenu(); } });
 $('search').oninput = e => setSearch(e.target.value);
@@ -5193,7 +5994,53 @@ $('toolOpts').onclick = e => {
 };
 $('toolOpts').oninput = e => { if (e.target.id === 'stampSize') W.size = +e.target.value; };
 $('markBar').onclick = markBarClick;
-$('pinInput').oninput = () => { if (W.pick) { W.pick.i = 0; renderPinList(); } };
+
+/* the timeline */
+board.addEventListener('pointerdown', lineDown);
+board.addEventListener('pointermove', lineMove);
+board.addEventListener('pointerup', e => lineUp(e, false));
+board.addEventListener('pointercancel', e => lineUp(e, true));
+board.addEventListener('pointerleave', () => { if (!TL.ptr) moveLineGhost(null); });
+board.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
+board.addEventListener('dblclick', lineDouble);
+board.addEventListener('wheel', lineWheel, { passive: false });
+board.addEventListener('keydown', lineKey);
+board.addEventListener('dragover', e => { if (dragId && curLine()) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; moveLineGhost(e, dragId); } });
+board.addEventListener('dragleave', e => { if (!board.contains(e.relatedTarget)) moveLineGhost(null); });
+board.addEventListener('drop', e => {
+  if (!dragId || !curLine()) return;
+  e.preventDefault();
+  const id = dragId, at = lineSpot(e.clientX, e.clientY);
+  dragId = null; moveLineGhost(null);
+  addEvent({ x: at.x, r: at.r, n: id });
+});
+$('timeBtn').onclick = () => toggleMenu($('timeBtn'), $('timeMenu'), timeMenuHtml);
+$('timeMenu').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  closeMenus();
+  if (b.dataset.line) { if (b.dataset.line !== state.curTimeline) openLine(b.dataset.line); } else timeMenuDo(b.dataset.do);
+};
+$('timeNew').onclick = createLine;
+$('timeTools').onclick = e => {
+  const b = e.target.closest('button'), r = board.getBoundingClientRect(), mid = r.left + (r.width + gutter()) / 2;
+  if (!b) return;
+  board.focus({ preventScroll: true });
+  ({ event: newEvent, era: addEra, row: addRow, undo: undoLine, redo: redoLine, fit: fitLine, in: () => zoomLine(mid, 1.4), out: () => zoomLine(mid, 1 / 1.4) })[b.dataset.do]();
+};
+$('timeEdit').onclick = timeEditClick;
+$('timeEdit').addEventListener('change', e => {
+  const f = e.target.dataset.f, id = $('timeEdit').dataset.id;
+  if (!f) return;
+  setLineField(id, f, e.target.value);
+  if (curLine() && curLine().items[id]) e.target.value = curLine().items[id][f] || '';      // "312 to 320" was put in both
+});
+$('timeEdit').addEventListener('keydown', e => {
+  if (!e.target.dataset.f) return;
+  if (e.key === 'Enter') { e.preventDefault(); board.focus({ preventScroll: true }); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); selectLine(null); board.focus({ preventScroll: true }); }
+});
+$('pinInput').oninput = () => { if (PK) { PK.i = 0; renderPinList(); } };
 $('pinInput').onkeydown = pinKey;
 $('pinList').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) choosePin(+b.dataset.i); };
 document.addEventListener('paste', e => {          // a copied picture pasted while the map is showing
@@ -5275,7 +6122,7 @@ window.addEventListener('drop', e => {
   dragDepth = 0; document.body.classList.remove('dragging');
   if (!document.querySelector('dialog[open]')) takeFiles([...e.dataTransfer.files], { x: e.clientX, y: e.clientY });
 });
-window.addEventListener('resize', () => { if (meta.view === 'map') { placeMarkBar(); placePinPick(); } });
+window.addEventListener('resize', () => { if (meta.view === 'map') { placeMarkBar(); placePinPick(); } else if (meta.view === 'time' && curLine()) { layLine(); placeLine(); } });
 window.addEventListener('beforeunload', leaving);
 $('lockDlg').addEventListener('cancel', e => e.preventDefault());
 $('lockDlg').onclose = () => { if (LK.cover) lockCover(); };           // nothing closes it but the password; if something does, it comes back
@@ -5297,11 +6144,12 @@ function start() {
   if (location.search === '?stayed') toast("Couldn't set the password");
 }
 for (const [id, ic] of [['zoomOut', 'minus'], ['zoomIn', 'plus'], ['zoomFit', 'fit'], ['tidy', 'tidy'], ['keysBtn', 'keys'], ['toastClose', 'x'], ['settings', 'gear'],
-  ['showOnMap', 'pin'], ['showInGraph', 'graph'], ['showHist', 'history'], ['del', 'trash'], ['bkShow', 'folder'], ['mapUndo', 'undo'], ['mapRedo', 'redo'], ['mapFit', 'fit']]) $(id).innerHTML = icon(ic);
+  ['showOnMap', 'pin'], ['showInGraph', 'graph'], ['showHist', 'history'], ['del', 'trash'], ['bkShow', 'folder'], ['mapUndo', 'undo'], ['mapRedo', 'redo'], ['mapFit', 'fit'], ['timeUndo', 'undo'], ['timeRedo', 'redo'], ['timeOut', 'minus'], ['timeIn', 'plus'], ['timeFit', 'fit']]) $(id).innerHTML = icon(ic);
 for (const b of document.querySelectorAll('#mapTools [data-tool]')) b.innerHTML = icon({ select: 'cursor', pin: 'pin', stamp: 'castle', pen: 'pen', erase: 'eraser' }[b.dataset.tool]);
 for (const b of document.querySelectorAll('#insp [data-act]')) { const ic = { branch: 'plus', link: 'link', move: 'move', unpin: 'tack', delete: 'trash' }[b.dataset.act]; if (ic) b.innerHTML = icon(ic); }
 $('gameBtn').insertAdjacentHTML('beforeend', icon('updown'));
 $('mapBtn').insertAdjacentHTML('beforeend', icon('updown'));
+$('timeBtn').insertAdjacentHTML('beforeend', icon('updown'));
 if (desk) desk.onClosing(closeDesk);
 if (lockAtStart()) startLocked().then(start); else start();
 </script>

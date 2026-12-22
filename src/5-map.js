@@ -291,12 +291,19 @@ function cleanMap(raw) {
   for (const id of Object.keys(m.items)) delete m.gone[id];
   return m;
 }
-function cleanMaps(raw) {
+const itemSig = it => it.k === 'd' ? 'd' + it.c + it.w + ':' + it.pts.join(',') : 'm' + it.p + ':' + it.x + ',' + it.y + ',' + it.s + ',' + (it.n || '');
+/* Maps and timelines are both a name with things on it, so they are kept, merged and put back in the same way.
+   props are what changes as one, by whoever changed it last; sig is what a thing on it says. */
+const BOARDS = {
+  maps: { gone: 'mapsGone', cur: 'curMap', clean: r => cleanMap(r), sig: itemSig, props: ['name', 'img', 'w', 'h'], said: 'new name or picture' },
+  timelines: { gone: 'timelinesGone', cur: 'curTimeline', clean: r => cleanLine(r), sig: r => lineItemSig(r), props: ['name', 'even', 'neg'], said: 'new name or settings' }
+};
+function cleanBoards(key, raw) {
   const out = {};
-  if (raw && typeof raw === 'object') for (const r of Object.values(raw)) { const m = cleanMap(r); if (m) out[m.id] = m; }
+  if (raw && typeof raw === 'object') for (const r of Object.values(raw)) { const m = BOARDS[key].clean(r); if (m) out[m.id] = m; }
   return out;
 }
-const itemSig = it => it.k === 'd' ? 'd' + it.c + it.w + ':' + it.pts.join(',') : 'm' + it.p + ':' + it.x + ',' + it.y + ',' + it.s + ',' + (it.n || '');
+const cleanMaps = raw => cleanBoards('maps', raw);
 function mapSig(m) {
   const ids = Object.keys(m.items).sort();
   return H([m.id, m.name, m.img || '', m.w, m.h, ...ids.map(id => id + ':' + itemSig(m.items[id]))]);
@@ -314,19 +321,20 @@ function noteMarks(id) {
   return out;
 }
 
-/* ---------- maps: merging ---------- */
-/* Maps merge thing by thing. Each stamp, pin and stroke remembers when it last changed, so whichever copy
+/* ---------- maps and timelines: merging ---------- */
+/* They merge thing by thing. Each stamp, pin, stroke and event remembers when it last changed, so whichever copy
    touched it last wins, and something one person removed stays removed unless the other changed it afterwards. */
-function mergeMapInto(L, R) {
-  const st = { add: 0, chg: 0, del: 0, props: false };
-  if (R.t > L.t) {
-    if (R.name !== L.name || R.img !== L.img || R.w !== L.w || R.h !== L.h) { L.name = R.name; L.img = R.img; L.w = R.w; L.h = R.h; st.props = true; }
+function mergeMapInto(L, R, key = 'maps') {
+  const st = { add: 0, chg: 0, del: 0, props: false }, { sig, props } = BOARDS[key];
+  const says = m => JSON.stringify(props.map(p => m[p]));          // at the very same moment, everybody has to pick the same one
+  if (R.t > L.t || (R.t === L.t && says(R) > says(L))) {
+    for (const p of props) if (R[p] !== L[p]) { L[p] = R[p]; st.props = true; }
     L.t = R.t;
   }
   for (const it of Object.values(R.items)) {
     const mine = L.items[it.id], dead = L.gone[it.id];
     if (mine) {
-      if (it.t > mine.t) { if (itemSig(it) !== itemSig(mine)) st.chg++; L.items[it.id] = it; }
+      if (it.t > mine.t || (it.t === mine.t && sig(it) > sig(mine))) { if (sig(it) !== sig(mine)) st.chg++; L.items[it.id] = it; }
     } else if (dead === undefined || it.t > dead) { L.items[it.id] = it; delete L.gone[it.id]; st.add++; }
   }
   for (const [id, t] of Object.entries(R.gone)) {
@@ -336,40 +344,43 @@ function mergeMapInto(L, R) {
   }
   return st;
 }
-/* Adds what a file would do to the maps to a merge plan, without changing anything yet. */
+/* Adds what a file would do to the maps and timelines to a merge plan, without changing anything yet. b says which of the two. */
 function planMaps(plan, data) {
-  const inc = cleanMaps(data.maps), gone = cleanTimes(data.mapsGone);
   plan.assets = data.assets && typeof data.assets === 'object' ? data.assets : null;
-  plan.mapQuiet = []; plan.mapTombs = {};
-  for (const R of Object.values(inc)) {
-    const L = state.maps[R.id], dead = state.mapsGone[R.id];
-    if (!L) { if (dead === undefined || mapNewest(R) > dead) plan.items.push({ id: R.id, kind: 'mapadd', name: R.name, R }); continue; }
-    const st = mergeMapInto(JSON.parse(JSON.stringify(L)), R);
-    if (st.add || st.chg || st.del || st.props) plan.items.push({ id: R.id, kind: 'map', name: L.name, R, stats: st });
-    else plan.mapQuiet.push(R);
-  }
-  for (const [id, t] of Object.entries(gone)) {
-    if (inc[id]) continue;
-    const L = state.maps[id];
-    if (!L) plan.mapTombs[id] = t;
-    else if (mapNewest(L) <= t) plan.items.push({ id, kind: 'mapdel', name: L.name, t });
+  plan.quiet = []; plan.boardTombs = [];
+  for (const [b, B] of Object.entries(BOARDS)) {
+    const inc = cleanBoards(b, data[b]), gone = cleanTimes(data[B.gone]);
+    for (const R of Object.values(inc)) {
+      const L = state[b][R.id], dead = state[B.gone][R.id];
+      if (!L) { if (dead === undefined || mapNewest(R) > dead) plan.items.push({ id: R.id, kind: 'mapadd', b, name: R.name, R }); continue; }
+      const st = mergeMapInto(JSON.parse(JSON.stringify(L)), R, b);
+      if (st.add || st.chg || st.del || st.props) plan.items.push({ id: R.id, kind: 'map', b, name: L.name, R, stats: st });
+      else plan.quiet.push([b, R]);
+    }
+    for (const [id, t] of Object.entries(gone)) {
+      if (inc[id]) continue;
+      const L = state[b][id];
+      if (!L) plan.boardTombs.push([b, id, t]);
+      else if (mapNewest(L) <= t) plan.items.push({ id, kind: 'mapdel', b, name: L.name, t });
+    }
   }
 }
 function applyMapItem(it, plan) {
-  if (it.kind === 'mapadd') { state.maps[it.id] = it.R; delete state.mapsGone[it.id]; takeAsset(plan.assets, it.R.img); }
-  else if (it.kind === 'map') { const L = state.maps[it.id]; if (L) { mergeMapInto(L, it.R); takeAsset(plan.assets, L.img); } }
-  else if (state.maps[it.id]) { delete state.maps[it.id]; state.mapsGone[it.id] = it.t; }
+  const all = state[it.b], gone = state[BOARDS[it.b].gone], L = all[it.id];
+  if (it.kind === 'mapadd') { all[it.id] = it.R; delete gone[it.id]; takeAsset(plan.assets, it.R.img); }
+  else if (it.kind === 'map') { if (L) { mergeMapInto(L, it.R, it.b); takeAsset(plan.assets, L.img); } }
+  else if (L) { delete all[it.id]; gone[it.id] = it.t; }
 }
 function applyMapRest(plan) {
-  for (const R of plan.mapQuiet || []) if (state.maps[R.id]) mergeMapInto(state.maps[R.id], R);
-  for (const [id, t] of Object.entries(plan.mapTombs || {})) if (!state.maps[id]) state.mapsGone[id] = Math.max(state.mapsGone[id] || 0, t);
+  for (const [b, R] of plan.quiet || []) if (state[b][R.id]) mergeMapInto(state[b][R.id], R, b);
+  for (const [b, id, t] of plan.boardTombs || []) if (!state[b][id]) { const gone = state[BOARDS[b].gone]; gone[id] = Math.max(gone[id] || 0, t); }
 }
-function mapStatText(st) {
+function mapStatText(st, b) {
   const bits = [];
   if (st.add) bits.push(st.add + ' added');
   if (st.chg) bits.push(st.chg + ' changed');
   if (st.del) bits.push(st.del + ' removed');
-  if (st.props) bits.push('new name or picture');
+  if (st.props) bits.push(BOARDS[b].said);
   return bits.join(' · ');
 }
 
@@ -406,7 +417,7 @@ function resetWorld() {
 }
 /* Puts a picture under a map. What is already on the map is scaled to keep its place. */
 function setMapImage(m, a) {
-  const f = a.w / m.w, now = Date.now();
+  const f = a.w / m.w, now = later(mapNewest(m));
   if (Math.abs(f - 1) > 1e-6) for (const it of Object.values(m.items)) {
     if (it.k === 'd') it.pts = it.pts.map(v => r1(v * f)); else { it.x = r1(it.x * f); it.y = r1(it.y * f); }
     it.t = now;
@@ -435,7 +446,7 @@ async function renameMap() {
   if (!m) return;
   const t = await ask({ title: 'Rename', input: m.name, placeholder: 'Name', ok: 'Rename' });
   if (!t || !state.maps[m.id]) return;
-  m.name = clip(t, 60); m.t = Date.now();
+  m.name = clip(t, 60); m.t = later(m.t);
   forgetMerge(); save();
   $('mapName').textContent = m.name;
 }
@@ -443,13 +454,13 @@ async function deleteMap() {
   const m = curMap();
   if (!m || !(await ask({ title: `Delete “${m.name}”?`, ok: 'Delete', danger: true })) || !state.maps[m.id]) return;
   delete state.maps[m.id];
-  state.mapsGone[m.id] = Date.now();
+  state.mapsGone[m.id] = later(mapNewest(m));
   forgetMerge();
   const next = mapList()[0];
   openMap(next ? next.id : null);
   if (meta.view === 'pages') renderNote();
   toast(`Deleted “${clip(m.name, 40)}”`, () => {
-    m.t = Date.now();                       // newer than the deletion, in case that already reached another copy
+    m.t = later(state.mapsGone[m.id]);      // newer than the deletion, in case that already reached another copy
     state.maps[m.id] = m; delete state.mapsGone[m.id];
     openMap(m.id); renderNote();
   }, 15000);
@@ -548,11 +559,11 @@ function centerMark(id) {
 /* Every change goes through here as a list of { id: the thing as it should be, or null to remove it },
    so it can be stepped back and forward, and so each thing carries the time it last changed. */
 function applyChanges(m, changes) {
-  const before = {}, now = Date.now();
+  const before = {};
   for (const [id, v] of Object.entries(changes)) {
     before[id] = m.items[id] ? JSON.parse(JSON.stringify(m.items[id])) : null;
-    if (v) { m.items[id] = Object.assign(JSON.parse(JSON.stringify(v)), { t: now }); delete m.gone[id]; }
-    else if (m.items[id]) { delete m.items[id]; m.gone[id] = now; }
+    if (v) { m.items[id] = Object.assign(JSON.parse(JSON.stringify(v)), { t: later(Math.max(before[id] ? before[id].t : 0, m.gone[id] || 0)) }); delete m.gone[id]; }
+    else if (m.items[id]) { delete m.items[id]; m.gone[id] = later(before[id].t); }
   }
   const dead = Object.entries(m.gone);              // the record of removed things is kept short: the oldest go first
   if (dead.length > 4000) for (const [id] of dead.sort((a, b) => a[1] - b[1]).slice(0, dead.length - 3000)) delete m.gone[id];
@@ -704,7 +715,7 @@ function markBarClick(e) {
 }
 /* The stamp or pin that follows the pointer before you put it down. */
 function moveGhost(p) {
-  const g = $('wghost'), m = curMap(), on = m && p && !W.ptr && !W.pick && (W.tool === 'stamp' || W.tool === 'pin');
+  const g = $('wghost'), m = curMap(), on = m && p && !W.ptr && !PK && (W.tool === 'stamp' || W.tool === 'pin');
   if (!on) { if (g.firstChild) { g.textContent = ''; g.dataset.key = ''; } return; }
   const pin = W.tool === 'pin', note = pin && W.arm ? state.notes[W.arm] : null, key = pin ? 'pin|' + (note ? note.id : '') : W.stamp;
   if (g.dataset.key !== key) {
@@ -714,25 +725,36 @@ function moveGhost(p) {
   g.setAttribute('transform', markTransform(m, { x: r1(p.x), y: r1(p.y), s: pin ? 1 : W.size }));
 }
 
-/* ---------- maps: choosing a note for a spot ---------- */
-function openPinPick(o) {                   // o.at: the spot; o.item: a stamp to link, instead of putting down a pin
-  W.pick = { at: o.at, item: o.item || null, i: 0, rows: [] };
-  $('wghost').textContent = ''; $('wghost').dataset.key = '';
+/* ---------- choosing a note for a spot on a map or a timeline ---------- */
+/* The one that is open. box: the view it is in; spot: where, in that view; take: what to do with the choice, a note's id, or null and
+   the text for something without a note, which is only offered with plain; back: what gets the keyboard afterwards. */
+let PK = null;
+function openPick(o) {
+  PK = Object.assign({ i: 0, rows: [] }, o);
+  o.box.appendChild($('pinPick'));
   $('pinInput').value = '';
   $('pinPick').hidden = false;
   placePinPick(); renderPinList();
   $('pinInput').focus();
 }
+function openPinPick(o) {                   // o.at: the spot; o.item: a stamp to link, instead of putting down a pin
+  $('wghost').textContent = ''; $('wghost').dataset.key = '';
+  openPick({ box: $('mapView'), back: world, spot: () => ({ x: o.at.x * W.k + W.tx, y: o.at.y * W.k + W.ty }), take: id => {
+    const m = curMap(), it = o.item && m ? m.items[o.item] : null;
+    if (it) changeMark(it.id, x => { x.n = id; return x; });
+    else if (!o.item) placeNote(id, o.at);
+  } });
+}
 function closePinPick() {
-  if (!W.pick) return;
-  W.pick = null;
+  if (!PK) return;
+  PK = null;
   $('pinPick').hidden = true;
 }
 function placePinPick() {
-  if (!W.pick) return;
-  const r = world.getBoundingClientRect(), s = $('pinPick').style;
-  s.left = Math.max(8, Math.min(r.width - 256, W.pick.at.x * W.k + W.tx - 124)).toFixed(0) + 'px';
-  s.top = Math.max(8, Math.min(r.height - 300, W.pick.at.y * W.k + W.ty + 12)).toFixed(0) + 'px';
+  if (!PK) return;
+  const r = PK.box.getBoundingClientRect(), at = PK.spot(), s = $('pinPick').style;
+  s.left = Math.max(8, Math.min(r.width - 256, at.x - 124)).toFixed(0) + 'px';
+  s.top = Math.max(8, Math.min(r.height - 300, at.y + 12)).toFixed(0) + 'px';
 }
 /* Notes whose name has q in it, the ones that start with it first. */
 function notesNamed(q, max, skip) {
@@ -742,30 +764,28 @@ function notesNamed(q, max, skip) {
     .sort((a, b) => (name(b).toLowerCase().startsWith(q) - name(a).toLowerCase().startsWith(q)) || byName(name(a), name(b))).slice(0, max);
 }
 function renderPinList() {
-  const p = W.pick, typed = $('pinInput').value.trim(), q = typed.toLowerCase(), hits = notesNamed(q, 7);
+  const p = PK, typed = $('pinInput').value.trim(), q = typed.toLowerCase(), hits = notesNamed(q, 7);
   const make = q && !allNotes().some(n => n.title.trim().toLowerCase() === q);
-  p.rows = hits.map(n => n.id).concat(make ? ['+'] : []);
+  p.rows = hits.map(n => n.id).concat(make ? ['+'] : [], q && p.plain ? ['-'] : []);
   p.i = Math.max(0, Math.min(p.i, p.rows.length - 1));
   $('pinList').innerHTML = hits.map((n, i) => `<button data-i="${i}" aria-current="${i === p.i}"><span class="t">${esc(n.title || 'Untitled')}</span></button>`).join('') +
-    (make ? `<button data-i="${hits.length}" aria-current="${hits.length === p.i}">${icon('plus', 14)}<span class="t">${esc(typed)}</span></button>` : '');
+    p.rows.map((r, i) => r === '+' || r === '-' ? `<button data-i="${i}" aria-current="${i === p.i}">${icon(r === '+' ? 'plus' : 'timeline', 14)}<span class="t">${esc(typed)}</span><span class="c">${r === '+' ? p.plain ? 'new note' : '' : 'no note'}</span></button>` : '').join('');
 }
 function choosePin(i) {
-  const p = W.pick;
+  const p = PK, text = $('pinInput').value.trim().slice(0, 300);
   if (!p || p.rows[i] === undefined) return;
   let id = p.rows[i];
-  if (id === '+') { id = createNote({ title: $('pinInput').value.trim().slice(0, 300) }).id; changed(); }
+  if (id === '+') { id = createNote({ title: text }).id; changed(); }
   closePinPick();
-  const m = curMap(), it = p.item && m ? m.items[p.item] : null;
-  if (it) changeMark(it.id, x => { x.n = id; return x; });
-  else if (!p.item) placeNote(id, p.at);
-  world.focus({ preventScroll: true });
+  p.back.focus({ preventScroll: true });
+  p.take(id === '-' ? null : id, text);
 }
 function pinKey(e) {
-  const p = W.pick;
+  const p = PK;
   if (!p) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); p.i = (p.i + (e.key === 'ArrowDown' ? 1 : p.rows.length - 1)) % Math.max(1, p.rows.length); renderPinList(); }
   else if (e.key === 'Enter') { e.preventDefault(); choosePin(p.i); }
-  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePinPick(); world.focus({ preventScroll: true }); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePinPick(); p.back.focus({ preventScroll: true }); }
 }
 
 /* ---------- maps: pen and eraser ---------- */

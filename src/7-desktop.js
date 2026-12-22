@@ -10,12 +10,13 @@ const usedPics = () => [...new Set([...mapList().map(m => m.img).filter(Boolean)
 /* The app keeps a copy of each game for every day it changed, pictures and all. */
 const BACKUP_GAP = 6e5, BK = { saves: -1, t: 0, told: false };
 async function backupText() {
-  const g = currentGame(), { notes, deleted, layout, order, maps, mapsGone, log } = state;
-  const head = JSON.stringify({ id: g.id, title: g.title }), kept = JSON.stringify({ notes, deleted, layout, order, maps, mapsGone, log }), pics = usedPics();
+  const g = currentGame(), { notes, deleted, layout, order, maps, mapsGone, timelines, timelinesGone, log } = state;
+  const head = JSON.stringify({ id: g.id, title: g.title }), kept = JSON.stringify({ notes, deleted, layout, order, maps, mapsGone, timelines, timelinesGone, log }), pics = usedPics();
   return `{"format":"lorebook-backup","version":1,"game":${head},"state":${kept},"assets":${JSON.stringify(await packAssets(pics))}}`;
 }
+const isBare = () => !Object.keys(state.notes).length && !Object.keys(state.maps).length && !Object.keys(state.timelines).length;
 async function backupNow(before) {
-  if (!desk || LK.still || (!Object.keys(state.notes).length && !Object.keys(state.maps).length)) return;
+  if (!desk || LK.still || isBare()) return;
   const g = currentGame();
   BK.saves = saves; BK.t = Date.now();
   try {
@@ -47,7 +48,7 @@ async function importBackup(d) {
   if (!meta.games.some(g => g.id === d.game.id)) { meta.games.push({ id: d.game.id, title }); switchGame(d.game.id); }
   else {
     if (d.game.id !== meta.current) switchGame(d.game.id);
-    if ((Object.keys(state.notes).length || Object.keys(state.maps).length) &&
+    if (!isBare() &&
       !(await ask({ title: `Restore “${title}”?`, text: 'What you have now is replaced by the backup.', ok: 'Restore', danger: true }))) return;
     if (desk) await backupNow(true).catch(() => {});
   }
@@ -69,22 +70,23 @@ function rewind(d) {
       state.notes[n.id] = n;
     } else if (hashOf(cur) !== hashOf(n)) { keepVersion(cur, true); edit(cur, () => Object.assign(cur, content(n))); }
   }
-  const maps = cleanMaps(old.maps);
-  for (const id of Object.keys(state.maps)) if (!maps[id]) { delete state.maps[id]; state.mapsGone[id] = now; }
-  for (const m of Object.values(maps)) {
-    const cur = state.maps[m.id];
-    if (cur) {
-      for (const it of Object.values(m.items)) { const c = cur.items[it.id]; it.t = c && itemSig(c) === itemSig(it) ? c.t : now; }
+  for (const [key, b] of Object.entries(BOARDS)) {
+    const had = cleanBoards(key, old[key]), all = state[key], gone = state[b.gone];
+    for (const id of Object.keys(all)) if (!had[id]) { gone[id] = later(mapNewest(all[id])); delete all[id]; }
+    for (const m of Object.values(had)) {
+      const cur = all[m.id], at = later(cur ? mapNewest(cur) : gone[m.id]);
+      if (!cur) { m.t = at; all[m.id] = m; delete gone[m.id]; continue; }
+      for (const it of Object.values(m.items)) { const c = cur.items[it.id]; it.t = c && b.sig(c) === b.sig(it) ? c.t : at; }
       m.gone = Object.assign({}, cur.gone, m.gone);
-      for (const id of Object.keys(cur.items)) m.gone[id] = now;
+      for (const id of Object.keys(cur.items)) m.gone[id] = at;
       for (const id of Object.keys(m.items)) delete m.gone[id];
+      m.t = at;
+      all[m.id] = m; delete gone[m.id];
     }
-    m.t = now;
-    state.maps[m.id] = m; delete state.mapsGone[m.id];
+    if (!all[state[b.cur]]) state[b.cur] = null;
   }
-  if (!state.maps[state.curMap]) state.curMap = null;
   const order = cleanOrder(old.order);
-  for (const key of new Set([...Object.keys(state.order), ...Object.keys(order)])) state.order[key] = { ids: order[key] ? order[key].ids : [], t: now };
+  for (const key of new Set([...Object.keys(state.order), ...Object.keys(order)])) state.order[key] = { ids: order[key] ? order[key].ids : [], t: later(state.order[key] && state.order[key].t) };
   state.layout = {};
   for (const [id, l] of Object.entries(old.layout || {})) if (state.notes[id] && l && Number.isFinite(l.x) && Number.isFinite(l.y)) state.layout[id] = { x: l.x, y: l.y, p: l.p ? 1 : 0 };
   if (d.assets && typeof d.assets === 'object') for (const id of usedPics()) takeAsset(d.assets, id);
@@ -105,9 +107,9 @@ const syncReset = game => Object.assign(SY, { game, path: null, status: '', seen
 const myFile = () => `lorebook-notes-${meta.device}.json`, picFile = id => `lorebook-pic-${id}.json`;
 const stampOf = f => f.time + ':' + f.size;
 /* What the others would see of this copy. When it changes, there is something to write. */
-const shareSig = () => H([versionCode(), JSON.stringify([state.order, state.deleted, state.mapsGone, allNotes().map(n => n.undeleted || 0)]), meta.name, currentGame().title, currentGame().password || '']);
+const shareSig = () => H([versionCode(), JSON.stringify([state.order, state.deleted, state.mapsGone, state.timelinesGone, allNotes().map(n => n.undeleted || 0)]), meta.name, currentGame().title, currentGame().password || '']);
 /* Nothing is merged in while a dialog is open or something is being dragged, named or undone. */
-const syncFree = () => !document.querySelector('dialog[open]') && !dragId && !ptr && !W.ptr && !W.pick && !G.pick && !G.renaming && !(undoSnap && Date.now() - toastAt < 3e4);
+const syncFree = () => !document.querySelector('dialog[open]') && !dragId && !ptr && !W.ptr && !TL.ptr && !PK && !G.pick && !G.renaming && !(undoSnap && Date.now() - toastAt < 3e4);
 /* flush: 1 writes without waiting for a pause in the changes, 2 also when an undo is still on offer, for closing the app. */
 function sync(flush = 0) {
   if (!desk || LK.still || (SY.queued && !flush)) return SY.run;

@@ -60,11 +60,11 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
 #side { background: var(--side); display: flex; flex-direction: column; min-height: 0; height: 100vh; }
 #side header { padding: 12px 12px 8px; display: grid; gap: 8px; }
 .gamebox { position: relative; }
-#gameBtn, #mapBtn { width: 100%; height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 10px; text-align: left; font-weight: 700; font-size: 15px; }
+#gameBtn, #mapBtn, #timeBtn { width: 100%; height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 10px; text-align: left; font-weight: 700; font-size: 15px; }
 #gameBtn { background: none; }
 #gameBtn:hover { background: var(--hover); }
-#gameName, #mapName { overflow: hidden; text-overflow: ellipsis; }
-#gameBtn .ic, #mapBtn .ic { color: var(--muted); }
+#gameName, #mapName, #timeName { overflow: hidden; text-overflow: ellipsis; }
+#gameBtn .ic, #mapBtn .ic, #timeBtn .ic { color: var(--muted); }
 .menu {
   position: absolute; left: 0; right: 0; top: 42px; z-index: 20; display: grid; gap: 1px; padding: 4px; min-width: 200px;
   background: var(--raised); border: 1px solid var(--line2); border-radius: 10px;
@@ -74,7 +74,7 @@ kbd { font: 11px/18px var(--mono); padding: 0 6px; color: var(--ink); background
 .menu .t { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .menu .ic { color: var(--accent); }
 .menu hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
-.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border-radius: 9px; background: var(--hover); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: 2px; padding: 2px; border-radius: 9px; background: var(--hover); }
 .seg button { height: 28px; padding: 0; border-radius: 7px; background: none; font-size: 13px; color: var(--muted); }
 .seg button:hover { background: none; color: var(--ink); }
 .seg button[aria-selected=true] { background: var(--raised); color: var(--ink); font-weight: 600; }
@@ -263,7 +263,7 @@ a.wiki.missing { color: var(--muted); }
 .bar { position: absolute; z-index: 4; display: flex; align-items: center; gap: 2px; padding: 4px; background: var(--card); border: 1px solid var(--line2); border-radius: 10px; }
 
 /* Graph */
-#graphView, #mapView { position: absolute; inset: 0; overflow: hidden; }
+#graphView, #mapView, #timeView { position: absolute; inset: 0; overflow: hidden; }
 #graph, #world { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
 #graph { cursor: grab; }
 #graph:focus, #world:focus { outline: none; }
@@ -331,11 +331,11 @@ a.wiki.missing { color: var(--muted); }
 .pf .n { fill: var(--pn, #c9573f); } .pf .l { stroke: var(--pc, #f6efdc); } .pf .v { stroke: var(--pb, #6298c6); }
 .pf.halo { --pi: #f6efdc; --pc: #f6efdc; --pr: #f6efdc; --pg: #f6efdc; --pb: #f6efdc; --ps: #f6efdc; --pw: #f6efdc; --py: #f6efdc; --pn: #f6efdc; }
 .pf.halo * { stroke-width: 8.5; }
-#mapEmpty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
-#mapEmpty button { height: 38px; padding: 0 16px; }
-#mapTop { position: absolute; left: 12px; top: 12px; z-index: 6; width: 220px; }
-#mapBtn { background: var(--card); border: 1px solid var(--line); }
-#mapBtn:hover { background: var(--raised); }
+#mapEmpty, #timeEmpty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
+#mapEmpty button, #timeEmpty button { height: 38px; padding: 0 16px; }
+#mapTop, #timeTop { position: absolute; left: 12px; top: 12px; z-index: 6; width: 220px; }
+#mapBtn, #timeBtn { background: var(--card); border: 1px solid var(--line); }
+#mapBtn:hover, #timeBtn:hover { background: var(--raised); }
 #toolOpts { left: 62px; top: 62px; }
 .stamps { display: grid; grid-template-columns: repeat(6, 38px); gap: 4px; }
 .stamps button { width: 38px; height: 38px; padding: 2px; border-radius: 7px; background: var(--paper); }
@@ -362,6 +362,69 @@ a.wiki.missing { color: var(--muted); }
 #linkPop .c { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; flex-shrink: 2; }
 #pinList button:hover, #pinList button[aria-current=true], #linkPop button:hover, #linkPop button[aria-current=true] { background: var(--press); color: var(--ink); }
 #pinList .t, #linkPop .t { overflow: hidden; text-overflow: ellipsis; }
+#pinList .c { margin-left: auto; padding-left: 6px; font-size: 12px; color: var(--muted); }
+
+/* Timeline */
+#timeView { background: var(--side); }
+#timeTop { width: 200px; }
+#timeTools { left: 222px; height: 38px; padding: 2px; align-items: center; }
+#timeTools button:not(.icon) { background: none; padding: 0 10px; font-size: 13px; }
+#timeTools button:not(.icon):hover { background: var(--press); }
+#timeTools hr { height: 18px; margin: 0 4px; border-top: 0; border-left: 1px solid var(--line); }
+#tlBoard { position: absolute; inset: 62px 0 0; overflow: hidden; border-top: 1px solid var(--line); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+#tlBoard:focus { outline: none; }
+#tlBoard.panning { cursor: grabbing; }
+#tlBoard.arm { cursor: crosshair; }
+#tlBands i { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--c) 6%, transparent); }
+#tlLines i { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+#tlHead { position: absolute; left: 0; right: 0; top: 0; height: var(--head); z-index: 2; background: var(--side); }
+#tlGrid i { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line); }
+#tlAxis span { position: absolute; margin-left: 6px; top: 4px; font: 12px/16px var(--sans); color: var(--muted); white-space: nowrap; }
+.ev, .era { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; cursor: pointer; }
+.ev { height: 40px; padding: 4px 8px 0 12px; border-radius: 7px; background: color-mix(in srgb, var(--c) 18%, var(--card)); }
+.ev::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); }
+.ev.span::before { bottom: auto; height: 4px; width: var(--len); min-width: 4px; }
+.ev.span { padding-top: 6px; }
+.ev b, .ev small, .era b, .era small { overflow: hidden; text-overflow: ellipsis; }
+.ev b { display: block; font: 600 13px/16px var(--sans); }
+.ev small { display: block; font: 12px/16px var(--sans); color: var(--ink2); }
+.ev:not(:has(small:not(:empty))) b { line-height: 31px; }
+.ev:hover { background: color-mix(in srgb, var(--c) 28%, var(--card)); }
+.ev.sel, .era.sel { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.ev.off { opacity: .22; }
+.ev.live { z-index: 3; cursor: grabbing; }
+.ev.cut { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.era { height: 22px; padding: 3px 8px 0; border-radius: 5px; background: color-mix(in srgb, var(--c) 26%, var(--side)); display: flex; flex-wrap: wrap; gap: 8px; }      /* no room for the date: it wraps out of sight */
+.era b { font: 600 12px/16px var(--sans); }
+.era small { font: 12px/16px var(--sans); color: var(--ink2); }
+.ev i, .era i { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; }
+.ev i[data-edge=l], .era i[data-edge=l] { left: 0; }
+.ev:not(.span) i[data-edge=l], .cut i[data-edge=l] { display: none; }
+.ev i[data-edge=r], .era i[data-edge=r] { right: 0; }
+.ev.span i[data-edge=r] { right: auto; left: max(8px, calc(var(--len) - 8px)); }
+#tlLabels button {
+  position: absolute; left: 0; width: var(--gut); z-index: 3; border-radius: 0; padding: 12px 10px 0 14px; display: flex; align-items: flex-start; text-align: left;
+  background: var(--side); border-right: 1px solid var(--line); border-left: 4px solid var(--c, transparent); border-top: 1px solid var(--line); font-weight: 600; font-size: 13px; opacity: 1;
+}
+#tlLabels button:first-child { border-top-color: transparent; }
+#tlLabels button:not(:disabled):hover, #tlLabels button.sel { background: var(--card); }
+#tlLabels span { overflow: hidden; text-overflow: ellipsis; }
+#tlBoard::before { content: ''; position: absolute; left: 0; top: 0; z-index: 4; width: var(--gut, 0); height: var(--head, 0); background: var(--side); }
+#tlHint { position: absolute; left: 0; right: 0; top: 40%; text-align: center; color: var(--muted); pointer-events: none; }
+#tlGhost { z-index: 5; height: 32px; padding: 8px 10px 0 12px; font: 600 13px/16px var(--sans); opacity: .8; pointer-events: none; max-width: 240px; text-overflow: ellipsis; }
+#timeEdit { width: 292px; z-index: 6; display: grid; gap: 8px; padding: 10px; }
+#timeEdit .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.picks2 { display: flex; gap: 6px; align-items: center; }
+.picks2 button { width: 22px; height: 22px; padding: 0; border-radius: 6px; background: var(--c); }
+.picks2 button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--c); }
+.picks2 .auto { width: auto; padding: 0 8px; background: var(--hover); color: var(--ink2); font-size: 12px; }
+.picks2 .auto[aria-pressed=true] { background: var(--raised); color: var(--ink); box-shadow: 0 0 0 1px var(--line2); }
+#timeEdit .acts { display: flex; align-items: center; gap: 2px; }
+#timeEdit .acts span { flex: 1; }
+#timeEdit .name { max-width: 190px; overflow: hidden; text-overflow: ellipsis; padding: 0 10px; }
+.tag.when { gap: 6px; color: var(--ink); background: var(--hover); }
+.tag.when .ic { color: var(--muted); }
+.tag.when span { color: var(--muted); }
 
 /* Dialogs */
 dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line2); border-radius: 14px; padding: 20px; width: min(420px, 92vw); max-height: 88vh; overflow-y: auto; }

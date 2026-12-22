@@ -3,6 +3,7 @@
 $('viewPages').onclick = () => { if (meta.view === 'pages') goHome(); else setView('pages'); };
 $('viewGraph').onclick = () => setView('graph');
 $('viewMap').onclick = () => setView('map');
+$('viewTime').onclick = () => setView('time');
 $('gameBtn').onclick = () => toggleMenu($('gameBtn'), $('gameMenu'), gameMenuHtml);
 $('gameMenu').onclick = e => {
   const b = e.target.closest('button');
@@ -16,7 +17,7 @@ $('gameMenu').onclick = e => {
 };
 document.addEventListener('click', e => {
   if (!e.target.closest('.gamebox, #keysBtn, #graphKeys')) closeMenus();
-  if (W.pick && !e.target.closest('#pinPick, #markBar, #world')) closePinPick();
+  if (PK && !e.target.closest('#pinPick, #markBar, #world, #tlBoard, #timeEdit, #timeTools')) closePinPick();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenus(); closePinPick(); closeColorMenu(); } });
 $('search').oninput = e => setSearch(e.target.value);
@@ -235,7 +236,53 @@ $('toolOpts').onclick = e => {
 };
 $('toolOpts').oninput = e => { if (e.target.id === 'stampSize') W.size = +e.target.value; };
 $('markBar').onclick = markBarClick;
-$('pinInput').oninput = () => { if (W.pick) { W.pick.i = 0; renderPinList(); } };
+
+/* the timeline */
+board.addEventListener('pointerdown', lineDown);
+board.addEventListener('pointermove', lineMove);
+board.addEventListener('pointerup', e => lineUp(e, false));
+board.addEventListener('pointercancel', e => lineUp(e, true));
+board.addEventListener('pointerleave', () => { if (!TL.ptr) moveLineGhost(null); });
+board.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
+board.addEventListener('dblclick', lineDouble);
+board.addEventListener('wheel', lineWheel, { passive: false });
+board.addEventListener('keydown', lineKey);
+board.addEventListener('dragover', e => { if (dragId && curLine()) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; moveLineGhost(e, dragId); } });
+board.addEventListener('dragleave', e => { if (!board.contains(e.relatedTarget)) moveLineGhost(null); });
+board.addEventListener('drop', e => {
+  if (!dragId || !curLine()) return;
+  e.preventDefault();
+  const id = dragId, at = lineSpot(e.clientX, e.clientY);
+  dragId = null; moveLineGhost(null);
+  addEvent({ x: at.x, r: at.r, n: id });
+});
+$('timeBtn').onclick = () => toggleMenu($('timeBtn'), $('timeMenu'), timeMenuHtml);
+$('timeMenu').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  closeMenus();
+  if (b.dataset.line) { if (b.dataset.line !== state.curTimeline) openLine(b.dataset.line); } else timeMenuDo(b.dataset.do);
+};
+$('timeNew').onclick = createLine;
+$('timeTools').onclick = e => {
+  const b = e.target.closest('button'), r = board.getBoundingClientRect(), mid = r.left + (r.width + gutter()) / 2;
+  if (!b) return;
+  board.focus({ preventScroll: true });
+  ({ event: newEvent, era: addEra, row: addRow, undo: undoLine, redo: redoLine, fit: fitLine, in: () => zoomLine(mid, 1.4), out: () => zoomLine(mid, 1 / 1.4) })[b.dataset.do]();
+};
+$('timeEdit').onclick = timeEditClick;
+$('timeEdit').addEventListener('change', e => {
+  const f = e.target.dataset.f, id = $('timeEdit').dataset.id;
+  if (!f) return;
+  setLineField(id, f, e.target.value);
+  if (curLine() && curLine().items[id]) e.target.value = curLine().items[id][f] || '';      // "312 to 320" was put in both
+});
+$('timeEdit').addEventListener('keydown', e => {
+  if (!e.target.dataset.f) return;
+  if (e.key === 'Enter') { e.preventDefault(); board.focus({ preventScroll: true }); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); selectLine(null); board.focus({ preventScroll: true }); }
+});
+$('pinInput').oninput = () => { if (PK) { PK.i = 0; renderPinList(); } };
 $('pinInput').onkeydown = pinKey;
 $('pinList').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) choosePin(+b.dataset.i); };
 document.addEventListener('paste', e => {          // a copied picture pasted while the map is showing
@@ -317,7 +364,7 @@ window.addEventListener('drop', e => {
   dragDepth = 0; document.body.classList.remove('dragging');
   if (!document.querySelector('dialog[open]')) takeFiles([...e.dataTransfer.files], { x: e.clientX, y: e.clientY });
 });
-window.addEventListener('resize', () => { if (meta.view === 'map') { placeMarkBar(); placePinPick(); } });
+window.addEventListener('resize', () => { if (meta.view === 'map') { placeMarkBar(); placePinPick(); } else if (meta.view === 'time' && curLine()) { layLine(); placeLine(); } });
 window.addEventListener('beforeunload', leaving);
 $('lockDlg').addEventListener('cancel', e => e.preventDefault());
 $('lockDlg').onclose = () => { if (LK.cover) lockCover(); };           // nothing closes it but the password; if something does, it comes back
@@ -339,10 +386,11 @@ function start() {
   if (location.search === '?stayed') toast("Couldn't set the password");
 }
 for (const [id, ic] of [['zoomOut', 'minus'], ['zoomIn', 'plus'], ['zoomFit', 'fit'], ['tidy', 'tidy'], ['keysBtn', 'keys'], ['toastClose', 'x'], ['settings', 'gear'],
-  ['showOnMap', 'pin'], ['showInGraph', 'graph'], ['showHist', 'history'], ['del', 'trash'], ['bkShow', 'folder'], ['mapUndo', 'undo'], ['mapRedo', 'redo'], ['mapFit', 'fit']]) $(id).innerHTML = icon(ic);
+  ['showOnMap', 'pin'], ['showInGraph', 'graph'], ['showHist', 'history'], ['del', 'trash'], ['bkShow', 'folder'], ['mapUndo', 'undo'], ['mapRedo', 'redo'], ['mapFit', 'fit'], ['timeUndo', 'undo'], ['timeRedo', 'redo'], ['timeOut', 'minus'], ['timeIn', 'plus'], ['timeFit', 'fit']]) $(id).innerHTML = icon(ic);
 for (const b of document.querySelectorAll('#mapTools [data-tool]')) b.innerHTML = icon({ select: 'cursor', pin: 'pin', stamp: 'castle', pen: 'pen', erase: 'eraser' }[b.dataset.tool]);
 for (const b of document.querySelectorAll('#insp [data-act]')) { const ic = { branch: 'plus', link: 'link', move: 'move', unpin: 'tack', delete: 'trash' }[b.dataset.act]; if (ic) b.innerHTML = icon(ic); }
 $('gameBtn').insertAdjacentHTML('beforeend', icon('updown'));
 $('mapBtn').insertAdjacentHTML('beforeend', icon('updown'));
+$('timeBtn').insertAdjacentHTML('beforeend', icon('updown'));
 if (desk) desk.onClosing(closeDesk);
 if (lockAtStart()) startLocked().then(start); else start();

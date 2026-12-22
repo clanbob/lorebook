@@ -7,6 +7,7 @@ Open `lorebook.html` in a browser. There is no server and no account, and the pa
 - **Notes** hold other notes. Writing `[[Name]]` in a note links it to another, and typing `[[` suggests names. Drag a note onto another to put it inside, or between two to put it there. A click on a tag lists the notes that have it.
 - **Graph** shows how the notes connect.
 - **Map** holds maps of the world: a picture or blank paper, with notes pinned on it, stamps and drawing.
+- **Timeline** puts notes in the order things happened. See [Timelines](#timelines).
 - **Export** saves one file to send to someone. **Import** merges their file into yours and only asks about the places where you both changed the same thing.
 
 ## Files with a password
@@ -15,9 +16,9 @@ Type a password when exporting and the file is encrypted: nobody can read it wit
 
 **Generate** makes a password too long to guess. **Save on this device** keeps it for that game, so exports fill it in and imports open without asking. Untick it on an export to forget it. A saved password is never put in an exported file. It is stored next to your notes, as plain text unless the desktop app has a password of its own (see below).
 
-Notes, maps, pictures, titles and your name are all inside the encrypted part, and the file name leaves out the titles. It uses AES-256-GCM, with the key made from the password by PBKDF2-SHA256 (600,000 rounds). Someone who has the file can try as many passwords as they like, so a short one can be guessed. Use Generate or a long one. Lorebook 1.1.0 and older cannot open these files.
+Notes, maps, timelines, pictures, titles and your name are all inside the encrypted part, and the file name leaves out the titles. It uses AES-256-GCM, with the key made from the password by PBKDF2-SHA256 (600,000 rounds). Someone who has the file can try as many passwords as they like, so a short one can be guessed. Use Generate or a long one. Lorebook 1.1.0 and older cannot open these files.
 
-Notes kept in the browser or the app are not encrypted, only the exported file.
+Notes kept in the browser are not encrypted, only the exported file. The desktop app can encrypt what it keeps too: see [App password](#app-password).
 
 ## Writing notes
 
@@ -25,7 +26,7 @@ A note's text is edited the way a word processor shows it, with a toolbar for he
 
 Pictures go in with the toolbar button, by pasting, or by dropping a file while writing. They travel inside exported files.
 
-A deleted note or map can be brought back with **Undo** for a few seconds. The clock button on a note lists its older versions: one is kept for each stretch of editing and before every merge, up to 50 per note. They stay on your own computer.
+A deleted note, map or timeline can be brought back with **Undo** for a few seconds. The clock button on a note lists its older versions: one is kept for each stretch of editing and before every merge, up to 50 per note. They stay on your own computer.
 
 Underneath, the text is kept as plain markup, so it merges line by line and reads fine in a file exported without a password:
 
@@ -40,6 +41,19 @@ Underneath, the text is kept as plain markup, so it merges line by line and read
 | `> `, `---`, a line of three backticks | a quote, a divider, code |
 
 A backslash keeps a character as it is: `\*` is a star.
+
+## Timelines
+
+Drag a note onto a timeline, or click it in the list and then click the spot. Then type when it happened. The date belongs to the timeline, not to the note, so notes that are not on one show nothing new. A note that is on one shows its date under the title, and a click on it goes to that spot.
+
+A date can be anything: `312 AE`, `Autumn 40`, `44 BC`, `the night before the siege`. If there is a year in it, the note goes to that year by itself. If not, it stays where you put it. Typing `312 to 320` makes it last that long, and so does dragging the end of an event. Dragging an event changes the year in its date.
+
+- **Event** or a double-click adds one, with a note or without.
+- **Era** names a stretch of time and colors it.
+- **Row** splits the timeline, say one row for each character or place. Drag events between rows.
+- The menu at the top left has the other timelines of the game. A note can be on several, with its own date on each. **Even spacing** puts the same gap between all events, which helps when they are centuries apart. **Years before zero** sets the words that make a year count backwards, such as BC.
+
+The wheel zooms, dragging the background moves, and Ctrl+Z undoes.
 
 ## Desktop app
 
@@ -57,7 +71,7 @@ The app can do four things a browser page cannot. All of them are under Settings
 
 ### App password
 
-With an app password set, Lorebook asks for it each time it opens, and everything it keeps on the computer is encrypted: notes, maps, pictures, older versions, saved passwords and backups. Other programs, AI tools included, find nothing readable in its files. **Lock now** closes the notes without closing the app.
+With an app password set, Lorebook asks for it each time it opens, and everything it keeps on the computer is encrypted: notes, maps, timelines, pictures, older versions, saved passwords and backups. Other programs, AI tools included, find nothing readable in its files. **Lock now** closes the notes without closing the app.
 
 The open window is protected too. It is left out of screenshots and screen sharing (Windows and Mac), which can be turned off, and its text is not offered to programs that read what is on the screen. That includes screen readers.
 
@@ -122,7 +136,8 @@ node src/build.js lorebook.html
 | `3-merge.js` | Comparing and merging two copies, finding the text they share, and the review screen |
 | `4-graph.js` | The graph |
 | `5-map.js` | Pictures, older versions of notes, and maps: stamps, pins, drawing, and how maps merge |
-| `6-desktop.js` | What only the desktop app does: backups, the shared folder, updates |
-| `7-lock.js` | The app password: encrypting what is kept, and opening it again |
-| `8-main.js` | Wiring the page to the code, and start-up |
+| `6-time.js` | Timelines: reading dates, drawing, and changing what is on them |
+| `7-desktop.js` | What only the desktop app does: backups, the shared folder, updates |
+| `8-lock.js` | The app password: encrypting what is kept, and opening it again |
+| `9-main.js` | Wiring the page to the code, and start-up |
 | `body.html`, `style.css` | The page and its looks |

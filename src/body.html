@@ -8,6 +8,7 @@
       <button id="viewPages" role="tab" aria-selected="true">Notes</button>
       <button id="viewGraph" role="tab" aria-selected="false">Graph</button>
       <button id="viewMap" role="tab" aria-selected="false">Map</button>
+      <button id="viewTime" role="tab" aria-selected="false">Timeline</button>
     </div>
     <input type="search" id="search" placeholder="Search" aria-label="Search">
     <button class="primary" id="newNote"><span>New note</span><span id="newWhere"></span></button>
@@ -143,6 +144,37 @@
     </div>
   </section>
 
+  <section id="timeView" hidden>
+    <div id="tlBoard" tabindex="0" role="application" aria-label="Timeline">
+      <div id="tlGrid"></div>
+      <div id="tlBands"></div>
+      <div id="tlLines"></div>
+      <div id="tlHead"><div id="tlAxis"></div><div id="tlEras"></div></div>
+      <div id="tlEvents"></div>
+      <div id="tlLabels"></div>
+      <div id="tlHint">Drag a note here, or double-click</div>
+      <div id="tlGhost" class="ev" hidden></div>
+    </div>
+    <div id="timeEmpty" hidden><button class="primary" id="timeNew">New timeline</button></div>
+    <div id="timeTop" class="gamebox" hidden>
+      <button id="timeBtn" aria-haspopup="menu" aria-expanded="false" title="Timelines"><span id="timeName"></span></button>
+      <div id="timeMenu" class="menu" role="menu" hidden></div>
+    </div>
+    <div id="timeTools" class="tools" hidden>
+      <button data-do="event" title="New event (N)">Event</button>
+      <button data-do="era" title="New era">Era</button>
+      <button data-do="row" title="New row">Row</button>
+      <hr>
+      <button class="icon" id="timeUndo" data-do="undo" aria-label="Undo" title="Undo (Ctrl+Z)"></button>
+      <button class="icon" id="timeRedo" data-do="redo" aria-label="Redo" title="Redo (Ctrl+Y)"></button>
+      <hr>
+      <button class="icon" id="timeOut" data-do="out" aria-label="Zoom out" title="Zoom out (-)"></button>
+      <button class="icon" id="timeIn" data-do="in" aria-label="Zoom in" title="Zoom in (+)"></button>
+      <button class="icon" id="timeFit" data-do="fit" aria-label="Fit" title="Fit (F)"></button>
+    </div>
+    <div id="timeEdit" class="pop" hidden></div>
+  </section>
+
   <div id="toast" hidden role="status">
     <span id="toastText"></span>
     <button id="toastUndo">Undo</button>
@@ -171,7 +203,7 @@
       <label class="opt"><input type="radio" name="scope" value="all" checked> <span>Everything</span></label>
       <label class="opt" id="exSubRow"><input type="radio" name="scope" value="sub"> <span id="exSub"></span></label>
       <label class="opt" id="exNoteRow"><input type="radio" name="scope" value="note"> <span id="exNote"></span></label>
-      <label class="opt gap" id="exMapsRow"><input type="checkbox" id="exMaps" checked> <span>Maps</span></label>
+      <label class="opt gap" id="exMapsRow"><input type="checkbox" id="exMaps" checked> <span id="exMapsText">Maps</span></label>
     </div>
     <div class="fld"><label for="exPass">Password</label>
       <div class="pass"><input type="text" id="exPass" maxlength="80" placeholder="Optional" autocomplete="off" spellcheck="false"><button type="button" id="exMake">Generate</button></div>

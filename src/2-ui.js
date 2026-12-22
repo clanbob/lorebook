@@ -43,7 +43,7 @@ function toggleMenu(btn, menu, html) {
   btn.setAttribute('aria-expanded', 'true');
 }
 function closeMenus() {
-  for (const [b, m] of [['gameBtn', 'gameMenu'], ['mapBtn', 'mapMenu']]) { $(m).hidden = true; $(b).setAttribute('aria-expanded', 'false'); }
+  for (const [b, m] of [['gameBtn', 'gameMenu'], ['mapBtn', 'mapMenu'], ['timeBtn', 'timeMenu']]) { $(m).hidden = true; $(b).setAttribute('aria-expanded', 'false'); }
   $('graphKeys').hidden = true; $('keysBtn').setAttribute('aria-expanded', 'false');
 }
 
@@ -66,7 +66,7 @@ function switchGame(id, dropOld) {
   state = readGame(id); BK.saves = saves;
   currentId = null; editing = false; query = ''; $('search').value = '';
   undoSnap = null; hideToast();
-  resetGraph(); resetWorld();
+  resetGraph(); resetWorld(); resetTime();
   index(); renderGame();
   setView(meta.view, true);
   renderNote(); saveNow();
@@ -91,8 +91,8 @@ async function renameGame() {
   if (t) setGameTitle(t);
 }
 async function deleteGame() {
-  const g = currentGame(), n = Object.keys(state.notes).length, m = Object.keys(state.maps).length;
-  const what = [n ? plural(n, 'note') : '', m ? plural(m, 'map') : ''].filter(Boolean).join(' and ');
+  const g = currentGame(), n = Object.keys(state.notes).length, m = Object.keys(state.maps).length, l = Object.keys(state.timelines).length;
+  const what = [n ? plural(n, 'note') : '', m ? plural(m, 'map') : '', l ? plural(l, 'timeline') : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1');
   const ok = await ask({ title: `Delete “${g.title}”?`, text: what ? `Its ${what} will be removed from this computer.` : '', ok: 'Delete', danger: true });
   if (!ok) return;
   meta.games = meta.games.filter(x => x.id !== g.id);
@@ -103,7 +103,7 @@ async function deleteGame() {
 
 /* ---------- sidebar ---------- */
 /* The note the list should mark: the one open, the one selected in the graph, or the one picked on the map. */
-const activeId = () => meta.view === 'graph' ? G.sel : meta.view === 'map' ? worldNote() : currentId;
+const activeId = () => meta.view === 'graph' ? G.sel : meta.view === 'map' ? worldNote() : meta.view === 'time' ? lineNote() : currentId;
 /* What a search finds: notes with the words in them, or with "#tag", the notes with that tag (or, while it is being typed, tags that start that way). */
 function matcher(q) {
   const tag = q[0] === '#' ? q.slice(1).trim() : '';
@@ -111,7 +111,7 @@ function matcher(q) {
   const whole = allNotes().some(n => n.tags.some(t => t.toLowerCase() === tag));
   return n => n.tags.some(t => whole ? t.toLowerCase() === tag : t.toLowerCase().startsWith(tag));
 }
-function setSearch(q) { $('search').value = query = q; renderSide(); if (meta.view === 'graph') markGraph(); }
+function setSearch(q) { $('search').value = query = q; renderSide(); if (meta.view === 'graph') markGraph(); if (meta.view === 'time') markLine(); }
 function renderSide() {
   const q = query.trim().toLowerCase(), act = activeId();
   let html = '';
@@ -141,6 +141,7 @@ function renderSide() {
 function goTo(id) {
   if (meta.view === 'graph') { selectNode(id); centerOn(id); }
   else if (meta.view === 'map') worldGoTo(id);
+  else if (meta.view === 'time') lineGoTo(id);
   else openNote(id);
 }
 function goHome() {
@@ -169,10 +170,11 @@ function setView(v, keep) {
   if (v !== 'pages' && currentId && dropIfEmpty(currentId)) { currentId = null; editing = false; index(); G.dirty = true; renderNote(); }
   meta.view = v;
   closeMenus();
-  $('pageView').hidden = v !== 'pages'; $('graphView').hidden = v !== 'graph'; $('mapView').hidden = v !== 'map';
-  $('viewPages').setAttribute('aria-selected', v === 'pages'); $('viewGraph').setAttribute('aria-selected', v === 'graph'); $('viewMap').setAttribute('aria-selected', v === 'map');
+  $('pageView').hidden = v !== 'pages'; $('graphView').hidden = v !== 'graph'; $('mapView').hidden = v !== 'map'; $('timeView').hidden = v !== 'time';
+  $('viewPages').setAttribute('aria-selected', v === 'pages'); $('viewGraph').setAttribute('aria-selected', v === 'graph'); $('viewMap').setAttribute('aria-selected', v === 'map'); $('viewTime').setAttribute('aria-selected', v === 'time');
   if (v === 'graph') showGraph();
   else if (v === 'map') showWorld();
+  else if (v === 'time') showTime();
   else if (!keep && from === 'graph' && G.sel && G.sel !== currentId && state.notes[G.sel]) return openNote(G.sel);
   renderSide(); save();
 }
@@ -231,7 +233,7 @@ function renderNote() {
   $('pageView').style.setProperty('--c', PALETTE[colorIndex(n.id)]);
   $('runhead').innerHTML = `<a class="crumb" data-home="1" tabindex="0" role="link">${esc(currentGame().title)}</a>` +
     pathOf(n.id).map(id => '<span class="sep">/</span>' + linkTo(id, 'crumb')).join('');
-  $('tagrow').innerHTML = editing ? '' : n.tags.map(t => `<button class="tag" data-tag="${esc(t)}" title="Notes tagged ${esc(t)}">${esc(t)}</button>`).join('');
+  $('tagrow').innerHTML = whenHtml(n.id) + (editing ? '' : n.tags.map(t => `<button class="tag" data-tag="${esc(t)}" title="Notes tagged ${esc(t)}">${esc(t)}</button>`).join(''));
   $('editWrap').hidden = !editing; $('view').hidden = editing; $('fields').hidden = !editing;
   $('toggle').textContent = editing ? 'Done' : 'Edit';
   $('toggle').className = editing ? 'primary' : '';
@@ -274,6 +276,8 @@ function pageClick(e) {
     const add = e.target.closest('[data-add]'), un = e.target.closest('[data-unlink]'), box = e.target.closest('#view li.task');
     const tag = e.target.closest('[data-tag]');
     if (tag) return setSearch('#' + tag.dataset.tag);
+    const ev = e.target.closest('[data-event]');
+    if (ev) return showOnLine(ev.dataset.line, ev.dataset.event);
     if (add) return addNote(add.dataset.add || null);
     if (un) return removeLink(currentId, un.dataset.unlink);
     if (box && e.target === box && e.clientX < box.getBoundingClientRect().left) return toggleTask(+box.dataset.line);
@@ -658,7 +662,7 @@ function buildExport(notes, scope, withMaps) {
       createdAt: n.createdAt, updatedAt: n.updatedAt, editedBy: n.editedBy, history: n.history, undeleted: n.undeleted })),
     deleted: state.deleted, layout, order: state.order
   };
-  if (withMaps) { data.maps = state.maps; data.mapsGone = state.mapsGone; }
+  if (withMaps) { data.maps = state.maps; data.mapsGone = state.mapsGone; data.timelines = state.timelines; data.timelinesGone = state.timelinesGone; }
   return data;
 }
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32);
@@ -671,12 +675,13 @@ function download(text, ...name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 function openExport() {
-  const total = allNotes().length, maps = mapList().length, cur = state.notes[activeId()];
+  const total = allNotes().length, lines = lineList().length, maps = mapList().length + lines, cur = state.notes[activeId()];
   if (!total && !maps) { ask({ title: 'Nothing to export yet', only: true }); return; }
   const sub = cur ? descendants(cur.id).length : 0, name = cur ? cur.title || 'Untitled' : '';
   exportTarget = cur ? cur.id : null;
   $('exSubRow').hidden = !sub; $('exSub').textContent = `“${name}” and what is inside`;
   $('exNoteRow').hidden = !cur; $('exNote').textContent = `Only “${name}”`;
+  $('exMapsText').textContent = lines ? lines < maps ? 'Maps and timelines' : 'Timelines' : 'Maps';
   $('exMapsRow').hidden = !maps; $('exMaps').checked = true; $('exMaps').disabled = false;
   const saved = currentGame().password || '';
   $('exPass').value = saved; $('exSave').checked = !!saved;
@@ -690,7 +695,7 @@ async function doExport() {
   let notes = allNotes(), label = 'all', what = 'everything';
   if (scope === 'note' && n) { notes = [n]; label = n.title || 'note'; what = `“${n.title || 'Untitled'}”`; }
   else if (scope === 'sub' && n) { notes = [n, ...descendants(n.id).map(id => state.notes[id])]; label = n.title || 'notes'; what = `“${n.title || 'Untitled'}” and what is inside`; }
-  const withMaps = label === 'all' && $('exMaps').checked && mapList().length > 0;
+  const withMaps = label === 'all' && $('exMaps').checked && mapList().length + lineList().length > 0;
   forgetMerge();                                      // once others may have it, a merge can no longer be undone here alone
   const data = buildExport(notes, notes.length === allNotes().length ? 'all' : 'part', withMaps);
   const pics = [...(withMaps ? mapList().map(m => m.img).filter(Boolean) : []), ...notes.flatMap(x => picsIn(x.body))];
@@ -702,7 +707,7 @@ async function doExport() {
     download(locked, 'encrypted');                    // no titles in the name, since anyone can read it
   } else download(text, slug(data.game.title) || 'game', slug(label) || 'notes');
   if (!keep) delete g.password; else if (password) setPassword(g, password);
-  logEvent(`Exported ${what}${withMaps ? ', with maps' : ''}${password ? ', encrypted' : ''}`);
+  logEvent(`Exported ${what}${withMaps && mapList().length ? ', with maps' : ''}${withMaps && lineList().length ? ', with timelines' : ''}${password ? ', encrypted' : ''}`);
   save();
 }
 function openSettings() {

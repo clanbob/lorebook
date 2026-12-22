@@ -143,7 +143,8 @@ function finalContent(it) {
   if (it.body) M.body = it.body.manual != null ? it.body.manual : assemble(it.body.chunks);
   return M;
 }
-const mergeHist = (a, b) => { const out = a.slice(); for (const h of b) if (!out.includes(h)) out.push(h); return trimHist(out); };
+/* Two lists as one. The last of b stays last: it names the text the note has from here on, which is what the next merge goes by. */
+const mergeHist = (a, b) => trimHist([...new Set([...a, ...b])].filter(h => h !== last(b)).concat(b.slice(-1)));
 
 /* ---------- reading a file ---------- */
 function cleanNote(raw) {
@@ -260,7 +261,7 @@ function planMerge(data, fileName, bases = new Map()) {
     const hL = hashOf(L), S = last(L.history), knew = histHas(L.history, revR);
     if (hL === hR) { if (!knew || revR === S) plan.same.push(R); else plan.older++; }
     else if (knew) plan.older++;                                   // theirs is a version you already had
-    else if (S && histHas(R.history, S) && L.syncedHash === hL) plan.items.push({ id: R.id, kind: 'update', L: content(L), R });
+    else if (S && histHas(R.history, S) && L.syncedHash === hL && (!bases.has(R.id) || hashOf(bases.get(R.id)) === hL)) plan.items.push({ id: R.id, kind: 'update', L: content(L), R });
     else {                                                         // both moved on
       const B = bases.get(R.id) || null;
       const m = merge3(B, content(L), content(R));
@@ -301,7 +302,7 @@ function settled(it) {
 /* ---------- applying a merge ---------- */
 /* how: nothing for a merge someone reviewed, true to say nothing about it, 'sync' for one that came in from the shared folder by itself. */
 function applyMerge(plan, how) {
-  const bySelf = how === 'sync', snap = how ? '' : JSON.stringify(state), count = { add: 0, update: 0, merge: 0, settled: 0, delete: 0, maps: 0 };
+  const bySelf = how === 'sync', snap = how ? '' : JSON.stringify(state), count = { add: 0, update: 0, merge: 0, settled: 0, delete: 0, maps: 0, timelines: 0 };
   for (const R of Object.values(plan.incoming)) {
     const L = state.notes[R.id];
     if (!L || !histHas(L.history, last(R.history))) keepRev(R.id, last(R.history), R, R.history);
@@ -325,7 +326,7 @@ function applyMerge(plan, how) {
   }
   for (const a of plan.absorb) { const L = state.notes[a.id]; if (L) combine(L, a.R, a.merged); }
   for (const it of plan.items) {
-    if (isMapItem(it)) { applyMapItem(it, plan); count.maps++; continue; }
+    if (isMapItem(it)) { applyMapItem(it, plan); count[it.b]++; continue; }
     const L = state.notes[it.id], R = it.R;
     if (it.kind === 'add') { adopt(R); count.add++; }
     else if (it.kind === 'revive') {
@@ -360,7 +361,10 @@ function applyMerge(plan, how) {
     state.layout[id] = { x: cap(l.x), y: cap(l.y), p: l.p ? 1 : 0 };
   }
   let moved = false;
-  for (const [key, o] of Object.entries(plan.order)) if (!state.order[key] || o.t > state.order[key].t) { state.order[key] = o; moved = true; }     // whoever arranged them last
+  for (const [key, o] of Object.entries(plan.order)) {          // whoever arranged them last; at the very same moment, everybody has to pick the same one
+    const mine = state.order[key];
+    if (!mine || o.t > mine.t || (o.t === mine.t && o.ids.join() > mine.ids.join())) { state.order[key] = o; moved = true; }
+  }
   const parts = [];
   if (count.add) parts.push(count.add + ' new');
   if (count.update) parts.push(count.update + ' changed');
@@ -368,6 +372,7 @@ function applyMerge(plan, how) {
   if (count.settled) parts.push(count.settled + ' settled');
   if (count.delete) parts.push(count.delete + ' deleted');
   if (count.maps) parts.push(plural(count.maps, 'map'));
+  if (count.timelines) parts.push(plural(count.timelines, 'timeline'));
   if (bySelf) {
     if (!parts.length && !moved) return save();
     const said = `From ${plan.from}: ${parts.join(', ') || 'new order'}`;
@@ -378,18 +383,21 @@ function applyMerge(plan, how) {
     undoSnap = { game: meta.current, json: snap, from: plan.from };
     toast('Merged: ' + parts.join(', '), undoMerge);
   }
-  afterBulkChange(bySelf, count.maps > 0);
+  afterBulkChange(bySelf, count.maps > 0, count.timelines > 0);
 }
 /* bySelf: the change came in by itself, so the note being written in and the map being worked on are left as they are. */
-function afterBulkChange(bySelf, maps) {
+function afterBulkChange(bySelf, maps, lines) {
   index();
   if (currentId && !state.notes[currentId]) { currentId = null; editing = false; }
   if (G.sel && !state.notes[G.sel]) G.sel = null;
   if (!bySelf || maps) Object.assign(W, { sel: null, arm: null, undo: [], redo: [] });
+  if (!bySelf || lines) Object.assign(TL, { undo: [], redo: [] });
+  if (!bySelf) { selectLine(null); TL.arm = null; }
   changed();
   if (!bySelf || !editing) fillEditor();
   renderNote();
   if (meta.view === 'map' && (!bySelf || maps)) showWorld();
+  if (meta.view === 'time' && (!bySelf || lines)) showTime();
 }
 function undoMerge() {
   const u = undoSnap;
@@ -501,21 +509,21 @@ const MARK_ICON = { todo: 'alert', ok: 'check', add: 'plus', update: 'pen', merg
 const markOf = it => isClash(it) ? (settled(it) ? 'ok' : 'todo') : it.kind;
 function renderMergeList() {
   const groups = [['Needs you', isClash], ['New', it => it.kind === 'add'], ['Changed', it => it.kind === 'update'],
-    ['Combined', it => it.kind === 'merge'], ['Deleted', it => it.kind === 'delete'], ['Maps', isMapItem]];
+    ['Combined', it => it.kind === 'merge'], ['Deleted', it => it.kind === 'delete'], ['Maps', it => it.b === 'maps'], ['Timelines', it => it.b === 'timelines']];
   let html = '';
   for (const [label, test] of groups) {
     const rows = MG.plan.items.map((it, i) => [it, i]).filter(([it]) => test(it));
     if (!rows.length) continue;
     html += `<div class="grp cap">${label}<span class="n">${rows.length}</span></div>` + rows.map(([it, i]) =>
-      `<button data-i="${i}" aria-current="${i === MG.sel}"><span class="mk ${markOf(it)}">${icon(MARK_ICON[markOf(it)], 14)}</span><span class="t">${esc(itemTitle(it))}</span></button>`).join('');
+      `<button data-i="${i}" aria-current="${i === MG.sel}"><span class="mk ${markOf(it)}">${icon(it.b === 'timelines' && it.kind !== 'mapdel' ? 'timeline' : MARK_ICON[markOf(it)], 14)}</span><span class="t">${esc(itemTitle(it))}</span></button>`).join('');
   }
   $('mgList').innerHTML = html;
 }
 function renderMergeDetail(keepScroll) {
   const it = MG.plan.items[MG.sel], from = esc(MG.plan.from), box = $('mgDetail'), top = box.scrollTop;
   let h = `<h3>${esc(itemTitle(it))}</h3>`;
-  if (it.kind === 'mapadd') h += '<p class="lbl">New map</p>';
-  else if (it.kind === 'map') h += `<p class="lbl">${esc(mapStatText(it.stats))}</p>`;
+  if (it.kind === 'mapadd') h += `<p class="lbl">${it.b === 'maps' ? 'New map' : 'New timeline'}</p>`;
+  else if (it.kind === 'map') h += `<p class="lbl">${esc(mapStatText(it.stats, it.b))}</p>`;
   else if (it.kind === 'mapdel') h += `<p class="lbl">Deleted by ${from}</p>`;
   else if (it.kind === 'add') h += `<p class="lbl">New${it.R.parent ? ', inside “' + esc(planTitle(it.R.parent)) + '”' : ''}</p>` + preview(it.R.body);
   else if (it.kind === 'update') h += `<p class="lbl">Changed by ${from}</p>` + changeList(it.L, it.R) + diffHtml(it.L.body, it.R.body);
@@ -577,7 +585,7 @@ async function chooseGame(data) {
   if (!g || typeof g !== 'object' || !isId(g.id) || g.id === meta.current) return true;
   const title = String(g.title || NO_NAME).slice(0, 80), cur = currentGame();
   if (meta.games.some(x => x.id === g.id)) { switchGame(g.id); return true; }
-  if (!Object.keys(state.notes).length && !Object.keys(state.deleted).length && !Object.keys(state.maps).length && cur.title === NO_NAME) {
+  if (!Object.keys(state.notes).length && !Object.keys(state.deleted).length && !Object.keys(state.maps).length && !Object.keys(state.timelines).length && cur.title === NO_NAME) {
     const old = cur.id;                  // the open game is still blank, so it becomes the one in the file
     cur.id = g.id; cur.title = title; meta.current = g.id;
     try { storeDrop(GAME_KEY + old); } catch (e) {}
